@@ -1,5 +1,6 @@
 import { LevelBadge } from '@/features/profile/LevelBadge';
 import { LevelWelcome } from '@/features/profile/LevelWelcome';
+import { SurvivalCard } from '@/features/survival/SurvivalCard';
 import { Card } from '@/shared/ui/Card';
 import { ErrorState } from '@/shared/ui/ErrorState';
 import { Skeleton } from '@/shared/ui/Skeleton';
@@ -34,6 +35,7 @@ export function DashboardPage() {
       {!user.levelChosen && <LevelWelcome />}
       <TodayCard today={today} studiedToday={stats.studiedToday} levelChosen={user.levelChosen} />
       <GameCards stats={stats} />
+      <SurvivalCard />
       <VocabularyProgress vocabulary={vocabulary} />
     </section>
   );

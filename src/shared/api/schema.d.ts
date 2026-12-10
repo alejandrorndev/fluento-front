@@ -177,6 +177,100 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/survival": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Estado de Supervivencia: desbloqueo, récord y partida abierta
+         * @description El modo se desbloquea con 20 palabras empezadas.
+         */
+        get: operations["SurvivalController_status"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/survival-runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Empieza una partida de Supervivencia, o devuelve la abierta
+         * @description Una partida empieza con 5 vidas. Los ejercicios salen, uno a la vez y sin repetir, de las palabras que el usuario ya empezó: `choice` en cajas 1–2 y `write` en cajas 3–5.
+         */
+        post: operations["SurvivalRunsController_start"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/survival-runs/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Una partida de Supervivencia */
+        get: operations["SurvivalRunsController_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/survival-runs/{id}/answers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Responde el ejercicio vigente de la partida
+         * @description Mismo cuerpo que en la sesión de estudio: en `choice`, `answer` es el `id` de la opción; en `write`, el texto. Un fallo quita una vida; con 0 vidas la partida termina (`lost`), y si ya salieron todas las palabras empezadas termina como `cleared`. Al terminar se suman los puntos y se actualiza el récord.
+         */
+        post: operations["SurvivalRunsController_answer"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/survival-runs/{id}/abandon": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Termina la partida (`abandoned`) y otorga los puntos ganados */
+        post: operations["SurvivalRunsController_abandon"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -781,6 +875,122 @@ export interface components {
             today: components["schemas"]["DashboardTodayDto"];
             vocabulary: components["schemas"]["DashboardVocabularyDto"];
         };
+        SurvivalStatusDto: {
+            /**
+             * @description El usuario ya empezó al menos 20 palabras.
+             * @example false
+             */
+            unlocked: boolean;
+            /**
+             * @description Palabras empezadas (con al menos una respuesta).
+             * @example 12
+             */
+            startedWords: number;
+            /**
+             * @description Palabras empezadas necesarias para desbloquear el modo.
+             * @example 20
+             */
+            requiredWords: number;
+            /**
+             * @description Récord: aciertos de la mejor partida terminada del usuario.
+             * @example 12
+             */
+            bestScore: number;
+            /**
+             * Format: uuid
+             * @description Partida abierta, para retomarla; null si no hay.
+             * @example null
+             */
+            openRunId: string | null;
+        };
+        SurvivalRunDto: {
+            /** Format: uuid */
+            id: string;
+            /**
+             * @example open
+             * @enum {string}
+             */
+            status: "open" | "finished";
+            /**
+             * @description `lost`: se quedó sin vidas. `cleared`: respondió todas sus palabras empezadas. `abandoned`: la terminó el usuario. null mientras está abierta.
+             * @example null
+             * @enum {string|null}
+             */
+            finishedReason: "lost" | "cleared" | "abandoned" | null;
+            /**
+             * @description Vidas que quedan.
+             * @example 4
+             */
+            lives: number;
+            /**
+             * @description Vidas al empezar.
+             * @example 5
+             */
+            maxLives: number;
+            /**
+             * @description Aciertos de la partida.
+             * @example 7
+             */
+            score: number;
+            /**
+             * @description Récord: aciertos de la mejor partida terminada del usuario.
+             * @example 12
+             */
+            bestScore: number;
+            /** @description Ejercicio vigente, sin responder (mismo formato que en la sesión de estudio; `isNew` e `isRetry` siempre false, `presentation` y `result` siempre null). null si la partida terminó. */
+            exercise: (components["schemas"]["ChoiceExerciseDto"] | components["schemas"]["WriteExerciseDto"]) | null;
+            /**
+             * @description Puntos sumados al total del usuario al terminar la partida (5 por acierto). 0 mientras está abierta.
+             * @example 0
+             */
+            pointsAwarded: number;
+        };
+        SurvivalCorrectAnswerDto: {
+            /** @example postpone */
+            term: string;
+            /** @example posponer */
+            meaningEs: string;
+            /**
+             * @description Lo que había que responder: en `choice`, el significado (igual a `meaningEs`); en `write`, el texto esperado en la frase (puede ser una forma de `term`, p. ej. "postponed").
+             * @example posponer
+             */
+            text: string;
+        };
+        SurvivalAnswerResultDto: {
+            /** @description La respuesta fue correcta. */
+            correct: boolean;
+            correctAnswer: components["schemas"]["SurvivalCorrectAnswerDto"];
+            /**
+             * @description Vidas que quedan tras esta respuesta.
+             * @example 4
+             */
+            lives: number;
+            /**
+             * @description Aciertos de la partida tras esta respuesta.
+             * @example 7
+             */
+            score: number;
+            /** @description La partida terminó con esta respuesta. */
+            finished: boolean;
+            /**
+             * @description `lost`: se quedó sin vidas. `cleared`: respondió todas sus palabras empezadas. `abandoned`: la terminó el usuario. null mientras está abierta.
+             * @example null
+             * @enum {string|null}
+             */
+            finishedReason: "lost" | "cleared" | "abandoned" | null;
+            /**
+             * @description Puntos sumados al total del usuario al terminar la partida (5 por acierto). 0 mientras está abierta.
+             * @example 0
+             */
+            pointsAwarded: number;
+            /**
+             * @description La partida terminó y su puntaje supera el récord anterior (empatarlo no cuenta). false si no terminó.
+             * @example false
+             */
+            isNewRecord: boolean;
+            /** @description Siguiente ejercicio (el nuevo vigente); null si la partida terminó. */
+            nextExercise: (components["schemas"]["ChoiceExerciseDto"] | components["schemas"]["WriteExerciseDto"]) | null;
+        };
     };
     responses: never;
     parameters: never;
@@ -1174,6 +1384,202 @@ export interface operations {
             };
             /** @description INTERNAL_ERROR: falta el usuario predeterminado o su fila de estadísticas (ejecuta `pnpm seed`). */
             500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    SurvivalController_status: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SurvivalStatusDto"];
+                };
+            };
+        };
+    };
+    SurvivalRunsController_start: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Ya había una partida abierta; se devuelve esa. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SurvivalRunDto"];
+                };
+            };
+            /** @description Partida nueva. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SurvivalRunDto"];
+                };
+            };
+            /** @description SURVIVAL_LOCKED: el usuario aún no empieza 20 palabras. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    SurvivalRunsController_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SurvivalRunDto"];
+                };
+            };
+            /** @description VALIDATION_ERROR: datos inválidos. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description SURVIVAL_RUN_NOT_FOUND: la partida no existe o no es del usuario. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    SurvivalRunsController_answer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SubmitAnswerDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SurvivalAnswerResultDto"];
+                };
+            };
+            /** @description VALIDATION_ERROR: datos inválidos, respuesta vacía o, en `choice`, un id que no es una de las opciones. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description SURVIVAL_RUN_NOT_FOUND: la partida no existe o no es del usuario. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description SURVIVAL_RUN_FINISHED: la partida ya terminó. EXERCISE_ALREADY_ANSWERED: `exerciseId` no es el ejercicio vigente (ya se respondió o no es de la partida). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    SurvivalRunsController_abandon: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SurvivalRunDto"];
+                };
+            };
+            /** @description VALIDATION_ERROR: datos inválidos. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description SURVIVAL_RUN_NOT_FOUND: la partida no existe o no es del usuario. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description SURVIVAL_RUN_FINISHED: la partida ya terminó. */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

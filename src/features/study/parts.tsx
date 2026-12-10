@@ -1,8 +1,10 @@
 import type { CefrLevel, PartOfSpeech } from '@/features/vocabulary/api';
 import { highlightTerm } from '@/features/vocabulary/highlight';
 import { partOfSpeechLabels } from '@/features/vocabulary/labels';
+import type { ReactNode } from 'react';
 import type { ApiError } from '@/shared/api/api-error';
 import { Button } from '@/shared/ui/Button';
+import { Card } from '@/shared/ui/Card';
 
 const levelBadgeClasses: Record<CefrLevel, string> = {
   A1: 'bg-success',
@@ -88,6 +90,49 @@ export function AnswerErrorAlert({ error, onRetry }: { error: ApiError; onRetry:
       <Button onClick={onRetry} className="shrink-0">
         Reintentar
       </Button>
+    </div>
+  );
+}
+
+/** Tarjeta de la corrección: borde verde que salta al acertar, rojo que tiembla al fallar. */
+export function FeedbackCard({ isCorrect, children }: { isCorrect: boolean; children: ReactNode }) {
+  return (
+    <Card
+      role="region"
+      aria-label="Corrección"
+      className={`flex flex-col gap-4 border-4 ${
+        isCorrect
+          ? 'border-success/60 motion-safe:animate-pop'
+          : 'border-error/60 motion-safe:animate-shake'
+      }`}
+    >
+      {children}
+    </Card>
+  );
+}
+
+type FeedbackStatusProps = {
+  isCorrect: boolean;
+  /** Insignias junto al veredicto (puntos, bonos). */
+  badges?: ReactNode;
+  children?: ReactNode;
+};
+
+/** Veredicto ("¡Correcto!" / "¡Casi!") con sus insignias y el detalle, anunciado al aparecer. */
+export function FeedbackStatus({ isCorrect, badges, children }: FeedbackStatusProps) {
+  return (
+    <div
+      role="status"
+      className={`flex flex-col gap-2 rounded-2xl p-4 ${isCorrect ? 'bg-success/15' : 'bg-error/10'}`}
+    >
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className={`text-2xl font-extrabold ${isCorrect ? 'text-success' : 'text-error'}`}>
+          <span aria-hidden="true">{isCorrect ? '🎉 ' : '💪 '}</span>
+          {isCorrect ? '¡Correcto!' : '¡Casi!'}
+        </p>
+        {badges}
+      </div>
+      {children}
     </div>
   );
 }

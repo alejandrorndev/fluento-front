@@ -6,6 +6,7 @@ const navItems = [
   { to: '/', label: 'Inicio', end: true },
   { to: '/study', label: 'Estudiar', end: false },
   { to: '/vocabulary', label: 'Mi vocabulario', end: false },
+  { to: '/survival', label: 'Supervivencia', end: false },
 ];
 
 function navLinkClasses({ isActive }: { isActive: boolean }) {
@@ -24,10 +25,13 @@ export function AppLayout() {
           <Link to="/" className="text-2xl font-extrabold tracking-tight text-primary">
             Fluento
           </Link>
-          {/* Hasta `md` la navegación baja a su propia fila, siempre visible, y deja sitio a los puntos. */}
+          {/*
+            Hasta `md` la navegación baja a su propia fila, siempre visible, y deja sitio a los puntos.
+            Si no cabe (360 px) se desliza en horizontal; el relleno deja ver el foco y la sombra.
+          */}
           <nav
             aria-label="Principal"
-            className="order-last flex w-full gap-2 md:order-none md:w-auto md:flex-1"
+            className="order-last -mx-1 flex w-[calc(100%+0.5rem)] gap-2 overflow-x-auto p-1 md:order-none md:mx-0 md:w-auto md:flex-1"
           >
             {navItems.map((item) => (
               <NavLink key={item.to} to={item.to} end={item.end} className={navLinkClasses}>
