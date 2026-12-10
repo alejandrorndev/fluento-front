@@ -16,3 +16,8 @@ Object.defineProperty(window, 'matchMedia', {
     dispatchEvent: () => false,
   }),
 });
+
+// `import.meta.env` no existe en Jest: se sustituye el único módulo que lo lee.
+jest.mock('@/shared/config/env', () => ({
+  env: { apiUrl: 'http://localhost:3000' },
+}));

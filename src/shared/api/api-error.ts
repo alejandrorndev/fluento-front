@@ -1,0 +1,71 @@
+import type { components } from './schema';
+
+type ErrorResponse = components['schemas']['ErrorResponseDto'];
+export type ApiErrorDetail = components['schemas']['ErrorDetailDto'];
+
+/** Código para los fallos en los que no hubo respuesta del servidor. */
+export const NETWORK_ERROR = 'NETWORK_ERROR';
+
+/** Error único que ve la interfaz, venga del servidor o de la red. */
+export class ApiError extends Error {
+  readonly statusCode: number;
+  readonly code: string;
+  readonly details?: ApiErrorDetail[];
+
+  constructor(statusCode: number, code: string, message: string, details?: ApiErrorDetail[]) {
+    super(message);
+    this.name = 'ApiError';
+    this.statusCode = statusCode;
+    this.code = code;
+    this.details = details;
+  }
+
+  get isNetworkError(): boolean {
+    return this.code === NETWORK_ERROR;
+  }
+}
+
+function isErrorResponse(body: unknown): body is ErrorResponse {
+  if (typeof body !== 'object' || body === null) return false;
+  const candidate = body as Record<string, unknown>;
+  return (
+    typeof candidate.statusCode === 'number' &&
+    typeof candidate.code === 'string' &&
+    typeof candidate.message === 'string'
+  );
+}
+
+function genericErrorFor(statusCode: number): ApiError {
+  if (statusCode === 404) {
+    return new ApiError(statusCode, 'NOT_FOUND', 'No se encontró lo que buscabas.');
+  }
+  if (statusCode >= 500) {
+    return new ApiError(
+      statusCode,
+      'INTERNAL_ERROR',
+      'El servidor tuvo un problema. Inténtalo de nuevo en unos minutos.',
+    );
+  }
+  return new ApiError(statusCode, 'UNEXPECTED_ERROR', 'Algo salió mal. Inténtalo de nuevo.');
+}
+
+/**
+ * Convierte una respuesta HTTP fallida en `ApiError`.
+ * Si el cuerpo trae el formato del back se usan sus valores; si no, un código y mensaje genéricos.
+ */
+export function apiErrorFromResponse(statusCode: number, body: unknown): ApiError {
+  if (isErrorResponse(body)) {
+    return new ApiError(body.statusCode, body.code, body.message, body.details);
+  }
+  return genericErrorFor(statusCode);
+}
+
+/** Convierte una excepción lanzada al hacer la petición (sin respuesta) en `ApiError`. */
+export function apiErrorFromException(error: unknown): ApiError {
+  if (error instanceof ApiError) return error;
+  return new ApiError(
+    0,
+    NETWORK_ERROR,
+    'No se pudo conectar con el servidor. Revisa tu conexión e inténtalo de nuevo.',
+  );
+}
