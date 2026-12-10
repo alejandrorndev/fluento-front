@@ -1,4 +1,5 @@
 import { Link, NavLink, Outlet } from 'react-router';
+import { HeaderStats } from '@/features/gamification/HeaderStats';
 import { ThemeToggle } from '@/features/theme/ThemeToggle';
 
 const navItems = [
@@ -23,10 +24,10 @@ export function AppLayout() {
           <Link to="/" className="text-2xl font-extrabold tracking-tight text-primary">
             Fluento
           </Link>
-          {/* En pantallas pequeñas la navegación baja a su propia fila, siempre visible. */}
+          {/* Hasta `md` la navegación baja a su propia fila, siempre visible, y deja sitio a los puntos. */}
           <nav
             aria-label="Principal"
-            className="order-last flex w-full gap-2 sm:order-none sm:w-auto sm:flex-1"
+            className="order-last flex w-full gap-2 md:order-none md:w-auto md:flex-1"
           >
             {navItems.map((item) => (
               <NavLink key={item.to} to={item.to} end={item.end} className={navLinkClasses}>
@@ -34,7 +35,10 @@ export function AppLayout() {
               </NavLink>
             ))}
           </nav>
-          <ThemeToggle />
+          <div className="flex items-center gap-2">
+            <HeaderStats />
+            <ThemeToggle />
+          </div>
         </div>
       </header>
       <main className="mx-auto w-full max-w-3xl flex-1 px-4 py-6 sm:py-10">

@@ -66,6 +66,10 @@ describe('sesión de estudio', () => {
     expect(progress()).toHaveTextContent('1 / 3 respondidos');
     expect(progress()).toHaveTextContent('Puntos: 10');
     expect(progress()).toHaveTextContent('Racha: 1');
+    // Totales del usuario tras la respuesta (420 de partida + 10).
+    expect(within(result).getByText(/Tu total/)).toHaveTextContent(
+      'Tu total: 430 ⭐puntos · Nivel 3',
+    );
     expect(screen.getByRole('button', { name: 'Continuar' })).toHaveFocus();
     await user.keyboard('{Enter}');
 
@@ -107,7 +111,9 @@ describe('sesión de estudio', () => {
     await user.click(screen.getByRole('button', { name: 'Terminar sesión' }));
 
     expect(await screen.findByRole('heading', { name: '¡Sesión completada!' })).toBeInTheDocument();
-    expect(screen.getByText('Puntos').nextSibling).toHaveTextContent('20');
+    // 20 de las respuestas + 30 de la primera sesión del día.
+    expect(screen.getByText('Puntos').nextSibling).toHaveTextContent('50');
+    expect(screen.getByText(/primera sesión del día/)).toHaveTextContent('+30');
     expect(screen.getByText('Aciertos').nextSibling).toHaveTextContent('2');
     expect(screen.getByText('Fallos').nextSibling).toHaveTextContent('1');
     expect(screen.getByText('Palabras nuevas').nextSibling).toHaveTextContent('1');
@@ -239,7 +245,7 @@ describe('sesión de estudio', () => {
     renderAt(`/study/${SESSION_ID}`);
 
     expect(await screen.findByRole('heading', { name: '¡Sesión completada!' })).toBeInTheDocument();
-    expect(screen.getByText('Puntos').nextSibling).toHaveTextContent('25');
+    expect(screen.getByText('Puntos').nextSibling).toHaveTextContent('55');
     expect(
       within(screen.getByRole('list', { name: 'Palabras falladas' })).getByText('agenda'),
     ).toBeInTheDocument();

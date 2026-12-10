@@ -60,6 +60,7 @@
   --animate-pop: pop 0.45s ease-out;
   --animate-float-up: float-up 0.9s ease-out both;
   --animate-shake: shake 0.4s ease-in-out;
+  --animate-level-up: level-up 0.8s cubic-bezier(0.34, 1.56, 0.64, 1) both;
 
   @keyframes pop {
     0% {
@@ -88,6 +89,21 @@
     100% {
       opacity: 1;
       transform: translateY(0) scale(1);
+    }
+  }
+
+  @keyframes level-up {
+    0% {
+      opacity: 0;
+      transform: scale(0.6) rotate(-3deg);
+    }
+    60% {
+      opacity: 1;
+      transform: scale(1.06) rotate(1deg);
+    }
+    100% {
+      opacity: 1;
+      transform: scale(1) rotate(0);
     }
   }
 

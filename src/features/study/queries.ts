@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router';
+import { invalidateStats } from '@/features/gamification/queries';
 import type { ApiError } from '@/shared/api/api-error';
 import {
   completeStudySession,
@@ -50,6 +51,7 @@ export function useSubmitAnswer(sessionId: string) {
       queryClient.setQueryData<StudySessionDto>(studySessionQueryKey(sessionId), (session) =>
         session ? applyAnswerResult(session, result) : session,
       );
+      void invalidateStats(queryClient);
     },
   });
 }
@@ -62,6 +64,7 @@ export function useCompleteSession(sessionId: string) {
       queryClient.setQueryData<StudySessionDto>(studySessionQueryKey(sessionId), (session) =>
         session ? applySummary(session, summary) : session,
       );
+      void invalidateStats(queryClient);
     },
   });
 }

@@ -55,6 +55,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/me/stats": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Puntos, nivel de juego y racha del usuario actual */
+        get: operations["MeStatsController_stats"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/study-sessions": {
         parameters: {
             query?: never;
@@ -229,6 +246,37 @@ export interface components {
             message: string;
             /** @description Errores por campo; solo en VALIDATION_ERROR. */
             details?: components["schemas"]["ErrorDetailDto"][];
+        };
+        MeStatsDto: {
+            /** @example 420 */
+            totalPoints: number;
+            /**
+             * @description Nivel de juego: floor(sqrt(totalPoints / 100)) + 1.
+             * @example 3
+             */
+            gameLevel: number;
+            /**
+             * @description Puntos con los que empieza el nivel actual.
+             * @example 400
+             */
+            pointsForCurrentLevel: number;
+            /**
+             * @description Puntos con los que empieza el nivel siguiente.
+             * @example 900
+             */
+            pointsForNextLevel: number;
+            /**
+             * @description Días seguidos con una sesión completada. 0 si no estudió ni hoy ni ayer (en la zona del usuario).
+             * @example 4
+             */
+            currentStreak: number;
+            /** @example 9 */
+            longestStreak: number;
+            /**
+             * @description Ya completó una sesión hoy (en la zona del usuario).
+             * @example false
+             */
+            studiedToday: boolean;
         };
         CreateStudySessionDto: {
             /**
@@ -442,8 +490,41 @@ export interface components {
             meaningEs: string;
         };
         SessionSummaryDto: {
-            /** @example 215 */
+            /**
+             * @description Puntos de la sesión, incluido `dailyBonus`.
+             * @example 215
+             */
             pointsEarned: number;
+            /**
+             * @description Bono de primera sesión del día: 30, o 0 si no lo hubo.
+             * @example 30
+             */
+            dailyBonus: number;
+            /**
+             * @description Nivel de juego antes de los puntos de esta sesión.
+             * @example 2
+             */
+            levelBefore: number;
+            /**
+             * @description Nivel de juego tras la sesión, con el bono.
+             * @example 3
+             */
+            levelAfter: number;
+            /**
+             * @description Racha mostrada antes de completar (0 si no había estudiado ni ese día ni el anterior).
+             * @example 3
+             */
+            streakBefore: number;
+            /**
+             * @description Racha tras completar.
+             * @example 4
+             */
+            streakAfter: number;
+            /**
+             * @description Puntos totales del usuario al completar, con el bono.
+             * @example 615
+             */
+            totalPoints: number;
             /**
              * @description Aciertos, sin contar reintentos.
              * @example 13
@@ -497,6 +578,15 @@ export interface components {
              */
             answer: string;
         };
+        AnswerStatsDto: {
+            /**
+             * @description Puntos totales del usuario, incluida esta respuesta.
+             * @example 105
+             */
+            totalPoints: number;
+            /** @example 2 */
+            gameLevel: number;
+        };
         AnswerResultDto: {
             /** Format: uuid */
             exerciseId: string;
@@ -518,6 +608,8 @@ export interface components {
             /** @description Reintento agregado al final del plan al fallar (máximo uno por palabra); si no, null. */
             retryExercise: (components["schemas"]["ChoiceExerciseDto"] | components["schemas"]["WriteExerciseDto"]) | null;
             sessionProgress: components["schemas"]["SessionProgressDto"];
+            /** @description Puntos totales y nivel del usuario tras esta respuesta. */
+            stats: components["schemas"]["AnswerStatsDto"];
         };
         CompleteSessionResponseDto: {
             summary: components["schemas"]["SessionSummaryDto"];
@@ -616,6 +708,34 @@ export interface operations {
             };
             /** @description TOPIC_NOT_FOUND: el tema no existe. */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    MeStatsController_stats: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MeStatsDto"];
+                };
+            };
+            /** @description INTERNAL_ERROR: falta el usuario predeterminado o su fila de estadísticas (ejecuta `pnpm seed`). */
+            500: {
                 headers: {
                     [name: string]: unknown;
                 };

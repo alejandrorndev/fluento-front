@@ -107,6 +107,7 @@ function OpenSession({ session, reload }: OpenSessionProps) {
         exercise={feedbackExercise}
         result={feedbackExercise.result}
         streak={session.progress.consecutiveCorrect}
+        totals={answer.data?.exerciseId === feedbackExercise.exerciseId ? answer.data.stats : null}
         onContinue={continueSession}
         finish={next ? null : finishState}
       />

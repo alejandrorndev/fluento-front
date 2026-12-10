@@ -37,6 +37,8 @@ describe('estado de la sesión', () => {
       'ex-3-retry',
     ]);
     expect(updated.progress).toEqual(answer.sessionProgress);
+    // Los totales del usuario no se guardan en el ejercicio.
+    expect(answered.result).not.toHaveProperty('stats');
     // No muta la sesión original.
     expect(session.exercises).toHaveLength(3);
 
@@ -51,6 +53,12 @@ describe('estado de la sesión', () => {
       wrongCount: 0,
       newWords: 1,
       missedWords: [],
+      dailyBonus: 0,
+      levelBefore: 1,
+      levelAfter: 1,
+      streakBefore: 1,
+      streakAfter: 1,
+      totalPoints: 40,
     };
     const updated = applySummary(initial(), summary);
     expect(updated.status).toBe('completed');

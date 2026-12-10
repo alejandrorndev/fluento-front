@@ -6,6 +6,7 @@ import type {
   StudySessionDto,
 } from '@/features/study/api';
 import { apiUrl } from '@/test/server';
+import { defaultGameState, levelForPoints, toStats, type UserGameState } from './gamification';
 
 export const SESSION_ID = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 
@@ -127,11 +128,16 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const normalize = (text: string) => text.trim().replace(/\s+/g, ' ').toLowerCase();
 
+/** Bono de la primera sesión completada del día (plan del corte 4, J3). */
+export const DAILY_BONUS = 30;
+
 /**
- * Imitación con estado de `/study-sessions`: arma, califica, agrega reintentos, suma puntos y cierra
- * como lo describe el plan del corte 3. Cada prueba crea la suya.
+ * Imitación con estado de `/study-sessions` y `/me/stats`: arma, califica, agrega reintentos, suma
+ * puntos y cierra como lo describen los planes de los cortes 3 y 4. Cada prueba crea la suya;
+ * `game` es el estado de juego del usuario antes de la sesión.
  */
-export function createStudyApi() {
+export function createStudyApi(game: Partial<UserGameState> = {}) {
+  const user: UserGameState = { ...defaultGameState, ...game };
   let session: StudySessionDto = {
     id: SESSION_ID,
     status: 'open',
@@ -204,12 +210,28 @@ export function createStudyApi() {
       pointsEarned: progress.pointsEarned + base + streakBonus,
     };
     session = { ...session, exercises, progress: sessionProgress };
-    return { ...result, retryExercise, sessionProgress };
+    user.totalPoints += base + streakBonus;
+    const stats = { totalPoints: user.totalPoints, gameLevel: levelForPoints(user.totalPoints) };
+    return { ...result, retryExercise, sessionProgress, stats };
   }
 
+  /** Cierra la sesión: bono del día, racha y nivel, como J3. */
   function summary(): SessionSummaryDto {
+    const dailyBonus = user.studiedToday ? 0 : DAILY_BONUS;
+    const pointsEarned = session.progress.pointsEarned + dailyBonus;
+    const streakBefore = user.currentStreak;
+    user.totalPoints += dailyBonus;
+    if (!user.studiedToday) user.currentStreak += 1;
+    user.longestStreak = Math.max(user.longestStreak, user.currentStreak);
+    user.studiedToday = true;
     return {
-      pointsEarned: session.progress.pointsEarned,
+      pointsEarned,
+      dailyBonus,
+      levelBefore: levelForPoints(user.totalPoints - pointsEarned),
+      levelAfter: levelForPoints(user.totalPoints),
+      streakBefore,
+      streakAfter: user.currentStreak,
+      totalPoints: user.totalPoints,
       correctCount,
       wrongCount: firstTryWrong.length,
       newWords: session.exercises.filter((e) => e.isNew && !e.isRetry).length,
@@ -250,6 +272,7 @@ export function createStudyApi() {
       }
       return HttpResponse.json({ summary: session.summary });
     }),
+    http.get(apiUrl('/me/stats'), () => HttpResponse.json(toStats(user))),
   ];
 
   return {
@@ -276,6 +299,10 @@ export function createStudyApi() {
     },
     get session() {
       return session;
+    },
+    /** Estado de juego actual del usuario en el "servidor". */
+    get stats() {
+      return toStats(user);
     },
   };
 }

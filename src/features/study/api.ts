@@ -5,6 +5,7 @@ import type { components } from '@/shared/api/schema';
 
 type Schemas = components['schemas'];
 
+export type SessionSummaryDto = Schemas['SessionSummaryDto'];
 export type StudySessionDto = Schemas['StudySessionDto'];
 export type SessionProgressDto = Schemas['SessionProgressDto'];
 export type ChoiceExerciseDto = Schemas['ChoiceExerciseDto'];
@@ -14,7 +15,6 @@ export type ExerciseDto = ChoiceExerciseDto | WriteExerciseDto;
 export type PresentationDto = Schemas['PresentationDto'];
 export type ExerciseResultDto = Schemas['ExerciseResultDto'];
 export type AnswerResultDto = Schemas['AnswerResultDto'];
-export type SessionSummaryDto = Schemas['SessionSummaryDto'];
 export type CompleteSessionDto = Schemas['CompleteSessionResponseDto'];
 
 /** Códigos de error de la sesión de estudio que la interfaz trata aparte (spec 5.3). */

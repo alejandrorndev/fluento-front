@@ -1,16 +1,22 @@
+import { useStats } from '@/features/gamification/queries';
 import { ButtonLink } from '@/shared/ui/ButtonLink';
 import { Button } from '@/shared/ui/Button';
 import { Card } from '@/shared/ui/Card';
 import { ErrorState } from '@/shared/ui/ErrorState';
 import { StudyErrorCode, type SessionSummaryDto } from './api';
 import { useStartSession } from './queries';
+import { DailyBonus, LevelUpCard, StreakCard, SummaryLevelProgress } from './SummaryGameCards';
 import { UpToDate } from './UpToDate';
 
 type Stat = { label: string; value: number; icon: string; className: string };
 
-/** Resumen básico de una sesión completada. El corte 4 agrega nivel y racha. */
+/** Resumen de una sesión completada: puntos (con el bono del día), racha, nivel y palabras falladas. */
 export function SessionSummary({ summary }: { summary: SessionSummaryDto }) {
   const start = useStartSession();
+  const userStats = useStats();
+  // Recién invalidada (al completar) se espera a la versión nueva.
+  const statsLoading = userStats.isPending || (userStats.isFetching && userStats.isStale);
+  const leveledUp = summary.levelAfter > summary.levelBefore;
   const stats: Stat[] = [
     { label: 'Puntos', value: summary.pointsEarned, icon: '⭐', className: 'bg-streak/15' },
     { label: 'Aciertos', value: summary.correctCount, icon: '✅', className: 'bg-success/15' },
@@ -28,6 +34,8 @@ export function SessionSummary({ summary }: { summary: SessionSummaryDto }) {
         <h1 className="text-3xl font-extrabold text-primary">¡Sesión completada!</h1>
       </Card>
 
+      {leveledUp && <LevelUpCard level={summary.levelAfter} />}
+
       <dl className="grid grid-cols-2 gap-3">
         {stats.map((stat) => (
           <div
@@ -42,6 +50,15 @@ export function SessionSummary({ summary }: { summary: SessionSummaryDto }) {
           </div>
         ))}
       </dl>
+
+      {summary.dailyBonus > 0 && <DailyBonus bonus={summary.dailyBonus} />}
+
+      <StreakCard
+        summary={summary}
+        longestStreak={statsLoading ? undefined : userStats.data?.longestStreak}
+      />
+
+      <SummaryLevelProgress stats={userStats.data} loading={statsLoading} />
 
       <Card className="flex flex-col gap-3">
         <h2 className="text-xl font-extrabold">Para repasar</h2>

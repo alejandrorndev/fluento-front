@@ -20,8 +20,17 @@ export function applyAnswerResult(
   session: StudySessionDto,
   answer: AnswerResultDto,
 ): StudySessionDto {
-  const { retryExercise, sessionProgress, ...result } = answer;
-  const exerciseResult: ExerciseResultDto = result;
+  const { retryExercise, sessionProgress } = answer;
+  // Solo el resultado del ejercicio; `stats` (totales del usuario) no se guarda en la sesión.
+  const exerciseResult: ExerciseResultDto = {
+    exerciseId: answer.exerciseId,
+    isCorrect: answer.isCorrect,
+    answerGiven: answer.answerGiven,
+    correctAnswer: answer.correctAnswer,
+    word: answer.word,
+    points: answer.points,
+    review: answer.review,
+  };
   const exercises = session.exercises.map((exercise): ExerciseDto =>
     exercise.exerciseId === answer.exerciseId
       ? { ...exercise, answered: true, result: exerciseResult }

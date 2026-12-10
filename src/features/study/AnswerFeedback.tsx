@@ -1,7 +1,7 @@
 import type { ApiError } from '@/shared/api/api-error';
 import { Button } from '@/shared/ui/Button';
 import { Card } from '@/shared/ui/Card';
-import type { ExerciseDto, ExerciseResultDto } from './api';
+import type { AnswerResultDto, ExerciseDto, ExerciseResultDto } from './api';
 import { AnswerErrorAlert, HighlightedSentence, RetryBadge } from './parts';
 import { useFocusOnMount } from './use-focus-on-mount';
 
@@ -12,6 +12,8 @@ type AnswerFeedbackProps = {
   result: ExerciseResultDto;
   /** Racha de la sesión tras esta respuesta, para el aviso de bono. */
   streak: number;
+  /** Totales del usuario tras esta respuesta; `null` si la corrección viene de recargar la sesión. */
+  totals: AnswerResultDto['stats'] | null;
   onContinue: () => void;
   /** Si es el último ejercicio, en lugar de "Continuar" se ofrece "Terminar sesión". */
   finish: FinishState | null;
@@ -30,6 +32,7 @@ export function AnswerFeedback({
   exercise,
   result,
   streak,
+  totals,
   onContinue,
   finish,
 }: AnswerFeedbackProps) {
@@ -81,6 +84,16 @@ export function AnswerFeedback({
               <span className="line-through">{givenAnswerText(exercise, result)}</span>
             </p>
           </>
+        )}
+        {totals && (
+          <p className="text-sm font-bold text-muted">
+            Tu total:{' '}
+            <span className="font-extrabold text-foreground">
+              {totals.totalPoints} <span aria-hidden="true">⭐</span>
+              <span className="sr-only">puntos</span>
+            </span>{' '}
+            · Nivel {totals.gameLevel}
+          </p>
         )}
       </div>
 
