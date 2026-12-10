@@ -1,0 +1,54 @@
+/*
+ * Tokens de diseño de Fluento.
+ * Las variables cambian según la clase `dark` en <html>; Tailwind las expone
+ * como colores (`bg-surface`, `text-primary`, `border-border`, etc.).
+ */
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  color-scheme: light;
+  --background: #f6f3ff;
+  --surface: #ffffff;
+  --foreground: #1e1b4b;
+  --muted: #5b5880;
+  --border: #e2dcf7;
+  --primary: #7c3aed;
+  --on-primary: #ffffff;
+  --success: #15a34a;
+  --error: #e11d48;
+  --streak: #f97316;
+}
+
+.dark {
+  color-scheme: dark;
+  --background: #130f2b;
+  --surface: #1f1a42;
+  --foreground: #f5f3ff;
+  --muted: #a9a4d0;
+  --border: #352e66;
+  --primary: #a78bfa;
+  --on-primary: #1a103d;
+  --success: #4ade80;
+  --error: #fb7185;
+  --streak: #fb923c;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-surface: var(--surface);
+  --color-foreground: var(--foreground);
+  --color-muted: var(--muted);
+  --color-border: var(--border);
+  --color-primary: var(--primary);
+  --color-on-primary: var(--on-primary);
+  --color-success: var(--success);
+  --color-error: var(--error);
+  --color-streak: var(--streak);
+}
+
+@layer base {
+  body {
+    @apply bg-background text-foreground antialiased;
+  }
+}
