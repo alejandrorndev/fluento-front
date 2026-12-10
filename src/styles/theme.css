@@ -1,0 +1,122 @@
+/*
+ * Tokens de diseño de Fluento.
+ * Las variables cambian según la clase `dark` en <html>; Tailwind las expone
+ * como colores (`bg-surface`, `text-primary`, `border-border`, etc.).
+ */
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  color-scheme: light;
+  --background: #f6f3ff;
+  --surface: #ffffff;
+  --foreground: #1e1b4b;
+  --muted: #5b5880;
+  --border: #e2dcf7;
+  --primary: #7c3aed;
+  --on-primary: #ffffff;
+  --success: #15a34a;
+  --error: #e11d48;
+  --streak: #f97316;
+}
+
+.dark {
+  color-scheme: dark;
+  --background: #130f2b;
+  --surface: #1f1a42;
+  --foreground: #f5f3ff;
+  --muted: #a9a4d0;
+  --border: #352e66;
+  --primary: #a78bfa;
+  --on-primary: #1a103d;
+  --success: #4ade80;
+  --error: #fb7185;
+  --streak: #fb923c;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-surface: var(--surface);
+  --color-foreground: var(--foreground);
+  --color-muted: var(--muted);
+  --color-border: var(--border);
+  --color-primary: var(--primary);
+  --color-on-primary: var(--on-primary);
+  --color-success: var(--success);
+  --color-error: var(--error);
+  --color-streak: var(--streak);
+}
+
+@layer base {
+  body {
+    @apply bg-background text-foreground antialiased;
+  }
+}
+
+/*
+ * Animaciones de juego. Se usan siempre con `motion-safe:` para respetar `prefers-reduced-motion`.
+ */
+@theme {
+  --animate-pop: pop 0.45s ease-out;
+  --animate-float-up: float-up 0.9s ease-out both;
+  --animate-shake: shake 0.4s ease-in-out;
+  --animate-level-up: level-up 0.8s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+
+  @keyframes pop {
+    0% {
+      transform: scale(1);
+    }
+    40% {
+      transform: scale(1.04) translateY(-4px);
+    }
+    70% {
+      transform: scale(0.99);
+    }
+    100% {
+      transform: scale(1);
+    }
+  }
+
+  @keyframes float-up {
+    0% {
+      opacity: 0;
+      transform: translateY(12px) scale(0.8);
+    }
+    40% {
+      opacity: 1;
+      transform: translateY(-6px) scale(1.1);
+    }
+    100% {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+  }
+
+  @keyframes level-up {
+    0% {
+      opacity: 0;
+      transform: scale(0.6) rotate(-3deg);
+    }
+    60% {
+      opacity: 1;
+      transform: scale(1.06) rotate(1deg);
+    }
+    100% {
+      opacity: 1;
+      transform: scale(1) rotate(0);
+    }
+  }
+
+  @keyframes shake {
+    0%,
+    100% {
+      transform: translateX(0);
+    }
+    25% {
+      transform: translateX(-6px);
+    }
+    75% {
+      transform: translateX(6px);
+    }
+  }
+}
