@@ -1,5 +1,6 @@
 import { http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
+import { topicsResolver, wordsResolver } from './fixtures/vocabulary';
 
 /** URL de la API en las pruebas (la misma que devuelve el mock de `@/shared/config/env`). */
 export const API_URL = 'http://localhost:3000';
@@ -9,6 +10,8 @@ export const apiUrl = (path: string) => `${API_URL}/api/v1${path}`;
 /** Respuestas por defecto: la API y la base de datos funcionan. Cada prueba puede sobrescribirlas con `server.use`. */
 export const handlers = [
   http.get(apiUrl('/health'), () => HttpResponse.json({ status: 'ok', database: 'up' })),
+  http.get(apiUrl('/topics'), topicsResolver),
+  http.get(apiUrl('/words'), wordsResolver),
 ];
 
 export const server = setupServer(...handlers);

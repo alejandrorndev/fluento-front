@@ -1,0 +1,209 @@
+import { screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { http, HttpResponse } from 'msw';
+import { fixtureTopics, wordsResolver } from '@/test/fixtures/vocabulary';
+import { renderWithProviders } from '@/test/render';
+import { apiUrl, server } from '@/test/server';
+import { VocabularyPage } from './VocabularyPage';
+
+const wordsUrl = apiUrl('/words');
+const topicsUrl = apiUrl('/topics');
+const meetingsId = fixtureTopics.find((topic) => topic.slug === 'meetings')!.id;
+
+const renderPage = (route = '/vocabulary') =>
+  renderWithProviders(null, {
+    route,
+    routes: [{ path: '/vocabulary', element: <VocabularyPage /> }],
+  });
+
+/** Registra los parámetros de cada petición a `/words` y responde con los datos de prueba. */
+function spyOnWords() {
+  const requests: Record<string, string>[] = [];
+  server.use(
+    http.get(wordsUrl, (info) => {
+      requests.push(Object.fromEntries(new URL(info.request.url).searchParams));
+      return wordsResolver(info);
+    }),
+  );
+  return requests;
+}
+
+const serverError = () =>
+  HttpResponse.json(
+    { statusCode: 500, code: 'INTERNAL_ERROR', message: 'Ocurrió un error inesperado.' },
+    { status: 500 },
+  );
+
+const topicGroup = () => screen.getByRole('group', { name: 'Tema' });
+const levelGroup = () => screen.getByRole('group', { name: 'Nivel' });
+const wordCard = (term: string) => screen.getByRole('article', { name: term });
+
+describe('VocabularyPage', () => {
+  it('muestra esqueletos y luego la lista con término, significado, etiquetas y tema', async () => {
+    renderPage();
+
+    expect(screen.getByRole('heading', { name: 'Mi vocabulario' })).toBeInTheDocument();
+    expect(screen.getAllByTestId('skeleton')).not.toHaveLength(0);
+
+    expect(await screen.findByRole('article', { name: 'postpone' })).toBeInTheDocument();
+    expect(screen.getByText('26 palabras')).toBeInTheDocument();
+    expect(screen.getAllByRole('article')).toHaveLength(20);
+
+    const card = within(wordCard('postpone'));
+    expect(card.getByText('posponer')).toBeInTheDocument();
+    expect(card.getByText('Verbo')).toBeInTheDocument();
+    expect(card.getByText('B1')).toBeInTheDocument();
+    expect(card.getByText('Reuniones')).toBeInTheDocument();
+    expect(card.getByText('postpone', { selector: 'mark' })).toBeInTheDocument();
+
+    expect(within(wordCard('agenda')).getByText('Sustantivo')).toBeInTheDocument();
+    expect(within(wordCard('briefly')).getByText('Adverbio')).toBeInTheDocument();
+  });
+
+  it('muestra los temas agrupados por categoría con su número de palabras', async () => {
+    renderPage();
+
+    const general = await screen.findByRole('group', { name: 'General' });
+    expect(within(general).getByRole('button', { name: 'Rutina diaria 22' })).toBeInTheDocument();
+    expect(within(general).getByRole('button', { name: 'Viajes 1' })).toBeInTheDocument();
+
+    const work = screen.getByRole('group', { name: 'Trabajo' });
+    expect(within(work).getByRole('button', { name: 'Reuniones 3' })).toBeInTheDocument();
+
+    expect(within(topicGroup()).getByRole('button', { name: 'Todos 26' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+  });
+
+  it('filtrar por tema y por nivel actualiza la URL y la petición', async () => {
+    const requests = spyOnWords();
+    const user = userEvent.setup();
+    const { router } = renderPage();
+
+    await screen.findByRole('article', { name: 'postpone' });
+    expect(requests.at(-1)).toEqual({ page: '1', pageSize: '20' });
+
+    await user.click(within(topicGroup()).getByRole('button', { name: /^Reuniones/ }));
+    expect(router.state.location.search).toBe('?topic=meetings');
+    expect(await screen.findByText('3 palabras')).toBeInTheDocument();
+    expect(requests.at(-1)).toEqual({ topicId: meetingsId, page: '1', pageSize: '20' });
+
+    await user.click(within(levelGroup()).getByRole('button', { name: 'B1' }));
+    expect(router.state.location.search).toBe('?topic=meetings&level=B1');
+    expect(await screen.findByText('1 palabra')).toBeInTheDocument();
+    expect(requests.at(-1)).toEqual({
+      topicId: meetingsId,
+      cefrLevel: 'B1',
+      page: '1',
+      pageSize: '20',
+    });
+    expect(screen.getAllByRole('article')).toHaveLength(1);
+    expect(within(levelGroup()).getByRole('button', { name: 'B1' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+
+    await user.click(within(topicGroup()).getByRole('button', { name: /^Todos/ }));
+    expect(router.state.location.search).toBe('?level=B1');
+    expect(await screen.findByText('23 palabras')).toBeInTheDocument();
+    expect(requests.at(-1)).toEqual({ cefrLevel: 'B1', page: '1', pageSize: '20' });
+  });
+
+  it('aplica los filtros de la URL desde el inicio', async () => {
+    const requests = spyOnWords();
+    renderPage('/vocabulary?topic=meetings&level=B1');
+
+    expect(await screen.findByRole('article', { name: 'postpone' })).toBeInTheDocument();
+    expect(screen.getAllByRole('article')).toHaveLength(1);
+    expect(requests).toEqual([{ topicId: meetingsId, cefrLevel: 'B1', page: '1', pageSize: '20' }]);
+    expect(within(topicGroup()).getByRole('button', { name: /^Reuniones/ })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    expect(within(levelGroup()).getByRole('button', { name: 'B1' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+  });
+
+  it('pagina con "Anterior" y "Siguiente"', async () => {
+    const requests = spyOnWords();
+    const user = userEvent.setup();
+    const { router } = renderPage();
+
+    await screen.findByRole('article', { name: 'postpone' });
+    const pagination = screen.getByRole('navigation', { name: 'Paginación' });
+    expect(within(pagination).getByText('Página 1 de 2')).toBeInTheDocument();
+    expect(within(pagination).getByRole('button', { name: 'Anterior' })).toBeDisabled();
+
+    await user.click(within(pagination).getByRole('button', { name: 'Siguiente' }));
+
+    expect(router.state.location.search).toBe('?page=2');
+    expect(await within(pagination).findByText('Página 2 de 2')).toBeInTheDocument();
+    expect(requests.at(-1)).toEqual({ page: '2', pageSize: '20' });
+    expect(screen.getAllByRole('article')).toHaveLength(6);
+    expect(within(pagination).getByRole('button', { name: 'Siguiente' })).toBeDisabled();
+    expect(within(pagination).getByRole('button', { name: 'Anterior' })).toBeEnabled();
+  });
+
+  it('cambiar un filtro vuelve a la primera página', async () => {
+    const user = userEvent.setup();
+    const { router } = renderPage('/vocabulary?page=2');
+
+    expect(await screen.findByText('Página 2 de 2')).toBeInTheDocument();
+    await user.click(within(levelGroup()).getByRole('button', { name: 'B1' }));
+
+    expect(router.state.location.search).toBe('?level=B1');
+    expect(await screen.findByText('Página 1 de 2')).toBeInTheDocument();
+  });
+
+  it('muestra el estado vacío y "Limpiar filtros" quita todos los filtros', async () => {
+    const user = userEvent.setup();
+    const { router } = renderPage('/vocabulary?topic=travel&level=A2');
+
+    expect(await screen.findByText('No hay palabras con estos filtros')).toBeInTheDocument();
+    expect(screen.getByText('0 palabras')).toBeInTheDocument();
+    expect(screen.queryByRole('navigation', { name: 'Paginación' })).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Limpiar filtros' }));
+
+    expect(router.state.location.search).toBe('');
+    expect(await screen.findByText('26 palabras')).toBeInTheDocument();
+    expect(screen.queryByText('No hay palabras con estos filtros')).not.toBeInTheDocument();
+  });
+
+  it('un tema desconocido en la URL muestra el estado vacío sin pedir palabras', async () => {
+    const requests = spyOnWords();
+    renderPage('/vocabulary?topic=no-existe');
+
+    expect(await screen.findByText('No hay palabras con estos filtros')).toBeInTheDocument();
+    expect(requests).toHaveLength(0);
+  });
+
+  it('muestra el error y, al reintentar, carga la lista', async () => {
+    server.use(http.get(wordsUrl, serverError, { once: true }));
+    const user = userEvent.setup();
+    renderPage();
+
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('Ocurrió un error inesperado.');
+
+    await user.click(within(alert).getByRole('button', { name: 'Reintentar' }));
+
+    expect(await screen.findByRole('article', { name: 'postpone' })).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('con filtro de tema, si fallan los temas muestra el error y reintenta', async () => {
+    server.use(http.get(topicsUrl, serverError, { once: true }));
+    const user = userEvent.setup();
+    renderPage('/vocabulary?topic=meetings');
+
+    const alert = await screen.findByRole('alert');
+    await user.click(within(alert).getByRole('button', { name: 'Reintentar' }));
+
+    expect(await screen.findByText('3 palabras')).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+});

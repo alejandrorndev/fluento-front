@@ -21,6 +21,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/topics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Temas con su cantidad de palabras */
+        get: operations["TopicsController_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/words": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Palabras, con filtros por tema y nivel */
+        get: operations["WordsController_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -36,6 +70,65 @@ export interface components {
              * @enum {string}
              */
             database: "up" | "down";
+        };
+        TopicDto: {
+            /** Format: uuid */
+            id: string;
+            /** @example meetings */
+            slug: string;
+            /** @example Reuniones */
+            name: string;
+            /**
+             * @example work
+             * @enum {string}
+             */
+            category: "general" | "work";
+            /** @example 25 */
+            totalWords: number;
+        };
+        WordTopicDto: {
+            /** Format: uuid */
+            id: string;
+            /** @example meetings */
+            slug: string;
+            /** @example Reuniones */
+            name: string;
+        };
+        WordDto: {
+            /** Format: uuid */
+            id: string;
+            /** @example postpone */
+            term: string;
+            /** @example posponer */
+            meaningEs: string;
+            /**
+             * @description Frase de ejemplo, sin marcas.
+             * @example We had to postpone the meeting until Friday.
+             */
+            exampleEn: string;
+            /**
+             * @example verb
+             * @enum {string}
+             */
+            partOfSpeech: "noun" | "verb" | "adjective" | "adverb" | "phrase";
+            /**
+             * @example B1
+             * @enum {string}
+             */
+            cefrLevel: "A1" | "A2" | "B1" | "B2" | "C1" | "C2";
+            topic: components["schemas"]["WordTopicDto"];
+        };
+        WordPageDto: {
+            items: components["schemas"]["WordDto"][];
+            /**
+             * @description Palabras que cumplen los filtros.
+             * @example 300
+             */
+            total: number;
+            /** @example 1 */
+            page: number;
+            /** @example 20 */
+            pageSize: number;
         };
         ErrorDetailDto: {
             /**
@@ -103,6 +196,71 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HealthResponseDto"];
+                };
+            };
+        };
+    };
+    TopicsController_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TopicDto"][];
+                };
+            };
+        };
+    };
+    WordsController_list: {
+        parameters: {
+            query?: {
+                /** @description Solo palabras de este tema. */
+                topicId?: string;
+                /** @description Solo palabras de este nivel. */
+                cefrLevel?: "A1" | "A2" | "B1" | "B2" | "C1" | "C2";
+                /** @description Página, desde 1. */
+                page?: number;
+                /** @description Palabras por página. */
+                pageSize?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WordPageDto"];
+                };
+            };
+            /** @description VALIDATION_ERROR: parámetros inválidos. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description TOPIC_NOT_FOUND: el tema no existe. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
                 };
             };
         };
