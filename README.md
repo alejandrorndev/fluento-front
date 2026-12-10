@@ -1,54 +1,112 @@
 # fluento-front
 
-Aplicación web de Fluento, una app gamificada para aprender inglés.
+Aplicación web de **Fluento**, una app gamificada para aprender inglés desde el español.
 
-- Backend y specs: https://github.com/alejandrorndev/fluento-back
+Fluento combina vocabulario, repaso espaciado y mecánicas de juego (puntos, niveles y rachas) para practicar un poco cada día. Las explicaciones van en español; los ejemplos y ejercicios, en inglés. Es un proyecto personal de práctica de desarrollo pensado para crecer hasta ser un producto con varios usuarios.
 
-Hecha con Vite, React, TypeScript, Tailwind CSS, React Router y TanStack Query. Las pruebas usan Jest, Testing Library y MSW.
+Este repositorio contiene la aplicación React. La API, el contenido y **todos los specs y planes** del proyecto están en [fluento-back](https://github.com/alejandrorndev/fluento-back).
+
+## Contenido
+
+- [Funcionalidades](#funcionalidades)
+- [Hoja de ruta](#hoja-de-ruta)
+- [Stack](#stack)
+- [Requisitos](#requisitos)
+- [Puesta en marcha](#puesta-en-marcha)
+- [Tipos de la API (`gen:api`)](#tipos-de-la-api-genapi)
+- [Scripts](#scripts)
+- [Estructura del proyecto](#estructura-del-proyecto)
+- [Pruebas y calidad](#pruebas-y-calidad)
+- [Flujo de trabajo](#flujo-de-trabajo)
+
+## Funcionalidades
+
+- **Vocabulario:** 420 palabras de nivel A1 a B2 en 12 temas (vida cotidiana y trabajo). Cada palabra nueva se presenta con una tarjeta: término, significado, frase de ejemplo y traducción.
+- **Repaso espaciado:** 5 cajas de Leitner; las palabras vuelven cuando toca repasarlas.
+- **Sesión diaria:** hasta 15 ejercicios con repasos y palabras nuevas, con tema opcional, barra de progreso y resumen al terminar. Recargar a mitad de sesión la retoma.
+- **Sesiones extra:** cumplida la meta del día, "aprender más" abre una sesión con más palabras nuevas.
+- **Dos tipos de ejercicio:** opción múltiple (elegir el significado entre 4 opciones) y escritura (completar la frase con la palabra que falta), con retroalimentación inmediata.
+- **Juego:** puntos, bono por aciertos seguidos y por la primera sesión del día, nivel de juego con barra de progreso, racha diaria y récord de racha, siempre visibles en la cabecera.
+- **Panel:** resumen del día, progreso del vocabulario por caja y tarjetas de juego.
+- **Elegir nivel:** el usuario elige su nivel de inglés (A1–B2) al empezar y puede cambiarlo después.
+- **Mi vocabulario:** listado paginado de palabras con su progreso y filtros por tema, nivel y caja.
+- **Modo claro y oscuro** (sigue al sistema, con interruptor manual) y diseño adaptable desde 360 px.
+
+## Hoja de ruta
+
+| Fase | Qué se construye                                                                   | Estado      |
+| ---- | ---------------------------------------------------------------------------------- | ----------- |
+| 0    | Cimientos: repositorios, base de datos, migraciones, pruebas, usuario fijo         | ✅ Hecha    |
+| 1    | Núcleo de aprendizaje: vocabulario, repaso espaciado, puntos, nivel, racha, panel  | ✅ Hecha    |
+| 2    | Más asignaturas sin IA: Supervivencia, palabras propias, Gramática, logros         | 🚧 En curso |
+| 3    | Capa de IA: corrección de redacción, ejercicios según errores, prueba de ubicación | Pendiente   |
+| 4    | Diálogos e historias: juego de rol con personajes, historias con decisiones        | Pendiente   |
+| 5    | Voz: listening y pronunciación                                                     | Pendiente   |
+| 6    | Producto: registro, login, varios usuarios, despliegue                             | Pendiente   |
+
+Detalle en la [visión general](https://github.com/alejandrorndev/fluento-back/blob/develop/docs/specs/2026-12-10-vision-general.md) del back.
+
+## Stack
+
+| Capa              | Tecnología                                                   |
+| ----------------- | ------------------------------------------------------------ |
+| Lenguaje          | TypeScript sobre Node 24                                     |
+| UI                | React 19                                                     |
+| Build y servidor  | Vite                                                         |
+| Estilos           | Tailwind CSS 4                                               |
+| Rutas             | React Router                                                 |
+| Estado servidor   | TanStack Query (sin store global)                            |
+| Cliente de la API | `openapi-fetch` con tipos generados por `openapi-typescript` |
+| Pruebas           | Jest, Testing Library y MSW                                  |
+| Calidad           | ESLint y Prettier                                            |
+| Paquetes          | pnpm                                                         |
+
+| Repositorio                                                      | Contenido                                   |
+| ---------------------------------------------------------------- | ------------------------------------------- |
+| [fluento-back](https://github.com/alejandrorndev/fluento-back)   | API, migraciones, contenido, specs y planes |
+| [fluento-front](https://github.com/alejandrorndev/fluento-front) | Aplicación web (este repositorio)           |
 
 ## Requisitos
 
 - Node 24 (ver `.nvmrc`).
 - pnpm 11 (la versión exacta está en `packageManager` de `package.json`; con Corepack basta `corepack enable`).
-- El backend [`fluento-back`](https://github.com/alejandrorndev/fluento-back) en marcha para usar la app y para regenerar los tipos de la API. No hace falta para compilar ni para las pruebas.
+- El backend [fluento-back](https://github.com/alejandrorndev/fluento-back) en marcha para usar la app y para regenerar los tipos de la API. No hace falta para compilar ni para las pruebas.
 
-## Variables de entorno
+## Puesta en marcha
 
-Copia `.env.example` a `.env`:
+1. Instalar dependencias:
 
-```bash
-cp .env.example .env
-```
+   ```bash
+   pnpm install
+   ```
 
-| Variable       | Ejemplo                 | Descripción                                            |
-| -------------- | ----------------------- | ------------------------------------------------------ |
-| `VITE_API_URL` | `http://localhost:3000` | URL base del backend, sin `/api/v1` y sin barra final. |
+2. Copiar `.env.example` a `.env`:
 
-La variable solo se lee en `src/shared/config/env.ts`; las pruebas sustituyen ese módulo.
+   ```bash
+   cp .env.example .env
+   ```
 
-## Arranque local
+   | Variable       | Ejemplo                 | Descripción                                            |
+   | -------------- | ----------------------- | ------------------------------------------------------ |
+   | `VITE_API_URL` | `http://localhost:3000` | URL base del backend, sin `/api/v1` y sin barra final. |
 
-```bash
-pnpm install
-pnpm gen:api   # con el backend encendido; regenera los tipos de la API
-pnpm dev       # http://localhost:5173
-```
+   La variable solo se lee en `src/shared/config/env.ts`; las pruebas sustituyen ese módulo.
 
-Con el backend y su base de datos arriba, la pantalla de inicio muestra "Todo listo".
+3. Levantar el backend (ver su [README](https://github.com/alejandrorndev/fluento-back#puesta-en-marcha)).
 
-## Scripts
+4. Si la API cambió, regenerar sus tipos (con el backend encendido):
 
-| Script              | Qué hace                                                                     |
-| ------------------- | ---------------------------------------------------------------------------- |
-| `pnpm dev`          | Servidor de desarrollo de Vite.                                              |
-| `pnpm build`        | Comprueba los tipos (`tsc -b`) y genera la versión de producción en `dist/`. |
-| `pnpm preview`      | Sirve localmente el contenido de `dist/`.                                    |
-| `pnpm gen:api`      | Regenera `src/shared/api/schema.d.ts` desde el Swagger del backend.          |
-| `pnpm lint`         | ESLint.                                                                      |
-| `pnpm format`       | Formatea el código con Prettier.                                             |
-| `pnpm format:check` | Comprueba el formato sin modificar archivos.                                 |
-| `pnpm test`         | Pruebas con Jest.                                                            |
-| `pnpm test:watch`   | Pruebas en modo observación.                                                 |
+   ```bash
+   pnpm gen:api
+   ```
+
+5. Arrancar el servidor de desarrollo:
+
+   ```bash
+   pnpm dev
+   ```
+
+   La app queda en http://localhost:5173. En http://localhost:5173/status se comprueba la conexión: con el backend y su base de datos arriba muestra "Todo listo".
 
 ## Tipos de la API (`gen:api`)
 
@@ -64,16 +122,67 @@ Si la API no cambió, `pnpm gen:api` no produce diferencias. El archivo está ex
 
 El cliente tipado está en `src/shared/api/client.ts` (`openapi-fetch`). Todo fallo se convierte en `ApiError` (`statusCode`, `code`, `message`) en `src/shared/api/api-error.ts`; los fallos de red usan el código `NETWORK_ERROR` y se reintentan solos una vez.
 
-## Estructura
+## Scripts
+
+| Script              | Qué hace                                                                     |
+| ------------------- | ---------------------------------------------------------------------------- |
+| `pnpm dev`          | Servidor de desarrollo de Vite (http://localhost:5173).                      |
+| `pnpm build`        | Comprueba los tipos (`tsc -b`) y genera la versión de producción en `dist/`. |
+| `pnpm preview`      | Sirve localmente el contenido de `dist/`.                                    |
+| `pnpm gen:api`      | Regenera `src/shared/api/schema.d.ts` desde el Swagger del backend.          |
+| `pnpm lint`         | ESLint.                                                                      |
+| `pnpm format`       | Formatea el código con Prettier.                                             |
+| `pnpm format:check` | Comprueba el formato sin modificar archivos.                                 |
+| `pnpm test`         | Pruebas con Jest.                                                            |
+| `pnpm test:watch`   | Pruebas en modo observación.                                                 |
+
+## Estructura del proyecto
 
 ```
+scripts/           gen-api.mjs: genera los tipos de la API
 src/
-  app/          proveedores, rutas y layout
-  features/     una carpeta por funcionalidad (dashboard, study, vocabulary, health…)
+  app/             proveedores, rutas, layout y cliente de TanStack Query
+  features/        una carpeta por funcionalidad
+    dashboard/     panel: el día, progreso del vocabulario y tarjetas de juego
+    gamification/  puntos, nivel y racha de la cabecera
+    health/        página /status con el estado de la API y la base
+    not-found/     página 404
+    profile/       elección y cambio del nivel de inglés
+    study/         sesión de estudio: ejercicios, retroalimentación y resumen
+    theme/         modo claro y oscuro
+    vocabulary/    Mi vocabulario: listado, filtros y paginación
   shared/
-    api/        cliente, tipos generados y ApiError
-    config/     acceso a variables de entorno
-    lib/        utilidades sin interfaz (fechas)
-    ui/         componentes reutilizables
-  test/         configuración de Jest, servidor de MSW y helper de render
+    api/           cliente, tipos generados y ApiError
+    config/        acceso a variables de entorno
+    lib/           utilidades sin interfaz (fechas)
+    ui/            componentes reutilizables (botones, tarjetas, diálogos…)
+  styles/          tema de Tailwind
+  test/            configuración de Jest, servidor de MSW, datos de prueba y helper de render
 ```
+
+| Ruta                | Pantalla                    |
+| ------------------- | --------------------------- |
+| `/`                 | Panel                       |
+| `/study`            | Empezar una sesión          |
+| `/study/:sessionId` | Sesión de estudio y resumen |
+| `/vocabulary`       | Mi vocabulario              |
+| `/status`           | Estado de la API            |
+
+## Pruebas y calidad
+
+- **Jest** (con `@swc/jest` y entorno jsdom) y **Testing Library** para probar componentes y pantallas como las usa el usuario.
+- **MSW** simula la API en las pruebas, así que no necesitan el backend encendido.
+- **ESLint** para el lint y **Prettier** para el formato.
+
+Antes de cada commit:
+
+```bash
+pnpm lint && pnpm format:check && pnpm build && pnpm test
+```
+
+## Flujo de trabajo
+
+- El desarrollo se hace en la rama `develop`; los cambios llegan a `main` mediante pull requests.
+- Un commit por tarea, con prefijo convencional: `feat:`, `test:`, `docs:`, `chore:`.
+- Cada funcionalidad se construye de punta a punta (migración → back → front).
+- Los specs y los planes de implementación, también los del front, viven en el back: [`docs/specs/`](https://github.com/alejandrorndev/fluento-back/tree/develop/docs/specs) y [`docs/plans/`](https://github.com/alejandrorndev/fluento-back/tree/develop/docs/plans).

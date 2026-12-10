@@ -16,6 +16,9 @@ export type PresentationDto = Schemas['PresentationDto'];
 export type ExerciseResultDto = Schemas['ExerciseResultDto'];
 export type AnswerResultDto = Schemas['AnswerResultDto'];
 export type CompleteSessionDto = Schemas['CompleteSessionResponseDto'];
+export type CreateStudySessionBody = Schemas['CreateStudySessionDto'];
+/** `daily` (por defecto): la sesión del día. `extra`: hasta 10 palabras nuevas más, sin mirar el cupo diario. */
+export type StudySessionMode = NonNullable<CreateStudySessionBody['mode']>;
 
 /** Códigos de error de la sesión de estudio que la interfaz trata aparte (spec 5.3). */
 export const StudyErrorCode = {
@@ -27,11 +30,18 @@ export const StudyErrorCode = {
   ValidationError: 'VALIDATION_ERROR',
 } as const;
 
-/** Crea una sesión, o devuelve la que ya estaba abierta (y entonces el back ignora el tema). */
-export function startStudySession(topicId?: string): Promise<StudySessionDto> {
-  return request(() =>
-    apiClient.POST('/api/v1/study-sessions', { body: topicId ? { topicId } : {} }),
-  );
+/**
+ * Crea una sesión, o devuelve la que ya estaba abierta (y entonces el back ignora el tema y el modo).
+ * Solo se envía lo que se da: la sesión del día sale con el cuerpo de siempre (`mode` es `daily` por defecto).
+ */
+export function startStudySession({
+  topicId,
+  mode,
+}: CreateStudySessionBody = {}): Promise<StudySessionDto> {
+  const body: CreateStudySessionBody = {};
+  if (topicId) body.topicId = topicId;
+  if (mode === 'extra') body.mode = mode;
+  return request(() => apiClient.POST('/api/v1/study-sessions', { body }));
 }
 
 export function fetchStudySession(id: string): Promise<StudySessionDto> {

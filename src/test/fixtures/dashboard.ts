@@ -12,6 +12,7 @@ export const defaultToday: DashboardTodayDto = {
   newWordsAvailable: 10,
   openSessionId: null,
   nextReviewOn: null,
+  unseenWords: 215,
 };
 
 export const defaultVocabulary: DashboardVocabularyDto = { total: 300, started: 85, mastered: 12 };

@@ -1,6 +1,7 @@
 import { http, HttpResponse } from 'msw';
 import type {
   AnswerResultDto,
+  CreateStudySessionBody,
   ExerciseDto,
   SessionSummaryDto,
   StudySessionDto,
@@ -10,6 +11,8 @@ import { toDashboard } from './dashboard';
 import { defaultGameState, levelForPoints, toStats, type UserGameState } from './gamification';
 
 export const SESSION_ID = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+/** Id de la sesión extra (`mode: 'extra'`) que se crea tras completar la del día. */
+export const EXTRA_SESSION_ID = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
 
 /** Datos que solo conoce el "servidor": la palabra completa de cada ejercicio. */
 type HiddenWord = {
@@ -138,7 +141,22 @@ export const NEXT_REVIEW_ON = '2026-12-14';
 type StudyApiOptions = {
   /** Si se da, ya hay una sesión abierta creada con ese tema (`null` = sin tema). */
   openSessionTopicId?: string | null;
+  /** Palabras nunca vistas (`dashboard.today.unseenWords`); con 0, la sesión extra no tiene qué traer. */
+  unseenWords?: number;
+  /** Temas sin palabras nunca vistas: la sesión extra con ese tema responde `NOTHING_TO_STUDY`. */
+  exhaustedTopicIds?: string[];
 };
+
+const newSession = (id: string, topicId: string | null): StudySessionDto => ({
+  id,
+  status: 'open',
+  topicId,
+  startedAt: '2026-12-10T15:00:00.000Z',
+  completedAt: null,
+  progress: { answered: 0, total: 3, consecutiveCorrect: 0, pointsEarned: 0 },
+  exercises: initialExercises(),
+  summary: null,
+});
 
 /**
  * Imitación con estado de `/study-sessions`, `/me/stats` y `/dashboard`: arma, califica, agrega
@@ -147,22 +165,13 @@ type StudyApiOptions = {
  */
 export function createStudyApi(
   game: Partial<UserGameState> = {},
-  { openSessionTopicId }: StudyApiOptions = {},
+  { openSessionTopicId, unseenWords = 215, exhaustedTopicIds = [] }: StudyApiOptions = {},
 ) {
   const user: UserGameState = { ...defaultGameState, ...game };
   /** Cuerpos recibidos en `POST /study-sessions`. */
-  const startRequests: { topicId?: string }[] = [];
-  let session: StudySessionDto = {
-    id: SESSION_ID,
-    status: 'open',
-    topicId: openSessionTopicId ?? null,
-    startedAt: '2026-12-10T15:00:00.000Z',
-    completedAt: null,
-    progress: { answered: 0, total: 3, consecutiveCorrect: 0, pointsEarned: 0 },
-    exercises: initialExercises(),
-    summary: null,
-  };
-  const firstTryWrong: HiddenWord[] = [];
+  const startRequests: CreateStudySessionBody[] = [];
+  let session: StudySessionDto = newSession(SESSION_ID, openSessionTopicId ?? null);
+  let firstTryWrong: HiddenWord[] = [];
   let correctCount = 0;
   let created = openSessionTopicId !== undefined;
 
@@ -259,10 +268,25 @@ export function createStudyApi(
 
   const handlers = [
     http.post(apiUrl('/study-sessions'), async ({ request }) => {
-      const body = (await request.json()) as { topicId?: string };
+      const body = (await request.json()) as CreateStudySessionBody;
       startRequests.push(body);
-      if (created) return HttpResponse.json(session, { status: 200 });
-      // Sesión nueva: con el tema pedido. Si ya había una abierta, se devuelve tal cual.
+      // Si ya había una abierta, se devuelve tal cual (el back ignora tema y modo).
+      if (created && session.status === 'open') return HttpResponse.json(session, { status: 200 });
+      if (created) {
+        // La sesión del día ya se completó: el cupo está agotado y solo queda la extra.
+        const nothingLeft =
+          body.mode !== 'extra' ||
+          unseenWords === 0 ||
+          (body.topicId !== undefined && exhaustedTopicIds.includes(body.topicId));
+        if (nothingLeft) {
+          return errorBody(409, 'NOTHING_TO_STUDY', 'No hay nada que estudiar por ahora.');
+        }
+        session = newSession(EXTRA_SESSION_ID, body.topicId ?? null);
+        firstTryWrong = [];
+        correctCount = 0;
+        return HttpResponse.json(session, { status: 201 });
+      }
+      // Sesión nueva: con el tema pedido.
       created = true;
       session = { ...session, topicId: body.topicId ?? null };
       return HttpResponse.json(session, { status: 201 });
@@ -306,6 +330,7 @@ export function createStudyApi(
             dueReviews: done ? 0 : 12,
             newWordsAvailable: done ? 0 : 10,
             nextReviewOn: done ? NEXT_REVIEW_ON : null,
+            unseenWords,
           },
         }),
       );

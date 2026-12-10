@@ -26,19 +26,19 @@ export function StudyStartPage() {
       ) : dashboard.data?.user.levelChosen === false ? (
         <LevelWelcome />
       ) : (
-        <StartStudy />
+        <StartStudy unseenWords={dashboard.data?.today.unseenWords} />
       )}
     </section>
   );
 }
 
-function StartStudy() {
+function StartStudy({ unseenWords }: { unseenWords?: number }) {
   const start = useStartSession();
   // Sin tema y sin nada que estudiar: al día. Con tema, el aviso va junto al selector.
   const upToDate =
     start.error?.code === StudyErrorCode.NothingToStudy && start.variables?.topicId === undefined;
 
-  if (upToDate) return <UpToDate />;
+  if (upToDate) return <UpToDate unseenWords={unseenWords} />;
   return (
     <Card className="flex flex-col items-center gap-4 text-center">
       <span aria-hidden="true" className="text-6xl motion-safe:animate-pop">

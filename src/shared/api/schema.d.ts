@@ -373,6 +373,12 @@ export interface components {
              * @description Tema del que salen las palabras nuevas. Los repasos nunca se filtran por tema.
              */
             topicId?: string;
+            /**
+             * @description `daily`: repasos pendientes y palabras nuevas hasta completar el cupo diario restante. `extra`: repasos pendientes y hasta 10 palabras nuevas aunque el cupo diario ya esté agotado. En ambos, como máximo 15 ejercicios. Si ya hay una sesión abierta, se ignora.
+             * @default daily
+             * @enum {string}
+             */
+            mode?: "daily" | "extra";
         };
         ChoiceExerciseWordDto: {
             /** Format: uuid */
@@ -734,6 +740,11 @@ export interface components {
              */
             newWordsAvailable: number;
             /**
+             * @description Palabras del contenido que el usuario nunca vio, sin filtro de tema y sin mirar el cupo diario. Si es mayor que 0 se puede pedir una sesión `extra` para aprender más.
+             * @example 335
+             */
+            unseenWords: number;
+            /**
              * Format: uuid
              * @description Id de la sesión abierta; null si no hay.
              * @example null
@@ -993,7 +1004,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponseDto"];
                 };
             };
-            /** @description NOTHING_TO_STUDY: no hay repasos ni palabras nuevas. */
+            /** @description NOTHING_TO_STUDY: no hay repasos ni palabras nuevas. En `daily`, tampoco queda cupo diario; en `extra`, no quedan palabras nunca vistas (del tema, si se pidió uno). */
             409: {
                 headers: {
                     [name: string]: unknown;

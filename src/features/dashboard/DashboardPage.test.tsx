@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { delay, http, HttpResponse } from 'msw';
 import { routes } from '@/app/routes';
 import { dashboardResolver, type DashboardOverrides } from '@/test/fixtures/dashboard';
-import { createStudyApi, SESSION_ID } from '@/test/fixtures/study';
+import { createStudyApi, EXTRA_SESSION_ID, SESSION_ID } from '@/test/fixtures/study';
 import { fixtureTopics } from '@/test/fixtures/vocabulary';
 import { renderWithProviders } from '@/test/render';
 import { apiUrl, server } from '@/test/server';
@@ -11,6 +11,7 @@ import { freezeToday } from '@/test/today';
 
 const dashboardUrl = apiUrl('/dashboard');
 const meetingsId = fixtureTopics.find((topic) => topic.slug === 'meetings')!.id;
+const travelId = fixtureTopics.find((topic) => topic.slug === 'travel')!.id;
 
 const renderAt = (route = '/') => renderWithProviders(null, { route, routes });
 const withDashboard = (overrides: DashboardOverrides) =>
@@ -218,5 +219,82 @@ describe('panel', () => {
     );
     expect(within(card).getByText(/Meta de hoy cumplida/)).toBeInTheDocument();
     expect(screen.getByRole('region', { name: 'Racha' })).toHaveTextContent('5 días');
+  });
+});
+
+describe('panel al día: seguir aprendiendo', () => {
+  /** La sesión del día ya completada: el panel queda al día y el back simulado admite la extra. */
+  function dailyDone(options: Parameters<typeof createStudyApi>[1] = {}) {
+    const api = createStudyApi({ studiedToday: false }, { openSessionTopicId: null, ...options });
+    server.use(...api.handlers);
+    api.answerInOrder([true, true, true]);
+    api.complete();
+    return api;
+  }
+
+  const learnMoreRegion = () =>
+    within(todayCard()).findByRole('region', { name: '¿Quieres seguir? Aprende 10 palabras más' });
+
+  it('ofrece 10 palabras más con el tema elegido y envía mode: "extra"', async () => {
+    const api = dailyDone();
+    const user = userEvent.setup();
+    const { router } = renderAt();
+
+    await greeting();
+    const region = await learnMoreRegion();
+    expect(within(todayCard()).getByText('¡Estás al día!')).toBeInTheDocument();
+    expect(
+      within(region).getByText(
+        'Ya cumpliste tu meta de hoy. Estas palabras son extra: no dan bono, pero suman puntos.',
+      ),
+    ).toBeInTheDocument();
+    const picker = await within(region).findByRole('group', { name: 'Elige un tema' });
+    await user.click(within(picker).getByRole('button', { name: /^Reuniones/ }));
+    await user.click(within(region).getByRole('button', { name: 'Aprender 10 palabras más' }));
+
+    expect(await screen.findByRole('region', { name: 'Palabra nueva' })).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe(`/study/${EXTRA_SESSION_ID}`);
+    expect(api.startRequests).toEqual([{ topicId: meetingsId, mode: 'extra' }]);
+  });
+
+  it('con el tema agotado lo avisa junto al selector', async () => {
+    const api = dailyDone({ exhaustedTopicIds: [travelId] });
+    const user = userEvent.setup();
+    renderAt();
+
+    await greeting();
+    const region = await learnMoreRegion();
+    const picker = await within(region).findByRole('group', { name: 'Elige un tema' });
+    await user.click(within(picker).getByRole('button', { name: /^Viajes/ }));
+    await user.click(within(region).getByRole('button', { name: 'Aprender 10 palabras más' }));
+
+    expect(await within(region).findByRole('status')).toHaveTextContent(
+      'En «Viajes» ya aprendiste todas las palabras. Prueba con otro tema.',
+    );
+    expect(api.startRequests).toEqual([{ topicId: travelId, mode: 'extra' }]);
+  });
+
+  it('sin palabras nunca vistas: "¡Aprendiste todas las palabras!" y sin botón', async () => {
+    withDashboard({
+      game: { studiedToday: true },
+      today: { dueReviews: 0, newWordsAvailable: 0, nextReviewOn: '2026-12-12', unseenWords: 0 },
+    });
+    renderAt();
+
+    await greeting();
+    const card = todayCard();
+    expect(within(card).getByText('¡Aprendiste todas las palabras!')).toBeInTheDocument();
+    expect(
+      within(card).queryByRole('button', { name: 'Aprender 10 palabras más' }),
+    ).not.toBeInTheDocument();
+    expect(within(card).getByRole('link', { name: 'Mi vocabulario' })).toBeInTheDocument();
+  });
+
+  it('con cosas por estudiar no ofrece la sesión extra', async () => {
+    renderAt();
+
+    await greeting();
+    expect(within(todayCard()).getByRole('button', { name: 'Estudiar ahora' })).toBeInTheDocument();
+    expect(within(todayCard()).queryByText(/Aprende 10 palabras más/)).not.toBeInTheDocument();
   });
 });

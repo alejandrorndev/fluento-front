@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { dashboardQueryKey } from '@/features/dashboard/queries';
 import { statsQueryKey } from '@/features/gamification/queries';
-import { createStudyApi, SESSION_ID } from '@/test/fixtures/study';
+import { createStudyApi, EXTRA_SESSION_ID, SESSION_ID } from '@/test/fixtures/study';
 import { fixtureTopics } from '@/test/fixtures/vocabulary';
 import { renderWithProviders } from '@/test/render';
 import { apiUrl, server } from '@/test/server';
@@ -232,10 +232,11 @@ describe('sesión de estudio', () => {
     expect(screen.getByText('¡No fallaste ninguna palabra!')).toBeInTheDocument();
   });
 
-  it('una sesión completada muestra el resumen; "Otra sesión" avisa si ya está al día', async () => {
+  it('una sesión completada muestra el resumen; sin palabras por ver, "Aprender 10 palabras más" lo celebra', async () => {
     const { api } = setupApi();
     api.answerInOrder([true, false, true, true]);
     api.complete();
+    // El panel aún no sabe que no quedan palabras: lo dice el back al pedir la sesión extra.
     server.use(
       http.post(apiUrl('/study-sessions'), () =>
         HttpResponse.json(
@@ -253,8 +254,12 @@ describe('sesión de estudio', () => {
       within(screen.getByRole('list', { name: 'Palabras falladas' })).getByText('agenda'),
     ).toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: 'Otra sesión' }));
-    expect(await screen.findByRole('heading', { name: '¡Estás al día!' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Aprender 10 palabras más' }));
+    expect(await screen.findByText('¡Aprendiste todas las palabras!')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Mi vocabulario' })).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Aprender 10 palabras más' }),
+    ).not.toBeInTheDocument();
   });
 
   it.each([
@@ -303,6 +308,40 @@ describe('inicio de estudio', () => {
     expect(await screen.findByRole('heading', { name: '¡Estás al día!' })).toBeInTheDocument();
     await user.click(screen.getByRole('link', { name: 'Mi vocabulario' }));
     expect(router.state.location.pathname).toBe('/vocabulary');
+  });
+
+  it('al día ofrece una sesión extra que se pide con mode: "extra"', async () => {
+    // La sesión del día ya se creó y se completó: el cupo diario está agotado.
+    const api = createStudyApi({}, { openSessionTopicId: null });
+    server.use(...api.handlers);
+    api.answerInOrder([true, true, true]);
+    api.complete();
+    const user = userEvent.setup();
+    const { router } = renderAt('/study');
+
+    await user.click(await screen.findByRole('button', { name: 'Empezar sesión' }));
+    expect(await screen.findByRole('heading', { name: '¡Estás al día!' })).toBeInTheDocument();
+    const region = screen.getByRole('region', { name: '¿Quieres seguir? Aprende 10 palabras más' });
+    await user.click(within(region).getByRole('button', { name: 'Aprender 10 palabras más' }));
+
+    expect(await screen.findByRole('region', { name: 'Palabra nueva' })).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe(`/study/${EXTRA_SESSION_ID}`);
+    expect(api.startRequests).toEqual([{}, { mode: 'extra' }]);
+  });
+
+  it('al día y sin palabras nunca vistas lo celebra en lugar de ofrecer más', async () => {
+    const api = createStudyApi({}, { openSessionTopicId: null, unseenWords: 0 });
+    server.use(...api.handlers);
+    api.answerInOrder([true, true, true]);
+    api.complete();
+    const user = userEvent.setup();
+    renderAt('/study');
+
+    await user.click(await screen.findByRole('button', { name: 'Empezar sesión' }));
+    expect(await screen.findByText('¡Aprendiste todas las palabras!')).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Aprender 10 palabras más' }),
+    ).not.toBeInTheDocument();
   });
 
   it('si ya había una sesión abierta la retoma', async () => {
@@ -446,10 +485,12 @@ describe('invalidación tras estudiar', () => {
     await user.click(await screen.findByRole('button', { name: 'Terminar sesión' }));
     await screen.findByRole('heading', { name: '¡Sesión completada!' });
 
-    // El panel no está en pantalla: queda marcado. Las estadísticas sí (barra de nivel): se vuelven a pedir.
-    expect(invalidated(queryClient).dashboard).toBe(true);
+    // Los dos están en pantalla (barra de nivel y palabras nunca vistas): se vuelven a pedir.
     await waitFor(() =>
       expect(queryClient.getQueryData(statsQueryKey)).not.toEqual({ cached: true }),
+    );
+    await waitFor(() =>
+      expect(queryClient.getQueryData(dashboardQueryKey)).not.toEqual({ cached: true }),
     );
   });
 });

@@ -48,7 +48,7 @@ function StudySession({ sessionId }: { sessionId: string }) {
     return <ErrorState message={session.error.message} onRetry={() => void session.refetch()} />;
   }
   if (session.data.status === 'completed' && session.data.summary) {
-    return <SessionSummary summary={session.data.summary} />;
+    return <SessionSummary summary={session.data.summary} topicId={session.data.topicId} />;
   }
   return <OpenSession session={session.data} reload={() => session.refetch()} />;
 }

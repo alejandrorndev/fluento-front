@@ -1,12 +1,17 @@
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { UserGameState } from '@/test/fixtures/gamification';
-import { createStudyApi, SESSION_ID } from '@/test/fixtures/study';
+import { createStudyApi, EXTRA_SESSION_ID, SESSION_ID } from '@/test/fixtures/study';
+import { fixtureTopics } from '@/test/fixtures/vocabulary';
 import { renderWithProviders } from '@/test/render';
 import { server } from '@/test/server';
 import { StudySessionPage } from './StudySessionPage';
 
-const routes = [{ path: '/study/:sessionId', element: <StudySessionPage /> }];
+const routes = [
+  { path: '/', element: <h1>Inicio</h1> },
+  { path: '/study/:sessionId', element: <StudySessionPage /> },
+  { path: '/vocabulary', element: <h1>Mi vocabulario</h1> },
+];
 
 /** Sesión de 3 aciertos (10 + 10 + 15 = 35 puntos) ya completada con el estado de juego dado. */
 async function renderCompleted(game: Partial<UserGameState>) {
@@ -117,5 +122,85 @@ describe('resumen de sesión: juego', () => {
     expect(within(level).getByRole('progressbar')).toHaveAttribute('aria-valuenow', '485');
     expect(statsRequests).toHaveLength(1);
     server.events.removeAllListeners();
+  });
+});
+
+describe('resumen de sesión: seguir aprendiendo', () => {
+  const meetingsId = fixtureTopics.find((topic) => topic.slug === 'meetings')!.id;
+  const travelId = fixtureTopics.find((topic) => topic.slug === 'travel')!.id;
+
+  /** La sesión del día (con el tema dado) ya completada; el back simulado admite la extra. */
+  async function renderDailyDone(options: Parameters<typeof createStudyApi>[1] = {}) {
+    const api = createStudyApi({ studiedToday: false }, { openSessionTopicId: null, ...options });
+    server.use(...api.handlers);
+    api.answerInOrder([true, true, true]);
+    api.complete();
+    const user = userEvent.setup();
+    const { router } = renderWithProviders(null, { route: `/study/${SESSION_ID}`, routes });
+    await screen.findByRole('heading', { name: '¡Sesión completada!' });
+    return { api, user, router };
+  }
+
+  const learnMore = () => screen.findByRole('button', { name: 'Aprender 10 palabras más' });
+
+  it('"Aprender 10 palabras más" pide una sesión extra y la abre', async () => {
+    const { api, user, router } = await renderDailyDone();
+
+    expect(
+      screen.getByText(
+        'Ya cumpliste tu meta de hoy. Estas palabras son extra: no dan bono, pero suman puntos.',
+      ),
+    ).toBeInTheDocument();
+    await user.click(await learnMore());
+
+    expect(await screen.findByRole('region', { name: 'Palabra nueva' })).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe(`/study/${EXTRA_SESSION_ID}`);
+    expect(api.startRequests).toEqual([{ mode: 'extra' }]);
+  });
+
+  it('la sesión extra sigue con el tema de la sesión terminada', async () => {
+    const { api, user } = await renderDailyDone({ openSessionTopicId: meetingsId });
+
+    await user.click(await learnMore());
+
+    await screen.findByRole('region', { name: 'Palabra nueva' });
+    expect(api.startRequests).toEqual([{ topicId: meetingsId, mode: 'extra' }]);
+    expect(api.session.topicId).toBe(meetingsId);
+    expect(screen.queryByText(/Tenías una sesión a medias/)).not.toBeInTheDocument();
+  });
+
+  it('con el tema agotado lo avisa y deja seguir con todos los temas', async () => {
+    const { api, user } = await renderDailyDone({
+      openSessionTopicId: travelId,
+      exhaustedTopicIds: [travelId],
+    });
+
+    await user.click(await learnMore());
+
+    expect(await screen.findByRole('status')).toHaveTextContent(
+      'En «Viajes» ya aprendiste todas las palabras.',
+    );
+    await user.click(screen.getByRole('button', { name: 'Aprender de todos los temas' }));
+
+    await screen.findByRole('region', { name: 'Palabra nueva' });
+    expect(api.startRequests).toEqual([{ topicId: travelId, mode: 'extra' }, { mode: 'extra' }]);
+  });
+
+  it('sin palabras nunca vistas celebra y enlaza a "Mi vocabulario" en lugar del botón', async () => {
+    const { user, router } = await renderDailyDone({ unseenWords: 0 });
+
+    expect(await screen.findByText('¡Aprendiste todas las palabras!')).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Aprender 10 palabras más' }),
+    ).not.toBeInTheDocument();
+    await user.click(screen.getByRole('link', { name: 'Mi vocabulario' }));
+    expect(router.state.location.pathname).toBe('/vocabulary');
+  });
+
+  it('"Volver al inicio" lleva al panel', async () => {
+    const { user, router } = await renderDailyDone();
+
+    await user.click(screen.getByRole('link', { name: 'Volver al inicio' }));
+    expect(router.state.location.pathname).toBe('/');
   });
 });
