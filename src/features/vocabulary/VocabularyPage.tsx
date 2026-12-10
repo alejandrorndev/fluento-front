@@ -76,7 +76,7 @@ export function VocabularyPage() {
           <ul
             aria-label="Palabras"
             aria-busy={words.isPlaceholderData}
-            className={`grid gap-4 transition-opacity sm:grid-cols-2 ${
+            className={`grid auto-rows-fr gap-4 transition-opacity sm:grid-cols-2 ${
               words.isPlaceholderData ? 'opacity-60' : ''
             }`}
           >
@@ -99,7 +99,7 @@ export function VocabularyPage() {
 
 function WordListSkeleton() {
   return (
-    <div aria-busy="true" className="grid gap-4 sm:grid-cols-2">
+    <div aria-busy="true" className="grid auto-rows-fr gap-4 sm:grid-cols-2">
       <span className="sr-only">Cargando palabras…</span>
       {Array.from({ length: 4 }, (_, index) => (
         <Card key={index} className="flex flex-col gap-3">

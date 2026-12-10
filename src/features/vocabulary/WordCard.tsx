@@ -41,7 +41,7 @@ export function WordCard({ word }: WordCardProps) {
   return (
     <article
       aria-labelledby={`word-${word.id}`}
-      className="relative flex flex-col gap-3 overflow-hidden rounded-3xl border-2 border-border bg-surface p-5 pt-6 shadow-[0_4px_0_0_var(--border)] transition hover:-translate-y-0.5 hover:border-primary"
+      className="relative flex w-full flex-col gap-3 overflow-hidden rounded-3xl border-2 border-border bg-surface p-5 pt-6 shadow-[0_4px_0_0_var(--border)] transition hover:-translate-y-0.5 hover:border-primary"
     >
       <span aria-hidden="true" className={`absolute inset-x-0 top-0 h-1.5 ${level.stripe}`} />
 
@@ -74,7 +74,7 @@ export function WordCard({ word }: WordCardProps) {
 
       <blockquote
         lang="en"
-        className="rounded-2xl border-l-4 border-primary/50 bg-background px-3 py-2 text-muted italic"
+        className="flex-1 rounded-2xl border-l-4 border-primary/50 bg-background px-3 py-2 text-muted italic"
       >
         {highlightTerm(word.exampleEn, word.term).map((segment, index) =>
           segment.highlighted ? (
