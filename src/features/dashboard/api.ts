@@ -5,9 +5,9 @@ import type { components } from '@/shared/api/schema';
 
 type Schemas = components['schemas'];
 
+export type DashboardTodayDto = Schemas['DashboardTodayDto'];
 export type DashboardDto = Schemas['DashboardDto'];
 export type DashboardUserDto = Schemas['DashboardUserDto'];
-export type DashboardTodayDto = Schemas['DashboardTodayDto'];
 export type DashboardVocabularyDto = Schemas['DashboardVocabularyDto'];
 
 export function fetchDashboard(): Promise<DashboardDto> {

@@ -12,6 +12,7 @@ import {
   submitAnswer,
   type AnswerResultDto,
   type CompleteSessionDto,
+  type CreateStudySessionBody,
   type StudySessionDto,
 } from './api';
 import { applyAnswerResult, applySummary } from './session-state';
@@ -45,17 +46,18 @@ export function useStudySession(id: string) {
 /** Estado de navegación hacia la sesión: se pidió un tema, pero se retomó una sesión abierta de otro. */
 export type StudySessionLocationState = { resumedOtherTopic?: boolean } | null;
 
-export type StartSessionVariables = { topicId?: string };
+/** Tema de las palabras nuevas y modo (`extra` para seguir aprendiendo tras la meta del día). */
+export type StartSessionVariables = CreateStudySessionBody;
 
 /**
  * Empieza (o retoma) una sesión y navega a ella. Si había una abierta, el back la devuelve e
- * ignora el tema; en ese caso la sesión lo avisa.
+ * ignora el tema y el modo; en ese caso la sesión lo avisa.
  */
 export function useStartSession() {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   return useMutation<StudySessionDto, ApiError, StartSessionVariables>({
-    mutationFn: ({ topicId }) => startStudySession(topicId),
+    mutationFn: (variables) => startStudySession(variables),
     onSuccess: (session, { topicId }) => {
       queryClient.setQueryData(studySessionQueryKey(session.id), session);
       // El panel cambió: ahora hay una sesión abierta.

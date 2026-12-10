@@ -25,10 +25,18 @@ const apiUrl = (
 ).replace(/\/+$/, '');
 const source = `${apiUrl}/api/docs-json`;
 const output = 'src/shared/api/schema.d.ts';
+// --default-non-nullable false: un campo con valor por defecto (p. ej. `mode` al crear sesión) sigue siendo opcional.
 
 console.log(`Generando ${output} desde ${source}`);
 execFileSync(
   process.execPath,
-  [`${root}node_modules/openapi-typescript/bin/cli.js`, source, '-o', output],
+  [
+    `${root}node_modules/openapi-typescript/bin/cli.js`,
+    source,
+    '-o',
+    output,
+    '--default-non-nullable',
+    'false',
+  ],
   { cwd: root, stdio: 'inherit' },
 );

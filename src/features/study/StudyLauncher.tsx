@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { TopicPicker } from '@/features/vocabulary/TopicPicker';
 import { useTopics } from '@/features/vocabulary/queries';
 import { Button } from '@/shared/ui/Button';
-import { StudyErrorCode } from './api';
+import { StudyErrorCode, type StudySessionMode } from './api';
 import { AnswerErrorAlert } from './parts';
 import type { useStartSession } from './queries';
 
@@ -10,20 +10,22 @@ type StudyLauncherProps = {
   /** Mutación de inicio del padre: decide qué hacer con `NOTHING_TO_STUDY` sin tema. */
   start: ReturnType<typeof useStartSession>;
   startLabel: string;
+  /** `extra`: seguir aprendiendo tras la meta del día. Por defecto, la sesión del día. */
+  mode?: StudySessionMode;
 };
 
 /**
  * Selector de tema y botón para empezar. El tema solo elige las palabras nuevas (spec 4.1):
  * los repasos son siempre de todos los temas.
  */
-export function StudyLauncher({ start, startLabel }: StudyLauncherProps) {
+export function StudyLauncher({ start, startLabel, mode = 'daily' }: StudyLauncherProps) {
   const topics = useTopics();
   const [selected, setSelected] = useState<string | null>(null);
   const selectedTopic = selected
     ? topics.data?.find((topic) => topic.slug === selected)
     : undefined;
 
-  const launch = () => start.mutate({ topicId: selectedTopic?.id });
+  const launch = () => start.mutate({ topicId: selectedTopic?.id, mode });
   const failedTopicId = start.variables?.topicId;
   const nothingInTopic =
     start.error?.code === StudyErrorCode.NothingToStudy && failedTopicId !== undefined;
@@ -67,8 +69,11 @@ export function StudyLauncher({ start, startLabel }: StudyLauncherProps) {
           className="rounded-2xl border-2 border-streak/40 bg-streak/10 px-4 py-3 font-semibold"
         >
           <span aria-hidden="true">🌙 </span>
-          {failedTopicName ? `En «${failedTopicName}»` : 'En ese tema'} no te quedan palabras nuevas
-          por hoy y no tienes repasos pendientes. Prueba con otro tema.
+          {failedTopicName ? `En «${failedTopicName}»` : 'En ese tema'}{' '}
+          {mode === 'extra'
+            ? 'ya aprendiste todas las palabras.'
+            : 'no te quedan palabras nuevas por hoy y no tienes repasos pendientes.'}{' '}
+          Prueba con otro tema.
         </p>
       )}
       {otherError && (

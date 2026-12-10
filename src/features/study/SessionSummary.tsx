@@ -1,18 +1,25 @@
+import { useDashboard } from '@/features/dashboard/queries';
 import { useStats } from '@/features/gamification/queries';
+import { useTopics } from '@/features/vocabulary/queries';
 import { ButtonLink } from '@/shared/ui/ButtonLink';
 import { Button } from '@/shared/ui/Button';
 import { Card } from '@/shared/ui/Card';
 import { ErrorState } from '@/shared/ui/ErrorState';
 import { StudyErrorCode, type SessionSummaryDto } from './api';
+import { AllWordsLearned, ExtraSessionNote } from './LearnMore';
 import { useStartSession } from './queries';
 import { DailyBonus, LevelUpCard, StreakCard, SummaryLevelProgress } from './SummaryGameCards';
-import { UpToDate } from './UpToDate';
 
 type Stat = { label: string; value: number; icon: string; className: string };
 
+type SessionSummaryProps = {
+  summary: SessionSummaryDto;
+  /** Tema de la sesión terminada: la sesión extra sigue con el mismo. */
+  topicId: string | null;
+};
+
 /** Resumen de una sesión completada: puntos (con el bono del día), racha, nivel y palabras falladas. */
-export function SessionSummary({ summary }: { summary: SessionSummaryDto }) {
-  const start = useStartSession();
+export function SessionSummary({ summary, topicId }: SessionSummaryProps) {
   const userStats = useStats();
   // Recién invalidada (al completar) se espera a la versión nueva.
   const statsLoading = userStats.isPending || (userStats.isFetching && userStats.isStale);
@@ -23,7 +30,6 @@ export function SessionSummary({ summary }: { summary: SessionSummaryDto }) {
     { label: 'Fallos', value: summary.wrongCount, icon: '❌', className: 'bg-error/10' },
     { label: 'Palabras nuevas', value: summary.newWords, icon: '✨', className: 'bg-primary/15' },
   ];
-  const upToDate = start.error?.code === StudyErrorCode.NothingToStudy;
 
   return (
     <section className="flex flex-col gap-6">
@@ -78,23 +84,61 @@ export function SessionSummary({ summary }: { summary: SessionSummaryDto }) {
         )}
       </Card>
 
-      {upToDate ? (
-        <UpToDate />
-      ) : (
-        <>
-          {start.error && (
-            <ErrorState message={start.error.message} onRetry={() => start.mutate({})} />
-          )}
-          <div className="flex flex-col gap-3 sm:flex-row sm:justify-end">
-            <ButtonLink to="/vocabulary" variant="secondary">
-              Mi vocabulario
-            </ButtonLink>
-            <Button onClick={() => start.mutate({})} disabled={start.isPending}>
-              {start.isPending ? 'Preparando…' : 'Otra sesión'}
-            </Button>
-          </div>
-        </>
-      )}
+      <KeepLearning topicId={topicId} />
     </section>
+  );
+}
+
+/**
+ * Seguir aprendiendo: una sesión extra con el tema de la que terminó. Si el tema se agotó, el botón
+ * sigue con todos los temas; si no quedan palabras nunca vistas, lo celebra.
+ */
+function KeepLearning({ topicId }: { topicId: string | null }) {
+  const start = useStartSession();
+  const dashboard = useDashboard();
+  const topics = useTopics();
+  // Recién invalidado (al completar) solo se cree el dato nuevo.
+  const unseenWords =
+    dashboard.isFetching && dashboard.isStale ? undefined : dashboard.data?.today.unseenWords;
+  const failedTopicId = start.variables?.topicId;
+  const nothingToStudy = start.error?.code === StudyErrorCode.NothingToStudy;
+  const topicExhausted = nothingToStudy && failedTopicId !== undefined;
+  const otherError = start.error && !nothingToStudy ? start.error : null;
+  const failedTopicName = topics.data?.find((topic) => topic.id === failedTopicId)?.name;
+
+  if (unseenWords === 0 || (nothingToStudy && failedTopicId === undefined)) {
+    return <AllWordsLearned showVocabularyLink />;
+  }
+
+  const nextTopicId = topicExhausted ? undefined : (topicId ?? undefined);
+  const learnMore = () => start.mutate({ topicId: nextTopicId, mode: 'extra' });
+
+  return (
+    <div className="flex flex-col gap-3">
+      {topicExhausted && (
+        <p
+          role="status"
+          className="rounded-2xl border-2 border-streak/40 bg-streak/10 px-4 py-3 font-semibold"
+        >
+          <span aria-hidden="true">🌙 </span>
+          {failedTopicName ? `En «${failedTopicName}»` : 'En ese tema'} ya aprendiste todas las
+          palabras. Puedes seguir con palabras de todos los temas.
+        </p>
+      )}
+      {otherError && <ErrorState message={otherError.message} onRetry={learnMore} />}
+      <ExtraSessionNote />
+      <div className="flex flex-col gap-3 sm:flex-row sm:justify-end">
+        <ButtonLink to="/" variant="secondary">
+          Volver al inicio
+        </ButtonLink>
+        <Button onClick={learnMore} disabled={start.isPending}>
+          {start.isPending
+            ? 'Preparando…'
+            : topicExhausted
+              ? 'Aprender de todos los temas'
+              : 'Aprender 10 palabras más'}
+        </Button>
+      </div>
+    </div>
   );
 }

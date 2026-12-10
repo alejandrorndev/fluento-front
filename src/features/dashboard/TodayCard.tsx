@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { LEVEL_WELCOME_ID } from '@/features/profile/levels';
+import { LearnMore } from '@/features/study/LearnMore';
 import { useStartSession } from '@/features/study/queries';
 import { StudyLauncher } from '@/features/study/StudyLauncher';
 import { formatCalendarDate } from '@/shared/lib/dates';
@@ -15,7 +16,10 @@ type TodayCardProps = {
   levelChosen: boolean;
 };
 
-/** Lo que toca hoy: retomar, estudiar (con selector de tema) o nada, con la fecha del próximo repaso. */
+/**
+ * Lo que toca hoy: retomar, estudiar (con selector de tema) o, al día, la fecha del próximo repaso
+ * y la invitación a una sesión extra.
+ */
 export function TodayCard({ today, studiedToday, levelChosen }: TodayCardProps) {
   const pending = today.dueReviews + today.newWordsAvailable;
 
@@ -36,7 +40,7 @@ export function TodayCard({ today, studiedToday, levelChosen }: TodayCardProps) 
       ) : pending > 0 ? (
         <ReadyToStudy dueReviews={today.dueReviews} newWords={today.newWordsAvailable} />
       ) : (
-        <UpToDate nextReviewOn={today.nextReviewOn} />
+        <UpToDate nextReviewOn={today.nextReviewOn} unseenWords={today.unseenWords} />
       )}
     </Card>
   );
@@ -119,7 +123,13 @@ function ReadyToStudy({ dueReviews, newWords }: { dueReviews: number; newWords: 
   );
 }
 
-function UpToDate({ nextReviewOn }: { nextReviewOn: string | null }) {
+function UpToDate({
+  nextReviewOn,
+  unseenWords,
+}: {
+  nextReviewOn: string | null;
+  unseenWords: number;
+}) {
   return (
     <div className="flex flex-col items-center gap-3 text-center">
       <span aria-hidden="true" className="text-6xl motion-safe:animate-pop">
@@ -135,10 +145,13 @@ function UpToDate({ nextReviewOn }: { nextReviewOn: string | null }) {
             </strong>
             .
           </>
+        ) : unseenWords === 0 ? (
+          'No tienes repasos pendientes.'
         ) : (
           'Por hoy no te quedan palabras nuevas. Vuelve mañana: te esperan otras.'
         )}
       </p>
+      <LearnMore unseenWords={unseenWords} />
       <ButtonLink to="/vocabulary" variant="secondary">
         Mi vocabulario
       </ButtonLink>
