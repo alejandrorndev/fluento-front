@@ -1,30 +1,36 @@
 import { filtersToParams, parseFilters } from './filters';
 
 const parse = (search: string) => parseFilters(new URLSearchParams(search));
+const defaults = { topic: null, level: null, box: null, page: 1 };
 
 describe('filtros de "Mi vocabulario"', () => {
-  it('lee tema, nivel y página de la URL', () => {
-    expect(parse('?topic=meetings&level=B1&page=3')).toEqual({
+  it('lee tema, nivel, estado y página de la URL', () => {
+    expect(parse('?topic=meetings&level=B1&box=2&page=3')).toEqual({
       topic: 'meetings',
       level: 'B1',
+      box: '2',
       page: 3,
     });
+    expect(parse('?box=new')).toEqual({ ...defaults, box: 'new' });
   });
 
   it('sin parámetros usa los valores por defecto', () => {
-    expect(parse('')).toEqual({ topic: null, level: null, page: 1 });
+    expect(parse('')).toEqual(defaults);
   });
 
-  it('ignora niveles y páginas inválidos', () => {
-    expect(parse('?level=Z9&page=0')).toEqual({ topic: null, level: null, page: 1 });
-    expect(parse('?level=b1&page=abc')).toEqual({ topic: null, level: null, page: 1 });
-    expect(parse('?page=1.5')).toEqual({ topic: null, level: null, page: 1 });
+  it('ignora niveles, estados y páginas inválidos', () => {
+    expect(parse('?level=Z9&page=0')).toEqual(defaults);
+    expect(parse('?level=b1&page=abc')).toEqual(defaults);
+    expect(parse('?page=1.5')).toEqual(defaults);
+    expect(parse('?box=6')).toEqual(defaults);
+    expect(parse('?box=0')).toEqual(defaults);
+    expect(parse('?box=NEW')).toEqual(defaults);
   });
 
   it('escribe solo los valores distintos de los por defecto', () => {
-    expect(filtersToParams({ topic: null, level: null, page: 1 }).toString()).toBe('');
-    expect(filtersToParams({ topic: 'travel', level: 'A2', page: 2 }).toString()).toBe(
-      'topic=travel&level=A2&page=2',
+    expect(filtersToParams(defaults).toString()).toBe('');
+    expect(filtersToParams({ topic: 'travel', level: 'A2', box: '5', page: 2 }).toString()).toBe(
+      'topic=travel&level=A2&box=5&page=2',
     );
   });
 });

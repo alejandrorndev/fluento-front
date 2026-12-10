@@ -1,17 +1,21 @@
 import { useCallback } from 'react';
 import { useSearchParams } from 'react-router';
-import type { CefrLevel } from './api';
+import type { BoxFilter, CefrLevel } from './api';
 
 /** Niveles que ofrece el contenido actual (spec 3.4). */
 export const LEVEL_OPTIONS = ['A2', 'B1', 'B2'] as const satisfies readonly CefrLevel[];
 export type LevelOption = (typeof LEVEL_OPTIONS)[number];
 
+/** Estados del filtro "Estado", en orden: nuevas, cajas 1–4 y dominadas (caja 5). */
+export const BOX_OPTIONS = ['new', '1', '2', '3', '4', '5'] as const satisfies readonly BoxFilter[];
+
 export const PAGE_SIZE = 20;
 
-/** Filtros de "Mi vocabulario". Viven en la URL: `?topic=<slug>&level=B1&page=2`. */
+/** Filtros de "Mi vocabulario". Viven en la URL: `?topic=<slug>&level=B1&box=2&page=2`. */
 export type VocabularyFilters = {
   topic: string | null;
   level: LevelOption | null;
+  box: BoxFilter | null;
   page: number;
 };
 
@@ -19,23 +23,30 @@ function isLevelOption(value: string | null): value is LevelOption {
   return (LEVEL_OPTIONS as readonly string[]).includes(value ?? '');
 }
 
+function isBoxFilter(value: string | null): value is BoxFilter {
+  return (BOX_OPTIONS as readonly string[]).includes(value ?? '');
+}
+
 /** Lee los filtros de la URL. Los valores inválidos se ignoran. */
 export function parseFilters(params: URLSearchParams): VocabularyFilters {
   const topic = params.get('topic')?.trim() || null;
   const level = params.get('level');
+  const box = params.get('box');
   const page = Number(params.get('page'));
   return {
     topic,
     level: isLevelOption(level) ? level : null,
+    box: isBoxFilter(box) ? box : null,
     page: Number.isInteger(page) && page >= 1 ? page : 1,
   };
 }
 
 /** Escribe los filtros en la URL, omitiendo los valores por defecto. */
-export function filtersToParams({ topic, level, page }: VocabularyFilters): URLSearchParams {
+export function filtersToParams({ topic, level, box, page }: VocabularyFilters): URLSearchParams {
   const params = new URLSearchParams();
   if (topic) params.set('topic', topic);
   if (level) params.set('level', level);
+  if (box) params.set('box', box);
   if (page > 1) params.set('page', String(page));
   return params;
 }
@@ -48,7 +59,7 @@ export function useVocabularyFilters() {
     (change: Partial<VocabularyFilters>) => {
       setSearchParams((current) => {
         const previous = parseFilters(current);
-        // Cambiar de tema o de nivel vuelve a la primera página.
+        // Cambiar un filtro vuelve a la primera página.
         const next = { ...previous, page: 1, ...change };
         return filtersToParams(next);
       });
@@ -60,6 +71,7 @@ export function useVocabularyFilters() {
     filters,
     setTopic: useCallback((topic: string | null) => update({ topic }), [update]),
     setLevel: useCallback((level: LevelOption | null) => update({ level }), [update]),
+    setBox: useCallback((box: BoxFilter | null) => update({ box }), [update]),
     setPage: useCallback((page: number) => update({ page }), [update]),
     clearFilters: useCallback(() => setSearchParams(new URLSearchParams()), [setSearchParams]),
   };

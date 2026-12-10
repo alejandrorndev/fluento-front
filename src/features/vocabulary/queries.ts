@@ -3,7 +3,9 @@ import type { ApiError } from '@/shared/api/api-error';
 import { fetchTopics, fetchWords, type TopicDto, type WordsPageDto, type WordsQuery } from './api';
 
 export const topicsQueryKey = ['topics'] as const;
-export const wordsQueryKey = (query: WordsQuery) => ['words', query] as const;
+/** Prefijo de todas las páginas de palabras, para invalidarlas juntas. */
+export const wordsQueryPrefix = ['words'] as const;
+export const wordsQueryKey = (query: WordsQuery) => [...wordsQueryPrefix, query] as const;
 
 export function useTopics() {
   return useQuery<TopicDto[], ApiError>({

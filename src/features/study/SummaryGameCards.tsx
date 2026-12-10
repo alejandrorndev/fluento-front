@@ -34,34 +34,41 @@ export function DailyBonus({ bonus }: { bonus: number }) {
 }
 
 type StreakCardProps = {
-  summary: Pick<SessionSummaryDto, 'streakBefore' | 'streakAfter'>;
-  /** Récord actual (de `me/stats`), para saber si esta sesión lo superó. */
-  longestStreak: number | undefined;
+  summary: Pick<SessionSummaryDto, 'streakBefore' | 'streakAfter' | 'isNewStreakRecord'>;
 };
 
-function streakMessage(
-  { streakBefore, streakAfter }: StreakCardProps['summary'],
-  longest?: number,
-) {
+function streakMessage({
+  streakBefore,
+  streakAfter,
+  isNewStreakRecord,
+}: StreakCardProps['summary']) {
   if (streakAfter <= streakBefore) return 'Ya estudiaste hoy: tu racha está a salvo.';
-  if (streakAfter === 1) return '¡Empezaste una racha nueva! Vuelve mañana para mantenerla.';
-  if (longest !== undefined && streakAfter >= longest) return '¡Nuevo récord de racha!';
+  if (streakAfter === 1) {
+    // Récord con 1 día: nunca había tenido racha.
+    return isNewStreakRecord
+      ? '¡Empezaste tu primera racha! Vuelve mañana para mantenerla.'
+      : '¡Empezaste una racha nueva! Vuelve mañana para mantenerla.';
+  }
+  if (isNewStreakRecord) return '¡Nuevo récord de racha!';
   return '¡Tu racha sigue creciendo! Vuelve mañana.';
 }
 
-/** Racha diaria tras la sesión; se anima si subió. */
-export function StreakCard({ summary, longestStreak }: StreakCardProps) {
-  const { streakBefore, streakAfter } = summary;
+/** Racha diaria tras la sesión; se anima si subió y celebra el récord que da el servidor. */
+export function StreakCard({ summary }: StreakCardProps) {
+  const { streakBefore, streakAfter, isNewStreakRecord } = summary;
   const rose = streakAfter > streakBefore;
-  const message = streakMessage(summary, longestStreak);
-  const special = rose && (streakAfter === 1 || message === '¡Nuevo récord de racha!');
+  const message = streakMessage(summary);
+  const record = rose && isNewStreakRecord && streakAfter > 1;
+  const special = rose && (streakAfter === 1 || record);
 
   return (
     <Card
-      className={`flex items-center gap-4 border-error/40 bg-error/10 ${rose ? 'motion-safe:animate-pop' : ''}`}
+      className={`flex items-center gap-4 ${
+        record ? 'border-4 border-error/60' : 'border-error/40'
+      } bg-error/10 ${rose ? 'motion-safe:animate-pop' : ''}`}
     >
       <span aria-hidden="true" className={`text-5xl ${rose ? 'motion-safe:animate-float-up' : ''}`}>
-        🔥
+        {record ? '🏅' : '🔥'}
       </span>
       <div className="flex flex-col gap-1">
         <p className="text-2xl font-extrabold">

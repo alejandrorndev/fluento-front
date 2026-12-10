@@ -53,10 +53,7 @@ export function SessionSummary({ summary }: { summary: SessionSummaryDto }) {
 
       {summary.dailyBonus > 0 && <DailyBonus bonus={summary.dailyBonus} />}
 
-      <StreakCard
-        summary={summary}
-        longestStreak={statsLoading ? undefined : userStats.data?.longestStreak}
-      />
+      <StreakCard summary={summary} />
 
       <SummaryLevelProgress stats={userStats.data} loading={statsLoading} />
 
@@ -86,13 +83,13 @@ export function SessionSummary({ summary }: { summary: SessionSummaryDto }) {
       ) : (
         <>
           {start.error && (
-            <ErrorState message={start.error.message} onRetry={() => start.mutate()} />
+            <ErrorState message={start.error.message} onRetry={() => start.mutate({})} />
           )}
           <div className="flex flex-col gap-3 sm:flex-row sm:justify-end">
             <ButtonLink to="/vocabulary" variant="secondary">
               Mi vocabulario
             </ButtonLink>
-            <Button onClick={() => start.mutate()} disabled={start.isPending}>
+            <Button onClick={() => start.mutate({})} disabled={start.isPending}>
               {start.isPending ? 'Preparando…' : 'Otra sesión'}
             </Button>
           </div>

@@ -1,4 +1,5 @@
 import type { RouteObject } from 'react-router';
+import { DashboardPage } from '@/features/dashboard/DashboardPage';
 import { HealthPage } from '@/features/health/HealthPage';
 import { NotFoundPage } from '@/features/not-found/NotFoundPage';
 import { StudySessionPage } from '@/features/study/StudySessionPage';
@@ -10,7 +11,8 @@ export const routes: RouteObject[] = [
   {
     element: <AppLayout />,
     children: [
-      { index: true, element: <HealthPage /> },
+      { index: true, element: <DashboardPage /> },
+      { path: 'status', element: <HealthPage /> },
       { path: 'study', element: <StudyStartPage /> },
       { path: 'study/:sessionId', element: <StudySessionPage /> },
       { path: 'vocabulary', element: <VocabularyPage /> },

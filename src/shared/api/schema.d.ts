@@ -28,7 +28,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Temas con su cantidad de palabras */
+        /** Temas con su cantidad de palabras y las ya empezadas */
         get: operations["TopicsController_list"];
         put?: never;
         post?: never;
@@ -45,7 +45,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Palabras, con filtros por tema y nivel */
+        /** Palabras con el progreso del usuario, con filtros por tema, nivel y caja */
         get: operations["WordsController_list"];
         put?: never;
         post?: never;
@@ -140,6 +140,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/dashboard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Panel de inicio: estadísticas, lo que toca hoy y vocabulario */
+        get: operations["DashboardController_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -170,6 +187,11 @@ export interface components {
             category: "general" | "work";
             /** @example 25 */
             totalWords: number;
+            /**
+             * @description Palabras del tema que el usuario actual ya empezó (con fila en `user_words`).
+             * @example 8
+             */
+            startedWords: number;
         };
         WordTopicDto: {
             /** Format: uuid */
@@ -178,6 +200,29 @@ export interface components {
             slug: string;
             /** @example Reuniones */
             name: string;
+        };
+        WordProgressDto: {
+            /**
+             * @description Caja de Leitner; 5 es "dominada".
+             * @example 2
+             */
+            box: number;
+            /**
+             * Format: date
+             * @description Día del próximo repaso (`YYYY-MM-DD`, en la zona del usuario).
+             * @example 2026-12-12
+             */
+            nextReviewOn: string;
+            /**
+             * @description Aciertos, sin contar reintentos.
+             * @example 3
+             */
+            correctCount: number;
+            /**
+             * @description Fallos, sin contar reintentos.
+             * @example 1
+             */
+            wrongCount: number;
         };
         WordDto: {
             /** Format: uuid */
@@ -202,6 +247,8 @@ export interface components {
              */
             cefrLevel: "A1" | "A2" | "B1" | "B2" | "C1" | "C2";
             topic: components["schemas"]["WordTopicDto"];
+            /** @description Progreso del usuario actual con la palabra; null si nunca la estudió. */
+            progress: components["schemas"]["WordProgressDto"] | null;
         };
         WordPageDto: {
             items: components["schemas"]["WordDto"][];
@@ -521,6 +568,11 @@ export interface components {
              */
             streakAfter: number;
             /**
+             * @description La racha tras completar supera el récord que había antes de completar (empatarlo no cuenta).
+             * @example false
+             */
+            isNewStreakRecord: boolean;
+            /**
              * @description Puntos totales del usuario al completar, con el bono.
              * @example 615
              */
@@ -614,6 +666,63 @@ export interface components {
         CompleteSessionResponseDto: {
             summary: components["schemas"]["SessionSummaryDto"];
         };
+        DashboardUserDto: {
+            /** @example Estudiante */
+            name: string;
+            /**
+             * @example B1
+             * @enum {string}
+             */
+            cefrLevel: "A1" | "A2" | "B1" | "B2" | "C1" | "C2";
+        };
+        DashboardTodayDto: {
+            /**
+             * @description Palabras con el repaso pendiente (`nextReviewOn <= hoy`).
+             * @example 12
+             */
+            dueReviews: number;
+            /**
+             * @description Palabras nuevas que se pueden estudiar hoy: el menor entre el cupo diario restante y las palabras nunca vistas.
+             * @example 10
+             */
+            newWordsAvailable: number;
+            /**
+             * Format: uuid
+             * @description Id de la sesión abierta; null si no hay.
+             * @example null
+             */
+            openSessionId: string | null;
+            /**
+             * Format: date
+             * @description Solo si `dueReviews` es 0: el día del próximo repaso (`YYYY-MM-DD`). null si hay repasos pendientes o si no hay ninguno programado.
+             * @example null
+             */
+            nextReviewOn: string | null;
+        };
+        DashboardVocabularyDto: {
+            /**
+             * @description Palabras del contenido.
+             * @example 300
+             */
+            total: number;
+            /**
+             * @description Palabras empezadas (estudiadas al menos una vez).
+             * @example 85
+             */
+            started: number;
+            /**
+             * @description Palabras dominadas: en la caja 5.
+             * @example 12
+             */
+            mastered: number;
+        };
+        DashboardDto: {
+            user: components["schemas"]["DashboardUserDto"];
+            /** @description Lo mismo que `GET /me/stats`. */
+            stats: components["schemas"]["MeStatsDto"];
+            today: components["schemas"]["DashboardTodayDto"];
+            vocabulary: components["schemas"]["DashboardVocabularyDto"];
+        };
     };
     responses: never;
     parameters: never;
@@ -678,6 +787,8 @@ export interface operations {
                 topicId?: string;
                 /** @description Solo palabras de este nivel. */
                 cefrLevel?: "A1" | "A2" | "B1" | "B2" | "C1" | "C2";
+                /** @description Solo palabras en esta caja (`1`–`5`) o `new`: las que el usuario nunca estudió. */
+                box?: "1" | "2" | "3" | "4" | "5" | "new";
                 /** @description Página, desde 1. */
                 page?: number;
                 /** @description Palabras por página. */
@@ -936,6 +1047,34 @@ export interface operations {
             };
             /** @description SESSION_NOT_FINISHED: quedan ejercicios sin responder. */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    DashboardController_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DashboardDto"];
+                };
+            };
+            /** @description INTERNAL_ERROR: falta el usuario predeterminado o su fila de estadísticas (ejecuta `pnpm seed`). */
+            500: {
                 headers: {
                     [name: string]: unknown;
                 };

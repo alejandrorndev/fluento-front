@@ -59,6 +59,7 @@ describe('estado de la sesión', () => {
       streakBefore: 1,
       streakAfter: 1,
       totalPoints: 40,
+      isNewStreakRecord: false,
     };
     const updated = applySummary(initial(), summary);
     expect(updated.status).toBe('completed');

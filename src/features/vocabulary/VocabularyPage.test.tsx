@@ -4,6 +4,7 @@ import { http, HttpResponse } from 'msw';
 import { fixtureTopics, wordsResolver } from '@/test/fixtures/vocabulary';
 import { renderWithProviders } from '@/test/render';
 import { apiUrl, server } from '@/test/server';
+import { freezeToday } from '@/test/today';
 import { VocabularyPage } from './VocabularyPage';
 
 const wordsUrl = apiUrl('/words');
@@ -60,20 +61,26 @@ describe('VocabularyPage', () => {
     expect(within(wordCard('briefly')).getByText('Adverbio')).toBeInTheDocument();
   });
 
-  it('muestra los temas agrupados por categoría con su número de palabras', async () => {
+  it('muestra los temas agrupados por categoría con sus palabras empezadas sobre el total', async () => {
     renderPage();
 
     const general = await screen.findByRole('group', { name: 'General' });
-    expect(within(general).getByRole('button', { name: 'Rutina diaria 22' })).toBeInTheDocument();
-    expect(within(general).getByRole('button', { name: 'Viajes 1' })).toBeInTheDocument();
+    const routine = within(general).getByRole('button', {
+      name: 'Rutina diaria 1 de 22 empezadas',
+    });
+    expect(routine).toHaveTextContent('1/22');
+    expect(
+      within(general).getByRole('button', { name: 'Viajes 1 de 1 empezadas' }),
+    ).toHaveTextContent('1/1');
 
     const work = screen.getByRole('group', { name: 'Trabajo' });
-    expect(within(work).getByRole('button', { name: 'Reuniones 3' })).toBeInTheDocument();
+    expect(
+      within(work).getByRole('button', { name: 'Reuniones 2 de 3 empezadas' }),
+    ).toHaveTextContent('2/3');
 
-    expect(within(topicGroup()).getByRole('button', { name: 'Todos 26' })).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    );
+    expect(
+      within(topicGroup()).getByRole('button', { name: 'Todos 4 de 26 empezadas' }),
+    ).toHaveAttribute('aria-pressed', 'true');
   });
 
   it('filtrar por tema y por nivel actualiza la URL y la petición', async () => {
@@ -205,5 +212,90 @@ describe('VocabularyPage', () => {
 
     expect(await screen.findByText('3 palabras')).toBeInTheDocument();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('el filtro "Estado" filtra por caja, se guarda en la URL y vuelve a la primera página', async () => {
+    const requests = spyOnWords();
+    const user = userEvent.setup();
+    const { router } = renderPage('/vocabulary?page=2');
+
+    await screen.findByText('Página 2 de 2');
+    const boxGroup = screen.getByRole('group', { name: 'Estado' });
+    expect(
+      within(boxGroup)
+        .getAllByRole('button')
+        .map((button) => button.textContent),
+    ).toEqual(['Todas', 'Nuevas', 'Caja 1', 'Caja 2', 'Caja 3', 'Caja 4', 'Dominadas']);
+
+    await user.click(within(boxGroup).getByRole('button', { name: 'Caja 2' }));
+    expect(router.state.location.search).toBe('?box=2');
+    expect(await screen.findByText('2 palabras')).toBeInTheDocument();
+    expect(requests.at(-1)).toEqual({ box: '2', page: '1', pageSize: '20' });
+    expect(screen.getAllByRole('article').map((a) => a.getAttribute('aria-labelledby'))).toEqual([
+      'word-w-luggage',
+      'word-w-postpone',
+    ]);
+
+    await user.click(within(boxGroup).getByRole('button', { name: 'Nuevas' }));
+    expect(router.state.location.search).toBe('?box=new');
+    expect(await screen.findByText('22 palabras')).toBeInTheDocument();
+    expect(screen.queryByRole('article', { name: 'postpone' })).not.toBeInTheDocument();
+
+    await user.click(within(boxGroup).getByRole('button', { name: 'Dominadas' }));
+    expect(router.state.location.search).toBe('?box=5');
+    expect(await screen.findByText('1 palabra')).toBeInTheDocument();
+    expect(wordCard('agenda')).toBeInTheDocument();
+  });
+
+  it('aplica el estado de la URL desde el inicio y combina con los demás filtros', async () => {
+    const requests = spyOnWords();
+    renderPage('/vocabulary?topic=meetings&box=new');
+
+    expect(await screen.findByRole('article', { name: 'briefly' })).toBeInTheDocument();
+    expect(screen.getAllByRole('article')).toHaveLength(1);
+    expect(requests).toEqual([{ topicId: meetingsId, box: 'new', page: '1', pageSize: '20' }]);
+    expect(
+      within(screen.getByRole('group', { name: 'Estado' })).getByRole('button', {
+        name: 'Nuevas',
+      }),
+    ).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  describe('insignias de caja', () => {
+    beforeEach(() => freezeToday());
+    afterEach(() => jest.useRealTimers());
+
+    const dots = (card: HTMLElement) =>
+      within(card)
+        .getAllByTestId('box-dot')
+        .map((dot) => dot.dataset.filled);
+
+    it('nueva, caja N con puntos y próximo repaso, dominada y "toca hoy"', async () => {
+      renderPage();
+      await screen.findByRole('article', { name: 'postpone' });
+
+      const fresh = wordCard('briefly');
+      expect(within(fresh).getByText('Nueva')).toBeInTheDocument();
+      expect(within(fresh).queryAllByTestId('box-dot')).toHaveLength(0);
+
+      const postpone = wordCard('postpone');
+      expect(within(postpone).getByText(/^Caja 2/)).toHaveTextContent('Caja 2 de 5');
+      expect(dots(postpone)).toEqual(['true', 'true', 'false', 'false', 'false']);
+      expect(within(postpone).getByText(/Próximo repaso/)).toHaveTextContent(
+        'Próximo repaso: sábado 12 de diciembre',
+      );
+
+      const agenda = wordCard('agenda');
+      expect(within(agenda).getByText(/Dominada/)).toHaveTextContent('Dominada (caja 5 de 5)');
+      expect(dots(agenda)).toEqual(['true', 'true', 'true', 'true', 'true']);
+      expect(within(agenda).getByText(/Próximo repaso/)).toHaveTextContent(
+        'Próximo repaso: sábado 9 de enero de 2027',
+      );
+
+      const luggage = wordCard('luggage');
+      expect(within(luggage).getByText(/^Caja 2/)).toBeInTheDocument();
+      expect(within(luggage).getByText(/Toca repasarla hoy/)).toBeInTheDocument();
+      expect(within(luggage).queryByText(/Próximo repaso/)).not.toBeInTheDocument();
+    });
   });
 });

@@ -1,7 +1,10 @@
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
+import { dashboardQueryKey } from '@/features/dashboard/queries';
+import { statsQueryKey } from '@/features/gamification/queries';
 import { createStudyApi, SESSION_ID } from '@/test/fixtures/study';
+import { fixtureTopics } from '@/test/fixtures/vocabulary';
 import { renderWithProviders } from '@/test/render';
 import { apiUrl, server } from '@/test/server';
 import { StudySessionPage } from './StudySessionPage';
@@ -325,5 +328,128 @@ describe('inicio de estudio', () => {
     await user.click(within(alert).getByRole('button', { name: 'Reintentar' }));
 
     expect(await screen.findByRole('region', { name: 'Palabra nueva' })).toBeInTheDocument();
+  });
+});
+
+describe('tema de la sesión', () => {
+  const meetingsId = fixtureTopics.find((topic) => topic.slug === 'meetings')!.id;
+  const travelId = fixtureTopics.find((topic) => topic.slug === 'travel')!.id;
+
+  async function chooseTopic(user: ReturnType<typeof userEvent.setup>, name: RegExp) {
+    const picker = await screen.findByRole('group', { name: 'Elige un tema' });
+    await user.click(within(picker).getByRole('button', { name }));
+  }
+
+  it('en /study el tema elegido se envía como topicId', async () => {
+    const { api } = setupApi();
+    const user = userEvent.setup();
+    renderAt('/study');
+
+    await chooseTopic(user, /^Reuniones/);
+    await user.click(screen.getByRole('button', { name: 'Empezar sesión' }));
+
+    await screen.findByRole('region', { name: 'Palabra nueva' });
+    expect(api.startRequests).toEqual([{ topicId: meetingsId }]);
+    expect(api.session.topicId).toBe(meetingsId);
+    expect(screen.queryByText(/Tenías una sesión a medias/)).not.toBeInTheDocument();
+  });
+
+  it('si se retoma una sesión abierta de otro tema lo avisa hasta la primera respuesta', async () => {
+    const api = createStudyApi({}, { openSessionTopicId: travelId });
+    server.use(...api.handlers);
+    const user = userEvent.setup();
+    renderAt('/study');
+
+    await chooseTopic(user, /^Reuniones/);
+    await user.click(screen.getByRole('button', { name: 'Empezar sesión' }));
+
+    const notice = await screen.findByText(/Tenías una sesión a medias/);
+    expect(notice.closest('[role="status"]')).toHaveTextContent(
+      'Tenías una sesión a medias, así que la retomamos. El tema que elegiste se usará en tu próxima sesión.',
+    );
+    expect(api.startRequests).toEqual([{ topicId: meetingsId }]);
+
+    await user.click(screen.getByRole('button', { name: '¡Entendido!' }));
+    await user.click(option(/posponer/));
+    await feedback();
+    expect(screen.queryByText(/Tenías una sesión a medias/)).not.toBeInTheDocument();
+  });
+
+  it('retomar la sesión abierta del mismo tema no avisa', async () => {
+    const api = createStudyApi({}, { openSessionTopicId: meetingsId });
+    server.use(...api.handlers);
+    const user = userEvent.setup();
+    renderAt('/study');
+
+    await chooseTopic(user, /^Reuniones/);
+    await user.click(screen.getByRole('button', { name: 'Empezar sesión' }));
+
+    await screen.findByRole('region', { name: 'Palabra nueva' });
+    expect(screen.queryByText(/Tenías una sesión a medias/)).not.toBeInTheDocument();
+  });
+
+  it('con NOTHING_TO_STUDY en un tema lo dice junto al selector y deja elegir otro', async () => {
+    server.use(
+      http.post(apiUrl('/study-sessions'), () =>
+        HttpResponse.json(
+          { statusCode: 409, code: 'NOTHING_TO_STUDY', message: 'Ya estás al día.' },
+          { status: 409 },
+        ),
+      ),
+    );
+    const user = userEvent.setup();
+    renderAt('/study');
+
+    await chooseTopic(user, /^Viajes/);
+    await user.click(screen.getByRole('button', { name: 'Empezar sesión' }));
+
+    const status = await screen.findByRole('status');
+    expect(status).toHaveTextContent('En «Viajes» no te quedan palabras nuevas por hoy');
+    expect(screen.queryByRole('heading', { name: '¡Estás al día!' })).not.toBeInTheDocument();
+
+    await chooseTopic(user, /^Reuniones/);
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+  });
+});
+
+describe('invalidación tras estudiar', () => {
+  const seedCache = (queryClient: ReturnType<typeof renderAt>['queryClient']) => {
+    queryClient.setQueryData(dashboardQueryKey, { cached: true });
+    queryClient.setQueryData(statsQueryKey, { cached: true });
+  };
+  const invalidated = (queryClient: ReturnType<typeof renderAt>['queryClient']) => ({
+    dashboard: queryClient.getQueryState(dashboardQueryKey)?.isInvalidated,
+    stats: queryClient.getQueryState(statsQueryKey)?.isInvalidated,
+  });
+
+  it('responder marca como viejos el panel y las estadísticas', async () => {
+    setupApi();
+    const user = userEvent.setup();
+    const { queryClient } = renderAt(`/study/${SESSION_ID}`);
+    seedCache(queryClient);
+
+    await user.click(await screen.findByRole('button', { name: '¡Entendido!' }));
+    expect(invalidated(queryClient)).toEqual({ dashboard: false, stats: false });
+    await user.click(option(/posponer/));
+    await feedback();
+
+    expect(invalidated(queryClient)).toEqual({ dashboard: true, stats: true });
+  });
+
+  it('completar la sesión marca como viejos el panel y las estadísticas', async () => {
+    const { api } = setupApi();
+    api.answerInOrder([true, true, true]);
+    const user = userEvent.setup();
+    const { queryClient } = renderAt(`/study/${SESSION_ID}`);
+    seedCache(queryClient);
+
+    await user.click(await screen.findByRole('button', { name: 'Terminar sesión' }));
+    await screen.findByRole('heading', { name: '¡Sesión completada!' });
+
+    // El panel no está en pantalla: queda marcado. Las estadísticas sí (barra de nivel): se vuelven a pedir.
+    expect(invalidated(queryClient).dashboard).toBe(true);
+    await waitFor(() =>
+      expect(queryClient.getQueryData(statsQueryKey)).not.toEqual({ cached: true }),
+    );
   });
 });

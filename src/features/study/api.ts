@@ -27,7 +27,7 @@ export const StudyErrorCode = {
   ValidationError: 'VALIDATION_ERROR',
 } as const;
 
-/** Crea una sesión, o devuelve la que ya estaba abierta. */
+/** Crea una sesión, o devuelve la que ya estaba abierta (y entonces el back ignora el tema). */
 export function startStudySession(topicId?: string): Promise<StudySessionDto> {
   return request(() =>
     apiClient.POST('/api/v1/study-sessions', { body: topicId ? { topicId } : {} }),

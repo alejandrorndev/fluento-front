@@ -1,5 +1,6 @@
 import { http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
+import { dashboardResolver } from './fixtures/dashboard';
 import { statsResolver } from './fixtures/gamification';
 import { topicsResolver, wordsResolver } from './fixtures/vocabulary';
 
@@ -14,6 +15,7 @@ export const handlers = [
   http.get(apiUrl('/topics'), topicsResolver),
   http.get(apiUrl('/words'), wordsResolver),
   http.get(apiUrl('/me/stats'), statsResolver()),
+  http.get(apiUrl('/dashboard'), dashboardResolver()),
 ];
 
 export const server = setupServer(...handlers);

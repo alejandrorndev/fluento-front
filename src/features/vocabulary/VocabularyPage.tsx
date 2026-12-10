@@ -6,7 +6,8 @@ import type { WordsQuery } from './api';
 import { PAGE_SIZE, useVocabularyFilters } from './filters';
 import { Pagination } from './Pagination';
 import { useTopics, useWords } from './queries';
-import { LevelFilter, TopicFilter } from './VocabularyFilters';
+import { TopicPicker } from './TopicPicker';
+import { BoxFilterChips, LevelFilter } from './VocabularyFilters';
 import { WordCard } from './WordCard';
 
 function wordCount(total: number): string {
@@ -14,7 +15,7 @@ function wordCount(total: number): string {
 }
 
 export function VocabularyPage() {
-  const { filters, setTopic, setLevel, setPage, clearFilters } = useVocabularyFilters();
+  const { filters, setTopic, setLevel, setBox, setPage, clearFilters } = useVocabularyFilters();
   const topics = useTopics();
 
   // El filtro de la URL es el slug; la API pide el id del tema.
@@ -27,6 +28,7 @@ export function VocabularyPage() {
   const query: WordsQuery = {
     topicId: selectedTopic?.id,
     cefrLevel: filters.level ?? undefined,
+    box: filters.box ?? undefined,
     page: filters.page,
     pageSize: PAGE_SIZE,
   };
@@ -48,15 +50,23 @@ export function VocabularyPage() {
           {total !== undefined && !error ? (
             <>
               <span className="font-extrabold text-foreground">{wordCount(total)}</span>
-              {filters.topic || filters.level ? ' con estos filtros' : ' para aprender'}
+              {filters.topic || filters.level || filters.box
+                ? ' con estos filtros'
+                : ' para aprender'}
             </>
           ) : null}
         </p>
       </header>
 
       <Card className="flex flex-col gap-4 overflow-hidden">
-        <TopicFilter topics={topics.data} selected={filters.topic} onSelect={setTopic} />
+        <TopicPicker
+          label="Tema"
+          topics={topics.data}
+          selected={filters.topic}
+          onSelect={setTopic}
+        />
         <LevelFilter selected={filters.level} onSelect={setLevel} />
+        <BoxFilterChips selected={filters.box} onSelect={setBox} />
       </Card>
 
       {error && !isRetrying ? (
@@ -120,7 +130,7 @@ function EmptyState({ onClear }: { onClear: () => void }) {
         🔍
       </span>
       <p className="text-lg font-bold">No hay palabras con estos filtros</p>
-      <p className="text-muted">Prueba con otro tema o nivel.</p>
+      <p className="text-muted">Prueba con otro tema, nivel o estado.</p>
       <Button onClick={onClear}>Limpiar filtros</Button>
     </Card>
   );

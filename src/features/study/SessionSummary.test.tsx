@@ -76,11 +76,28 @@ describe('resumen de sesión: juego', () => {
     ).toBeInTheDocument();
   });
 
-  it('al superar el récord lo celebra', async () => {
+  it('al superar el récord lo celebra (isNewStreakRecord)', async () => {
     await renderCompleted({ currentStreak: 9, longestStreak: 9 });
 
     expect(screen.getByText('10 días seguidos')).toBeInTheDocument();
-    expect(await screen.findByText('¡Nuevo récord de racha!')).toBeInTheDocument();
+    expect(screen.getByText('¡Nuevo récord de racha!')).toBeInTheDocument();
+  });
+
+  it('empatar el récord no es un récord nuevo', async () => {
+    await renderCompleted({ currentStreak: 8, longestStreak: 9 });
+
+    expect(screen.getByText('9 días seguidos')).toBeInTheDocument();
+    expect(screen.getByText('¡Tu racha sigue creciendo! Vuelve mañana.')).toBeInTheDocument();
+    expect(screen.queryByText('¡Nuevo récord de racha!')).not.toBeInTheDocument();
+  });
+
+  it('la primera racha de todas lo dice', async () => {
+    await renderCompleted({ currentStreak: 0, longestStreak: 0 });
+
+    expect(screen.getByText('1 día seguido')).toBeInTheDocument();
+    expect(
+      screen.getByText('¡Empezaste tu primera racha! Vuelve mañana para mantenerla.'),
+    ).toBeInTheDocument();
   });
 
   it('al completar desde la sesión la barra muestra los totales con el bono', async () => {

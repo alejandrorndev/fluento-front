@@ -1,14 +1,15 @@
-import { Button } from '@/shared/ui/Button';
 import { Card } from '@/shared/ui/Card';
-import { ErrorState } from '@/shared/ui/ErrorState';
 import { StudyErrorCode } from './api';
 import { useStartSession } from './queries';
+import { StudyLauncher } from './StudyLauncher';
 import { UpToDate } from './UpToDate';
 
-/** `/study`: empieza una sesión nueva o retoma la que estaba abierta. */
+/** `/study`: elige tema y empieza una sesión nueva, o retoma la que estaba abierta. */
 export function StudyStartPage() {
   const start = useStartSession();
-  const upToDate = start.error?.code === StudyErrorCode.NothingToStudy;
+  // Sin tema y sin nada que estudiar: al día. Con tema, el aviso va junto al selector.
+  const upToDate =
+    start.error?.code === StudyErrorCode.NothingToStudy && start.variables?.topicId === undefined;
 
   return (
     <section className="flex flex-col gap-6">
@@ -25,17 +26,8 @@ export function StudyStartPage() {
             Repasa las palabras que te tocan hoy y conoce algunas nuevas. Si dejaste una sesión a
             medias, la retomas donde ibas.
           </p>
-          <Button
-            onClick={() => start.mutate()}
-            disabled={start.isPending}
-            className="w-full text-lg sm:w-auto"
-          >
-            {start.isPending ? 'Preparando…' : 'Empezar sesión'}
-          </Button>
+          <StudyLauncher start={start} startLabel="Empezar sesión" />
         </Card>
-      )}
-      {start.error && !upToDate && (
-        <ErrorState message={start.error.message} onRetry={() => start.mutate()} />
       )}
     </section>
   );

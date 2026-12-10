@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useParams } from 'react-router';
+import { useLocation, useParams } from 'react-router';
 import type { ApiError } from '@/shared/api/api-error';
 import { Button } from '@/shared/ui/Button';
 import { ButtonLink } from '@/shared/ui/ButtonLink';
@@ -11,7 +11,12 @@ import { AnswerFeedback } from './AnswerFeedback';
 import { ChoiceExercise } from './ChoiceExercise';
 import { AnswerErrorAlert } from './parts';
 import { PresentationCard } from './PresentationCard';
-import { useCompleteSession, useStudySession, useSubmitAnswer } from './queries';
+import {
+  useCompleteSession,
+  useStudySession,
+  useSubmitAnswer,
+  type StudySessionLocationState,
+} from './queries';
 import { SessionHeader } from './SessionHeader';
 import { SessionSummary } from './SessionSummary';
 import { nextExercise } from './session-state';
@@ -57,13 +62,19 @@ function OpenSession({ session, reload }: OpenSessionProps) {
   const [feedbackId, setFeedbackId] = useState<string | null>(null);
   /** Palabras nuevas cuya tarjeta de presentación ya se vio. */
   const [introduced, setIntroduced] = useState<ReadonlySet<string>>(new Set());
+  const location = useLocation();
+  /** Se pidió un tema, pero el back retomó la sesión abierta: se avisa hasta la primera respuesta. */
+  const [showResumedNotice, setShowResumedNotice] = useState(
+    (location.state as StudySessionLocationState)?.resumedOtherTopic === true,
+  );
 
   const next = nextExercise(session);
   const feedbackExercise = feedbackId
     ? session.exercises.find((exercise) => exercise.exerciseId === feedbackId)
     : undefined;
 
-  const submit = (exerciseId: string, value: string) =>
+  const submit = (exerciseId: string, value: string) => {
+    setShowResumedNotice(false);
     answer.mutate(
       { exerciseId, answer: value },
       {
@@ -78,6 +89,7 @@ function OpenSession({ session, reload }: OpenSessionProps) {
         },
       },
     );
+  };
 
   const finish = () =>
     complete.mutate(undefined, {
@@ -150,8 +162,25 @@ function OpenSession({ session, reload }: OpenSessionProps) {
     <section className="flex flex-col gap-6">
       <h1 className="sr-only">Sesión de estudio</h1>
       <SessionHeader progress={session.progress} />
+      {showResumedNotice && <ResumedNotice />}
       {content}
     </section>
+  );
+}
+
+/** Aviso al retomar una sesión abierta cuando se había elegido otro tema. */
+function ResumedNotice() {
+  return (
+    <p
+      role="status"
+      className="flex gap-3 rounded-2xl border-2 border-streak/40 bg-streak/10 px-4 py-3 font-semibold"
+    >
+      <span aria-hidden="true">⏯️</span>
+      <span>
+        Tenías una sesión a medias, así que la retomamos. El tema que elegiste se usará en tu
+        próxima sesión.
+      </span>
+    </p>
   );
 }
 

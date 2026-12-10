@@ -69,10 +69,11 @@ El cliente tipado está en `src/shared/api/client.ts` (`openapi-fetch`). Todo fa
 ```
 src/
   app/          proveedores, rutas y layout
-  features/     una carpeta por funcionalidad (health, theme, not-found…)
+  features/     una carpeta por funcionalidad (dashboard, study, vocabulary, health…)
   shared/
     api/        cliente, tipos generados y ApiError
     config/     acceso a variables de entorno
+    lib/        utilidades sin interfaz (fechas)
     ui/         componentes reutilizables
   test/         configuración de Jest, servidor de MSW y helper de render
 ```

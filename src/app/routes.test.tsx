@@ -6,10 +6,21 @@ import { routes } from './routes';
 const renderAt = (path: string) => renderWithProviders(null, { route: path, routes });
 
 describe('rutas', () => {
-  it('muestra la cabecera y la pantalla de estado en "/"', async () => {
+  it('muestra la cabecera y el panel en "/"', async () => {
     renderAt('/');
 
     expect(screen.getByRole('link', { name: 'Fluento' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: '¡Hola, Estudiante!' })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Estado del sistema' })).not.toBeInTheDocument();
+  });
+
+  it('el enlace "Estado del sistema" del pie lleva a la pantalla de estado en "/status"', async () => {
+    const user = userEvent.setup();
+    const { router } = renderAt('/');
+
+    await user.click(screen.getByRole('link', { name: 'Estado del sistema' }));
+
+    expect(router.state.location.pathname).toBe('/status');
     expect(screen.getByRole('heading', { name: 'Estado del sistema' })).toBeInTheDocument();
     expect(await screen.findByText('Todo listo')).toBeInTheDocument();
   });
@@ -24,7 +35,7 @@ describe('rutas', () => {
     expect(home).toHaveAttribute('aria-current', 'page');
     expect(vocabulary).not.toHaveAttribute('aria-current');
     expect(within(nav).getByRole('link', { name: 'Estudiar' })).toHaveAttribute('href', '/study');
-    expect(await screen.findByText('Todo listo')).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: '¡Hola, Estudiante!' })).toBeInTheDocument();
 
     await user.click(vocabulary);
 
@@ -43,7 +54,6 @@ describe('rutas', () => {
 
     await user.click(screen.getByRole('link', { name: 'Volver al inicio' }));
     expect(router.state.location.pathname).toBe('/');
-    expect(screen.getByRole('heading', { name: 'Estado del sistema' })).toBeInTheDocument();
-    expect(await screen.findByText('Todo listo')).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: '¡Hola, Estudiante!' })).toBeInTheDocument();
   });
 });

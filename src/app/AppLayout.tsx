@@ -44,6 +44,14 @@ export function AppLayout() {
       <main className="mx-auto w-full max-w-3xl flex-1 px-4 py-6 sm:py-10">
         <Outlet />
       </main>
+      <footer className="mx-auto w-full max-w-3xl px-4 pb-6 text-center">
+        <Link
+          to="/status"
+          className="text-xs font-semibold text-muted underline-offset-4 hover:text-primary hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+        >
+          Estado del sistema
+        </Link>
+      </footer>
     </div>
   );
 }

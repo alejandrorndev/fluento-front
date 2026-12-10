@@ -42,7 +42,7 @@ describe('estadísticas en la cabecera', () => {
     );
     renderAt('/');
 
-    expect(await screen.findByText('Todo listo')).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: '¡Hola, Estudiante!' })).toBeInTheDocument();
     expect(screen.queryByRole('group', { name: 'Tus estadísticas' })).not.toBeInTheDocument();
     expect(screen.queryByText('Cargando tus puntos…')).not.toBeInTheDocument();
   });

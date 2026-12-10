@@ -1,6 +1,7 @@
-import type { CefrLevel, PartOfSpeech, WordDto } from './api';
+import { formatCalendarDate, todayCalendarDate } from '@/shared/lib/dates';
+import type { CefrLevel, PartOfSpeech, WordDto, WordProgressDto } from './api';
 import { highlightTerm } from './highlight';
-import { partOfSpeechLabels } from './labels';
+import { MASTERED_BOX, partOfSpeechLabels } from './labels';
 
 /** Borde y punto de color por tipo de palabra; el texto queda en `foreground` para buen contraste. */
 const partOfSpeechClasses: Record<PartOfSpeech, { pill: string; dot: string }> = {
@@ -83,11 +84,75 @@ export function WordCard({ word }: WordCardProps) {
         )}
       </blockquote>
 
-      <p className="mt-auto text-sm font-semibold text-muted">
-        <span aria-hidden="true"># </span>
-        <span className="sr-only">Tema: </span>
-        {word.topic.name}
-      </p>
+      <div className="mt-auto flex flex-col gap-2">
+        <WordProgress progress={word.progress} />
+        <p className="text-sm font-semibold text-muted">
+          <span aria-hidden="true"># </span>
+          <span className="sr-only">Tema: </span>
+          {word.topic.name}
+        </p>
+      </div>
     </article>
+  );
+}
+
+const BOX_COUNT = 5;
+
+/** Estado de la palabra: "Nueva", o su caja con cinco puntos ("Dominada" en la 5) y el próximo repaso. */
+function WordProgress({ progress }: { progress: WordProgressDto | null }) {
+  if (!progress) {
+    return (
+      <p className="flex flex-wrap items-center gap-2 text-sm font-bold">
+        <span className="inline-flex items-center gap-1 rounded-full border-2 border-primary/40 bg-primary/10 px-2.5 py-0.5 text-foreground">
+          <span aria-hidden="true">✨</span>
+          Nueva
+        </span>
+        <span className="font-semibold text-muted">Aún sin estudiar</span>
+      </p>
+    );
+  }
+
+  const mastered = progress.box >= MASTERED_BOX;
+  const due = progress.nextReviewOn <= todayCalendarDate();
+
+  return (
+    <div className="flex flex-col gap-1.5 rounded-2xl bg-background px-3 py-2">
+      <p className="flex flex-wrap items-center gap-2 text-sm font-extrabold">
+        <span
+          className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 ${
+            mastered
+              ? 'bg-success text-on-primary shadow-[0_2px_0_0_rgb(0_0_0/0.2)]'
+              : 'border-2 border-border bg-surface text-foreground'
+          }`}
+        >
+          {mastered && <span aria-hidden="true">🏆</span>}
+          {mastered ? 'Dominada' : `Caja ${progress.box}`}
+          <span className="sr-only">
+            {mastered ? ` (caja ${progress.box} de ${BOX_COUNT})` : ` de ${BOX_COUNT}`}
+          </span>
+        </span>
+        <span aria-hidden="true" className="flex gap-1">
+          {Array.from({ length: BOX_COUNT }, (_, index) => (
+            <span
+              key={index}
+              data-testid="box-dot"
+              data-filled={index < progress.box}
+              className={`size-2.5 rounded-full ${
+                index < progress.box ? (mastered ? 'bg-success' : 'bg-primary') : 'bg-border'
+              }`}
+            />
+          ))}
+        </span>
+      </p>
+      <p className={`text-sm font-semibold ${due ? 'font-bold text-foreground' : 'text-muted'}`}>
+        {due ? (
+          <>
+            <span aria-hidden="true">⏰ </span>Toca repasarla hoy
+          </>
+        ) : (
+          <>Próximo repaso: {formatCalendarDate(progress.nextReviewOn)}</>
+        )}
+      </p>
+    </div>
   );
 }

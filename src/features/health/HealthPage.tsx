@@ -4,8 +4,8 @@ import { Skeleton } from '@/shared/ui/Skeleton';
 import { DATABASE_DOWN, useHealth } from './useHealth';
 
 /**
- * Pantalla provisional: demuestra que la cadena front → API → base de datos funciona.
- * El corte 5 la reemplaza por el panel.
+ * `/status`: comprueba que la cadena front → API → base de datos funciona.
+ * Se llega desde el enlace "Estado del sistema" del pie de página.
  */
 export function HealthPage() {
   const { data, error, isPending, isFetching, refetch } = useHealth();

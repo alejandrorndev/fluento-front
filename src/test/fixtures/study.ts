@@ -6,6 +6,7 @@ import type {
   StudySessionDto,
 } from '@/features/study/api';
 import { apiUrl } from '@/test/server';
+import { toDashboard } from './dashboard';
 import { defaultGameState, levelForPoints, toStats, type UserGameState } from './gamification';
 
 export const SESSION_ID = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
@@ -131,17 +132,30 @@ const normalize = (text: string) => text.trim().replace(/\s+/g, ' ').toLowerCase
 /** Bono de la primera sesión completada del día (plan del corte 4, J3). */
 export const DAILY_BONUS = 30;
 
+/** Fecha del primer repaso de las palabras de la sesión (la de `review.nextReviewOn`). */
+export const NEXT_REVIEW_ON = '2026-12-14';
+
+type StudyApiOptions = {
+  /** Si se da, ya hay una sesión abierta creada con ese tema (`null` = sin tema). */
+  openSessionTopicId?: string | null;
+};
+
 /**
- * Imitación con estado de `/study-sessions` y `/me/stats`: arma, califica, agrega reintentos, suma
- * puntos y cierra como lo describen los planes de los cortes 3 y 4. Cada prueba crea la suya;
- * `game` es el estado de juego del usuario antes de la sesión.
+ * Imitación con estado de `/study-sessions`, `/me/stats` y `/dashboard`: arma, califica, agrega
+ * reintentos, suma puntos y cierra como lo describen los planes de los cortes 3, 4 y 5. Cada prueba
+ * crea la suya; `game` es el estado de juego del usuario antes de la sesión.
  */
-export function createStudyApi(game: Partial<UserGameState> = {}) {
+export function createStudyApi(
+  game: Partial<UserGameState> = {},
+  { openSessionTopicId }: StudyApiOptions = {},
+) {
   const user: UserGameState = { ...defaultGameState, ...game };
+  /** Cuerpos recibidos en `POST /study-sessions`. */
+  const startRequests: { topicId?: string }[] = [];
   let session: StudySessionDto = {
     id: SESSION_ID,
     status: 'open',
-    topicId: null,
+    topicId: openSessionTopicId ?? null,
     startedAt: '2026-12-10T15:00:00.000Z',
     completedAt: null,
     progress: { answered: 0, total: 3, consecutiveCorrect: 0, pointsEarned: 0 },
@@ -150,7 +164,7 @@ export function createStudyApi(game: Partial<UserGameState> = {}) {
   };
   const firstTryWrong: HiddenWord[] = [];
   let correctCount = 0;
-  let created = false;
+  let created = openSessionTopicId !== undefined;
 
   /** Responde un ejercicio como lo haría el back; devuelve el resultado o un error. */
   function answer(exerciseId: string, given: string): AnswerResultDto | Response {
@@ -197,7 +211,7 @@ export function createStudyApi(game: Partial<UserGameState> = {}) {
         : {
             previousBox: exercise.isNew ? null : 2,
             newBox: isCorrect ? 3 : 1,
-            nextReviewOn: '2026-12-14',
+            nextReviewOn: NEXT_REVIEW_ON,
           },
     };
     const exercises = [...session.exercises];
@@ -220,9 +234,12 @@ export function createStudyApi(game: Partial<UserGameState> = {}) {
     const dailyBonus = user.studiedToday ? 0 : DAILY_BONUS;
     const pointsEarned = session.progress.pointsEarned + dailyBonus;
     const streakBefore = user.currentStreak;
+    const longestBefore = user.longestStreak;
     user.totalPoints += dailyBonus;
     if (!user.studiedToday) user.currentStreak += 1;
     user.longestStreak = Math.max(user.longestStreak, user.currentStreak);
+    // Plan del corte 5, P3: solo superar el récord anterior cuenta; empatarlo, no.
+    const isNewStreakRecord = user.currentStreak > longestBefore;
     user.studiedToday = true;
     return {
       pointsEarned,
@@ -236,14 +253,19 @@ export function createStudyApi(game: Partial<UserGameState> = {}) {
       wrongCount: firstTryWrong.length,
       newWords: session.exercises.filter((e) => e.isNew && !e.isRetry).length,
       missedWords: firstTryWrong.map(({ term, meaningEs }) => ({ term, meaningEs })),
+      isNewStreakRecord,
     };
   }
 
   const handlers = [
-    http.post(apiUrl('/study-sessions'), () => {
-      const status = created ? 200 : 201;
+    http.post(apiUrl('/study-sessions'), async ({ request }) => {
+      const body = (await request.json()) as { topicId?: string };
+      startRequests.push(body);
+      if (created) return HttpResponse.json(session, { status: 200 });
+      // Sesión nueva: con el tema pedido. Si ya había una abierta, se devuelve tal cual.
       created = true;
-      return HttpResponse.json(session, { status });
+      session = { ...session, topicId: body.topicId ?? null };
+      return HttpResponse.json(session, { status: 201 });
     }),
     http.get(apiUrl('/study-sessions/:id'), ({ params }) => {
       if (!UUID.test(String(params.id))) {
@@ -273,6 +295,21 @@ export function createStudyApi(game: Partial<UserGameState> = {}) {
       return HttpResponse.json({ summary: session.summary });
     }),
     http.get(apiUrl('/me/stats'), () => HttpResponse.json(toStats(user))),
+    http.get(apiUrl('/dashboard'), () => {
+      const done = session.status === 'completed';
+      return HttpResponse.json(
+        toDashboard({
+          game: user,
+          today: {
+            openSessionId: created && !done ? session.id : null,
+            // Tras completar la sesión del día no queda nada hasta el primer repaso.
+            dueReviews: done ? 0 : 12,
+            newWordsAvailable: done ? 0 : 10,
+            nextReviewOn: done ? NEXT_REVIEW_ON : null,
+          },
+        }),
+      );
+    }),
   ];
 
   return {
@@ -300,6 +337,7 @@ export function createStudyApi(game: Partial<UserGameState> = {}) {
     get session() {
       return session;
     },
+    startRequests,
     /** Estado de juego actual del usuario en el "servidor". */
     get stats() {
       return toStats(user);
