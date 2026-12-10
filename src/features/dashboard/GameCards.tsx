@@ -32,7 +32,7 @@ export function GameCards({ stats }: { stats: MeStatsDto }) {
           <p className="text-sm font-semibold text-muted">{streakNote(stats)}</p>
         </section>
       </Card>
-      <Card className="flex items-center gap-4 border-streak/40 bg-streak/10">
+      <Card className="flex items-center gap-4 border-gold-fill/60 bg-gold-fill/15">
         <span aria-hidden="true" className="text-5xl">
           ⭐
         </span>

@@ -21,9 +21,15 @@ export function AppLayout() {
   return (
     <div className="flex min-h-svh flex-col">
       <header className="border-b-2 border-border bg-surface">
+        <div aria-hidden="true" className="h-1 bg-brand-warm" />
         <div className="mx-auto flex w-full max-w-3xl flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-3">
-          <Link to="/" className="text-2xl font-extrabold tracking-tight text-primary">
-            Fluento
+          <Link
+            to="/"
+            className="inline-flex items-center gap-2 rounded-xl text-2xl font-extrabold tracking-tight focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+          >
+            {/* Decorativo: el texto del enlace ya dice "Fluento". */}
+            <img src="/favicon.svg" alt="" width={36} height={36} className="size-9 shrink-0" />
+            <span className="text-brand-gradient">Fluento</span>
           </Link>
           {/*
             Hasta `md` la navegación baja a su propia fila, siempre visible, y deja sitio a los puntos.

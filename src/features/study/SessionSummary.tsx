@@ -25,7 +25,7 @@ export function SessionSummary({ summary, topicId }: SessionSummaryProps) {
   const statsLoading = userStats.isPending || (userStats.isFetching && userStats.isStale);
   const leveledUp = summary.levelAfter > summary.levelBefore;
   const stats: Stat[] = [
-    { label: 'Puntos', value: summary.pointsEarned, icon: '⭐', className: 'bg-streak/15' },
+    { label: 'Puntos', value: summary.pointsEarned, icon: '⭐', className: 'bg-gold-fill/15' },
     { label: 'Aciertos', value: summary.correctCount, icon: '✅', className: 'bg-success/15' },
     { label: 'Fallos', value: summary.wrongCount, icon: '❌', className: 'bg-error/10' },
     { label: 'Palabras nuevas', value: summary.newWords, icon: '✨', className: 'bg-primary/15' },
@@ -33,7 +33,8 @@ export function SessionSummary({ summary, topicId }: SessionSummaryProps) {
 
   return (
     <section className="flex flex-col gap-6">
-      <Card className="flex flex-col items-center gap-2 text-center motion-safe:animate-pop">
+      <Card className="relative flex flex-col items-center gap-2 overflow-hidden pt-8 text-center motion-safe:animate-pop">
+        <div aria-hidden="true" className="absolute inset-x-0 top-0 h-2 bg-brand-warm" />
         <span aria-hidden="true" className="text-6xl">
           🎉
         </span>

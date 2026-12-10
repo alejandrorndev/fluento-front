@@ -6,7 +6,7 @@ export function RecordText({ bestScore }: { bestScore: number }) {
   return (
     <>
       <span aria-hidden="true">🏆 </span>Tu récord:{' '}
-      <strong className="font-extrabold text-foreground">{hits(bestScore)}</strong>
+      <strong className="font-extrabold text-gold">{hits(bestScore)}</strong>
     </>
   );
 }

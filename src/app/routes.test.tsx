@@ -14,6 +14,18 @@ describe('rutas', () => {
     expect(screen.queryByRole('heading', { name: 'Estado del sistema' })).not.toBeInTheDocument();
   });
 
+  it('la cabecera muestra el ícono de la marca junto al nombre, sin repetir "Fluento"', async () => {
+    renderAt('/');
+
+    const brand = screen.getByRole('link', { name: 'Fluento' });
+    // alt="" lo deja fuera del árbol accesible: el nombre del enlace sigue siendo solo "Fluento".
+    const logo = within(brand).getByRole('presentation');
+    expect(logo.tagName).toBe('IMG');
+    expect(logo).toHaveAttribute('src', '/favicon.svg');
+    expect(logo).toHaveAttribute('alt', '');
+    expect(await screen.findByRole('heading', { name: '¡Hola, Estudiante!' })).toBeInTheDocument();
+  });
+
   it('el enlace "Estado del sistema" del pie lleva a la pantalla de estado en "/status"', async () => {
     const user = userEvent.setup();
     const { router } = renderAt('/');

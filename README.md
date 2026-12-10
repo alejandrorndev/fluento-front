@@ -16,6 +16,7 @@ Este repositorio contiene la aplicación React. La API, el contenido y **todos l
 - [Tipos de la API (`gen:api`)](#tipos-de-la-api-genapi)
 - [Scripts](#scripts)
 - [Estructura del proyecto](#estructura-del-proyecto)
+- [Marca](#marca)
 - [Pruebas y calidad](#pruebas-y-calidad)
 - [Flujo de trabajo](#flujo-de-trabajo)
 
@@ -167,6 +168,19 @@ src/
 | `/study/:sessionId` | Sesión de estudio y resumen |
 | `/vocabulary`       | Mi vocabulario              |
 | `/status`           | Estado de la API            |
+
+## Marca
+
+El ícono (cerebro en forma de bocadillo y una F sobre azul noche) está en `public/`:
+
+| Archivo                        | Uso                                                |
+| ------------------------------ | -------------------------------------------------- |
+| `favicon.svg`                  | Favicon y logo de la cabecera                      |
+| `apple-touch-icon.png`         | Ícono de iOS (180 px, a sangre)                    |
+| `icon-192.png`, `icon-512.png` | Ícono de la app instalada (`manifest.webmanifest`) |
+| `icon-maskable-512.png`        | Ícono adaptable de Android (`purpose: maskable`)   |
+
+La paleta sale del ícono y vive en `src/styles/theme.css` (modo claro y oscuro): violeta como color principal (`primary`), magenta (`accent`), dorado para récords y estrellas (`gold`, `gold-fill`) y dos degradados de marca: el cálido del cerebro (`bg-brand-warm`, naranja → magenta; `bg-brand-warm-strong` cuando lleva texto blanco) y el frío de la F (`bg-brand-cool`, lavanda → violeta). `text-brand-gradient` pinta el nombre "Fluento". Los degradados se usan solo como acento (barras, celebraciones), no de fondo general.
 
 ## Pruebas y calidad
 

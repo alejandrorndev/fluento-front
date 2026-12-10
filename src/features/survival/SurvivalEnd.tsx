@@ -26,12 +26,13 @@ export function SurvivalEnd({ run, isNewRecord }: SurvivalEndProps) {
   const playAgain = () => start.mutate();
   const stats = [
     { label: 'Aciertos', value: run.score, icon: '🎯', className: 'bg-success/15' },
-    { label: 'Puntos ganados', value: run.pointsAwarded, icon: '⭐', className: 'bg-streak/15' },
+    { label: 'Puntos ganados', value: run.pointsAwarded, icon: '⭐', className: 'bg-gold-fill/15' },
   ];
 
   return (
     <section className="flex flex-col gap-6">
-      <Card className="flex flex-col items-center gap-2 text-center motion-safe:animate-pop">
+      <Card className="relative flex flex-col items-center gap-2 overflow-hidden pt-8 text-center motion-safe:animate-pop">
+        <div aria-hidden="true" className="absolute inset-x-0 top-0 h-2 bg-brand-warm" />
         <span aria-hidden="true" className="text-6xl">
           {ending.icon}
         </span>
@@ -41,9 +42,9 @@ export function SurvivalEnd({ run, isNewRecord }: SurvivalEndProps) {
       {isNewRecord && (
         <Card
           role="status"
-          className="flex flex-col items-center gap-1 border-streak/60 bg-streak/10 text-center motion-safe:animate-level-up"
+          className="flex flex-col items-center gap-1 border-4 border-gold-fill bg-gold-fill/15 text-center motion-safe:animate-level-up"
         >
-          <p className="text-2xl font-extrabold">
+          <p className="text-2xl font-extrabold text-gold">
             <span aria-hidden="true">🏆 </span>¡Nuevo récord!
           </p>
           <p className="font-semibold text-muted">Tu mejor partida hasta ahora.</p>
@@ -68,7 +69,7 @@ export function SurvivalEnd({ run, isNewRecord }: SurvivalEndProps) {
       {!isNewRecord && (
         <p className="text-center font-semibold text-muted">
           <span aria-hidden="true">🏆 </span>Tu récord:{' '}
-          <strong className="font-extrabold text-foreground">{run.bestScore}</strong>
+          <strong className="font-extrabold text-gold">{run.bestScore}</strong>
         </p>
       )}
 

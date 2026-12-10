@@ -1,0 +1,20 @@
+{
+  "name": "Fluento",
+  "short_name": "Fluento",
+  "description": "Aprende inglés desde el español con vocabulario, repaso espaciado y un poco de juego cada día.",
+  "lang": "es",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#15112f",
+  "theme_color": "#15112f",
+  "icons": [
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    {
+      "src": "/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

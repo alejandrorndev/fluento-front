@@ -24,7 +24,8 @@ export function TodayCard({ today, studiedToday, levelChosen }: TodayCardProps) 
   const pending = today.dueReviews + today.newWordsAvailable;
 
   return (
-    <Card className="flex flex-col gap-4 border-primary/40">
+    <Card className="relative flex flex-col gap-4 overflow-hidden border-primary/40 pt-7 sm:pt-8">
+      <div aria-hidden="true" className="absolute inset-x-0 top-0 h-2 bg-brand-warm" />
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-2xl font-extrabold">Hoy</h2>
         {studiedToday && (

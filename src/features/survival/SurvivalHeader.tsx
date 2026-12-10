@@ -22,7 +22,7 @@ export function SurvivalHeader({ lives, maxLives, score, bestScore, onEnd }: Sur
             <span className="sr-only">Aciertos: </span>
             {score}
           </p>
-          <p className="inline-flex items-center gap-1 rounded-full border-2 border-streak/40 bg-streak/10 px-3 py-0.5 font-extrabold">
+          <p className="inline-flex items-center gap-1 rounded-full border-2 border-gold-fill/60 bg-gold-fill/15 px-3 py-0.5 font-extrabold">
             <span aria-hidden="true">🏆</span>
             <span className="sr-only">Récord: </span>
             {bestScore}

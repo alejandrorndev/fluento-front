@@ -47,7 +47,7 @@ export function AnswerFeedback({
           isCorrect &&
           !exercise.isRetry && (
             <p className="flex flex-wrap gap-2">
-              <span className="rounded-full bg-streak px-3 py-1 font-extrabold text-on-primary shadow-[0_3px_0_0_rgb(0_0_0/0.2)] motion-safe:animate-float-up">
+              <span className="rounded-full bg-brand-warm-strong px-3 py-1 font-extrabold text-white shadow-[0_3px_0_0_rgb(0_0_0/0.2)] motion-safe:animate-float-up">
                 +{points.base} <span aria-hidden="true">⭐</span>
                 <span className="sr-only">puntos</span>
               </span>

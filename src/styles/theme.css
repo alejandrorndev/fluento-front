@@ -6,32 +6,43 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 
+/*
+ * Paleta sacada del ícono (public/favicon.svg): fondo azul noche, cerebro-bocadillo cálido
+ * (naranja → magenta), F fría (lavanda → violeta) y esquina dorada.
+ */
 :root {
   color-scheme: light;
-  --background: #f6f3ff;
+  --background: #f7f5ff;
   --surface: #ffffff;
   --foreground: #1e1b4b;
   --muted: #5b5880;
-  --border: #e2dcf7;
+  --border: #e4defa;
   --primary: #7c3aed;
   --on-primary: #ffffff;
-  --success: #15a34a;
+  --success: #16a34a;
   --error: #e11d48;
   --streak: #f97316;
+  --accent: #db2777;
+  /* Dorado para texto: #ca8a04 no llega a 4.5:1 sobre blanco; #a16207 sí. */
+  --gold: #a16207;
+  --gold-fill: #facc15;
 }
 
 .dark {
   color-scheme: dark;
-  --background: #130f2b;
-  --surface: #1f1a42;
+  --background: #15112f;
+  --surface: #221c4f;
   --foreground: #f5f3ff;
   --muted: #a9a4d0;
-  --border: #352e66;
+  --border: #362e6e;
   --primary: #a78bfa;
   --on-primary: #1a103d;
   --success: #4ade80;
   --error: #fb7185;
   --streak: #fb923c;
+  --accent: #f472b6;
+  --gold: #facc15;
+  --gold-fill: #facc15;
 }
 
 @theme inline {
@@ -45,6 +56,39 @@
   --color-success: var(--success);
   --color-error: var(--error);
   --color-streak: var(--streak);
+  --color-accent: var(--accent);
+  --color-gold: var(--gold);
+  --color-gold-fill: var(--gold-fill);
+}
+
+/*
+ * Degradados de marca. Úsense con mesura: acentos, barras y celebraciones.
+ * - `bg-brand-warm`: el cerebro del ícono (naranja → magenta). Decorativo: no lleva texto encima.
+ * - `bg-brand-warm-strong`: la misma idea, más oscura, para texto blanco (≥ 5:1 en ambos extremos).
+ * - `bg-brand-cool`: la F del ícono (lavanda → violeta), para barras de progreso.
+ * - `text-brand-gradient`: texto violeta → magenta con color sólido de respaldo.
+ */
+@utility bg-brand-warm {
+  background-image: linear-gradient(90deg, #fb923c, #db2777);
+}
+
+@utility bg-brand-warm-strong {
+  background-color: #be185d;
+  background-image: linear-gradient(90deg, #c2410c, #be185d);
+}
+
+@utility bg-brand-cool {
+  background-image: linear-gradient(90deg, #c4b5fd, #7c3aed);
+}
+
+@utility text-brand-gradient {
+  color: var(--primary);
+  @supports ((-webkit-background-clip: text) or (background-clip: text)) {
+    background-image: linear-gradient(90deg, var(--primary), var(--accent));
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
 }
 
 @layer base {
