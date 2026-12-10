@@ -21,6 +21,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Cambia el nivel de inglés del usuario actual
+         * @description Guarda el nivel y lo marca como elegido. Una sesión abierta no cambia; el nivel aplica desde la siguiente.
+         */
+        patch: operations["MeController_update"];
+        trace?: never;
+    };
     "/api/v1/topics": {
         parameters: {
             query?: never;
@@ -173,6 +193,60 @@ export interface components {
              */
             database: "up" | "down";
         };
+        UpdateMeDto: {
+            /**
+             * @description Nivel de inglés elegido por el usuario. Aplica desde la siguiente sesión.
+             * @example A1
+             * @enum {string}
+             */
+            cefrLevel: "A1" | "A2" | "B1" | "B2";
+        };
+        MeDto: {
+            /** @example Estudiante */
+            name: string;
+            /**
+             * @example A1
+             * @enum {string}
+             */
+            cefrLevel: "A1" | "A2" | "B1" | "B2" | "C1" | "C2";
+            /**
+             * @description El usuario ya eligió su nivel. Si es false, la app le pregunta antes de estudiar.
+             * @example true
+             */
+            levelChosen: boolean;
+        };
+        ErrorDetailDto: {
+            /**
+             * @description Campo con errores (ruta con puntos si es anidado).
+             * @example topicId
+             */
+            field: string;
+            /**
+             * @example [
+             *       "topicId must be a UUID"
+             *     ]
+             */
+            messages: string[];
+        };
+        ErrorResponseDto: {
+            /**
+             * @description Código HTTP.
+             * @example 400
+             */
+            statusCode: number;
+            /**
+             * @description Código estable del error.
+             * @example VALIDATION_ERROR
+             */
+            code: string;
+            /**
+             * @description Mensaje para mostrar al usuario, en español.
+             * @example Los datos enviados no son válidos.
+             */
+            message: string;
+            /** @description Errores por campo; solo en VALIDATION_ERROR. */
+            details?: components["schemas"]["ErrorDetailDto"][];
+        };
         TopicDto: {
             /** Format: uuid */
             id: string;
@@ -185,7 +259,7 @@ export interface components {
              * @enum {string}
              */
             category: "general" | "work";
-            /** @example 25 */
+            /** @example 35 */
             totalWords: number;
             /**
              * @description Palabras del tema que el usuario actual ya empezó (con fila en `user_words`).
@@ -254,45 +328,13 @@ export interface components {
             items: components["schemas"]["WordDto"][];
             /**
              * @description Palabras que cumplen los filtros.
-             * @example 300
+             * @example 420
              */
             total: number;
             /** @example 1 */
             page: number;
             /** @example 20 */
             pageSize: number;
-        };
-        ErrorDetailDto: {
-            /**
-             * @description Campo con errores (ruta con puntos si es anidado).
-             * @example topicId
-             */
-            field: string;
-            /**
-             * @example [
-             *       "topicId must be a UUID"
-             *     ]
-             */
-            messages: string[];
-        };
-        ErrorResponseDto: {
-            /**
-             * @description Código HTTP.
-             * @example 400
-             */
-            statusCode: number;
-            /**
-             * @description Código estable del error.
-             * @example VALIDATION_ERROR
-             */
-            code: string;
-            /**
-             * @description Mensaje para mostrar al usuario, en español.
-             * @example Los datos enviados no son válidos.
-             */
-            message: string;
-            /** @description Errores por campo; solo en VALIDATION_ERROR. */
-            details?: components["schemas"]["ErrorDetailDto"][];
         };
         MeStatsDto: {
             /** @example 420 */
@@ -674,6 +716,11 @@ export interface components {
              * @enum {string}
              */
             cefrLevel: "A1" | "A2" | "B1" | "B2" | "C1" | "C2";
+            /**
+             * @description El usuario ya eligió su nivel (`PATCH /me`). Si es false, la app le pregunta antes de estudiar.
+             * @example true
+             */
+            levelChosen: boolean;
         };
         DashboardTodayDto: {
             /**
@@ -702,7 +749,7 @@ export interface components {
         DashboardVocabularyDto: {
             /**
              * @description Palabras del contenido.
-             * @example 300
+             * @example 420
              */
             total: number;
             /**
@@ -757,6 +804,47 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HealthResponseDto"];
+                };
+            };
+        };
+    };
+    MeController_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateMeDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MeDto"];
+                };
+            };
+            /** @description VALIDATION_ERROR: `cefrLevel` falta o no es A1, A2, B1 ni B2, o hay propiedades no admitidas. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description INTERNAL_ERROR: falta el usuario predeterminado (ejecuta `pnpm seed`). */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
                 };
             };
         };

@@ -2,8 +2,8 @@ import { useCallback } from 'react';
 import { useSearchParams } from 'react-router';
 import type { BoxFilter, CefrLevel } from './api';
 
-/** Niveles que ofrece el contenido actual (spec 3.4). */
-export const LEVEL_OPTIONS = ['A2', 'B1', 'B2'] as const satisfies readonly CefrLevel[];
+/** Niveles que ofrece el contenido actual (spec 3.4 y ajuste de nivel, N5). */
+export const LEVEL_OPTIONS = ['A1', 'A2', 'B1', 'B2'] as const satisfies readonly CefrLevel[];
 export type LevelOption = (typeof LEVEL_OPTIONS)[number];
 
 /** Estados del filtro "Estado", en orden: nuevas, cajas 1–4 y dominadas (caja 5). */

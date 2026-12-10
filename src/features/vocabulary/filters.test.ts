@@ -12,6 +12,7 @@ describe('filtros de "Mi vocabulario"', () => {
       page: 3,
     });
     expect(parse('?box=new')).toEqual({ ...defaults, box: 'new' });
+    expect(parse('?level=A1')).toEqual({ ...defaults, level: 'A1' });
   });
 
   it('sin parámetros usa los valores por defecto', () => {
@@ -20,6 +21,7 @@ describe('filtros de "Mi vocabulario"', () => {
 
   it('ignora niveles, estados y páginas inválidos', () => {
     expect(parse('?level=Z9&page=0')).toEqual(defaults);
+    expect(parse('?level=C1')).toEqual(defaults);
     expect(parse('?level=b1&page=abc')).toEqual(defaults);
     expect(parse('?page=1.5')).toEqual(defaults);
     expect(parse('?box=6')).toEqual(defaults);

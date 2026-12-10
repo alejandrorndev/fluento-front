@@ -1,7 +1,9 @@
 import type { ReactNode } from 'react';
+import { LEVEL_WELCOME_ID } from '@/features/profile/levels';
 import { useStartSession } from '@/features/study/queries';
 import { StudyLauncher } from '@/features/study/StudyLauncher';
 import { formatCalendarDate } from '@/shared/lib/dates';
+import { buttonClasses } from '@/shared/ui/button-classes';
 import { ButtonLink } from '@/shared/ui/ButtonLink';
 import { Card } from '@/shared/ui/Card';
 import type { DashboardTodayDto } from './api';
@@ -9,10 +11,12 @@ import type { DashboardTodayDto } from './api';
 type TodayCardProps = {
   today: DashboardTodayDto;
   studiedToday: boolean;
+  /** Sin nivel elegido no se puede estudiar: la bienvenida de arriba lo pide primero. */
+  levelChosen: boolean;
 };
 
 /** Lo que toca hoy: retomar, estudiar (con selector de tema) o nada, con la fecha del próximo repaso. */
-export function TodayCard({ today, studiedToday }: TodayCardProps) {
+export function TodayCard({ today, studiedToday, levelChosen }: TodayCardProps) {
   const pending = today.dueReviews + today.newWordsAvailable;
 
   return (
@@ -25,7 +29,9 @@ export function TodayCard({ today, studiedToday }: TodayCardProps) {
           </p>
         )}
       </div>
-      {today.openSessionId ? (
+      {!levelChosen ? (
+        <ChooseLevelFirst />
+      ) : today.openSessionId ? (
         <OpenSession sessionId={today.openSessionId} />
       ) : pending > 0 ? (
         <ReadyToStudy dueReviews={today.dueReviews} newWords={today.newWordsAvailable} />
@@ -33,6 +39,25 @@ export function TodayCard({ today, studiedToday }: TodayCardProps) {
         <UpToDate nextReviewOn={today.nextReviewOn} />
       )}
     </Card>
+  );
+}
+
+function ChooseLevelFirst() {
+  return (
+    <div className="flex flex-col items-center gap-3 text-center sm:flex-row sm:text-left">
+      <span aria-hidden="true" className="text-5xl">
+        🔒
+      </span>
+      <div className="flex flex-1 flex-col gap-1">
+        <p className="text-xl font-bold">Primero elige tu nivel</p>
+        <p className="text-muted">
+          Así te mostramos las palabras que te tocan. Elígelo arriba y empieza a estudiar.
+        </p>
+      </div>
+      <a href={`#${LEVEL_WELCOME_ID}`} className={buttonClasses('secondary', 'w-full sm:w-auto')}>
+        Elegir nivel
+      </a>
+    </div>
   );
 }
 

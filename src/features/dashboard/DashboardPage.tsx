@@ -1,3 +1,5 @@
+import { LevelBadge } from '@/features/profile/LevelBadge';
+import { LevelWelcome } from '@/features/profile/LevelWelcome';
 import { Card } from '@/shared/ui/Card';
 import { ErrorState } from '@/shared/ui/ErrorState';
 import { Skeleton } from '@/shared/ui/Skeleton';
@@ -7,7 +9,10 @@ import { useDashboard } from './queries';
 import { TodayCard } from './TodayCard';
 import { VocabularyProgress } from './VocabularyProgress';
 
-/** `/`: panel con lo que toca hoy, la racha, los puntos y el progreso del vocabulario. */
+/**
+ * `/`: panel con lo que toca hoy, la racha, los puntos y el progreso del vocabulario.
+ * La primera vez pide el nivel con una bienvenida y no deja estudiar hasta elegirlo.
+ */
 export function DashboardPage() {
   const dashboard = useDashboard();
   const isRetrying = dashboard.error !== null && dashboard.isFetching;
@@ -26,7 +31,8 @@ export function DashboardPage() {
   return (
     <section className="flex flex-col gap-6">
       <Greeting user={user} />
-      <TodayCard today={today} studiedToday={stats.studiedToday} />
+      {!user.levelChosen && <LevelWelcome />}
+      <TodayCard today={today} studiedToday={stats.studiedToday} levelChosen={user.levelChosen} />
       <GameCards stats={stats} />
       <VocabularyProgress vocabulary={vocabulary} />
     </section>
@@ -39,12 +45,8 @@ function Greeting({ user }: { user: DashboardUserDto }) {
       <h1 className="text-3xl font-extrabold text-primary">
         ¡Hola, {user.name}! <span aria-hidden="true">👋</span>
       </h1>
-      <p className="inline-flex items-center gap-2 font-bold text-muted">
-        Tu nivel de inglés
-        <span className="rounded-xl bg-primary px-2.5 py-0.5 font-extrabold text-on-primary shadow-[0_2px_0_0_rgb(0_0_0/0.2)]">
-          {user.cefrLevel}
-        </span>
-      </p>
+      {/* Sin nivel elegido, la bienvenida pregunta por él: la insignia esperaría a esa respuesta. */}
+      {user.levelChosen && <LevelBadge level={user.cefrLevel} />}
     </header>
   );
 }

@@ -43,7 +43,7 @@ describe('sesión de estudio', () => {
     const user = userEvent.setup();
     const { router } = renderAt('/study');
 
-    await user.click(screen.getByRole('button', { name: 'Empezar sesión' }));
+    await user.click(await screen.findByRole('button', { name: 'Empezar sesión' }));
 
     // Palabra nueva: tarjeta de presentación con el foco en "¡Entendido!".
     const presentation = await screen.findByRole('region', { name: 'Palabra nueva' });
@@ -269,7 +269,7 @@ describe('sesión de estudio', () => {
     await user.click(screen.getByRole('link', { name: 'Ir a Estudiar' }));
 
     expect(router.state.location.pathname).toBe('/study');
-    expect(screen.getByRole('button', { name: 'Empezar sesión' })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Empezar sesión' })).toBeInTheDocument();
   });
 
   it('si falla la carga muestra el error y reintenta', async () => {
@@ -298,7 +298,7 @@ describe('inicio de estudio', () => {
     const user = userEvent.setup();
     const { router } = renderAt('/study');
 
-    await user.click(screen.getByRole('button', { name: 'Empezar sesión' }));
+    await user.click(await screen.findByRole('button', { name: 'Empezar sesión' }));
 
     expect(await screen.findByRole('heading', { name: '¡Estás al día!' })).toBeInTheDocument();
     await user.click(screen.getByRole('link', { name: 'Mi vocabulario' }));
@@ -311,7 +311,7 @@ describe('inicio de estudio', () => {
     const user = userEvent.setup();
     renderAt('/study');
 
-    await user.click(screen.getByRole('button', { name: 'Empezar sesión' }));
+    await user.click(await screen.findByRole('button', { name: 'Empezar sesión' }));
 
     expect(await screen.findByRole('textbox', { name: 'Palabra que falta' })).toBeInTheDocument();
     expect(progress()).toHaveTextContent('2 / 3 respondidos');
@@ -323,7 +323,7 @@ describe('inicio de estudio', () => {
     const user = userEvent.setup();
     renderAt('/study');
 
-    await user.click(screen.getByRole('button', { name: 'Empezar sesión' }));
+    await user.click(await screen.findByRole('button', { name: 'Empezar sesión' }));
     const alert = await screen.findByRole('alert');
     await user.click(within(alert).getByRole('button', { name: 'Reintentar' }));
 
@@ -346,7 +346,7 @@ describe('tema de la sesión', () => {
     renderAt('/study');
 
     await chooseTopic(user, /^Reuniones/);
-    await user.click(screen.getByRole('button', { name: 'Empezar sesión' }));
+    await user.click(await screen.findByRole('button', { name: 'Empezar sesión' }));
 
     await screen.findByRole('region', { name: 'Palabra nueva' });
     expect(api.startRequests).toEqual([{ topicId: meetingsId }]);
@@ -361,7 +361,7 @@ describe('tema de la sesión', () => {
     renderAt('/study');
 
     await chooseTopic(user, /^Reuniones/);
-    await user.click(screen.getByRole('button', { name: 'Empezar sesión' }));
+    await user.click(await screen.findByRole('button', { name: 'Empezar sesión' }));
 
     const notice = await screen.findByText(/Tenías una sesión a medias/);
     expect(notice.closest('[role="status"]')).toHaveTextContent(
@@ -382,7 +382,7 @@ describe('tema de la sesión', () => {
     renderAt('/study');
 
     await chooseTopic(user, /^Reuniones/);
-    await user.click(screen.getByRole('button', { name: 'Empezar sesión' }));
+    await user.click(await screen.findByRole('button', { name: 'Empezar sesión' }));
 
     await screen.findByRole('region', { name: 'Palabra nueva' });
     expect(screen.queryByText(/Tenías una sesión a medias/)).not.toBeInTheDocument();
@@ -401,7 +401,7 @@ describe('tema de la sesión', () => {
     renderAt('/study');
 
     await chooseTopic(user, /^Viajes/);
-    await user.click(screen.getByRole('button', { name: 'Empezar sesión' }));
+    await user.click(await screen.findByRole('button', { name: 'Empezar sesión' }));
 
     const status = await screen.findByRole('status');
     expect(status).toHaveTextContent('En «Viajes» no te quedan palabras nuevas por hoy');

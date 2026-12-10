@@ -16,7 +16,11 @@ export const defaultToday: DashboardTodayDto = {
 
 export const defaultVocabulary: DashboardVocabularyDto = { total: 300, started: 85, mastered: 12 };
 
-export const defaultUser: DashboardUserDto = { name: 'Estudiante', cefrLevel: 'B1' };
+export const defaultUser: DashboardUserDto = {
+  name: 'Estudiante',
+  cefrLevel: 'B1',
+  levelChosen: true,
+};
 
 export type DashboardOverrides = {
   user?: Partial<DashboardUserDto>;

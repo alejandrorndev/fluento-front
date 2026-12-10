@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { fixtureTopics, wordsResolver } from '@/test/fixtures/vocabulary';
@@ -115,6 +115,26 @@ describe('VocabularyPage', () => {
     expect(router.state.location.search).toBe('?level=B1');
     expect(await screen.findByText('23 palabras')).toBeInTheDocument();
     expect(requests.at(-1)).toEqual({ cefrLevel: 'B1', page: '1', pageSize: '20' });
+  });
+
+  it('el filtro de nivel ofrece A1, A2, B1 y B2, y A1 filtra por cefrLevel=A1', async () => {
+    const requests = spyOnWords();
+    const user = userEvent.setup();
+    const { router } = renderPage();
+
+    await screen.findByRole('article', { name: 'postpone' });
+    const chips = within(levelGroup()).getAllByRole('button');
+    expect(chips.map((chip) => chip.textContent)).toEqual(['Todos', 'A1', 'A2', 'B1', 'B2']);
+
+    await user.click(within(levelGroup()).getByRole('button', { name: 'A1' }));
+    expect(router.state.location.search).toBe('?level=A1');
+    expect(within(levelGroup()).getByRole('button', { name: 'A1' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    await waitFor(() =>
+      expect(requests.at(-1)).toEqual({ cefrLevel: 'A1', page: '1', pageSize: '20' }),
+    );
   });
 
   it('aplica los filtros de la URL desde el inicio', async () => {
