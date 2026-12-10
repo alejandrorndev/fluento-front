@@ -12,8 +12,8 @@ export function HealthPage() {
   const isRetrying = error !== null && isFetching;
 
   return (
-    <section className="flex flex-col gap-4">
-      <h1 className="text-2xl font-extrabold text-primary">Estado del sistema</h1>
+    <section className="mx-auto flex w-full max-w-180 flex-col gap-4">
+      <h1 className="text-3xl font-extrabold text-primary">Estado del sistema</h1>
       {isPending || isRetrying ? (
         <HealthSkeleton />
       ) : error ? (
@@ -23,7 +23,7 @@ export function HealthPage() {
         </div>
       ) : (
         <Card className="flex flex-col gap-4">
-          <p className="text-xl font-bold text-success">Todo listo</p>
+          <p className="text-xl font-bold text-success-strong">Todo listo</p>
           <StatusList apiUp={data.status === 'ok'} databaseUp={data.database === 'up'} />
         </Card>
       )}
@@ -59,7 +59,7 @@ function StatusRow({ label, up, upText, downText }: StatusRowProps) {
   return (
     <>
       <dt className="font-semibold">{label}</dt>
-      <dd className={`font-bold ${up ? 'text-success' : 'text-error'}`}>
+      <dd className={`font-bold ${up ? 'text-success-strong' : 'text-error'}`}>
         <span aria-hidden="true">{up ? '● ' : '○ '}</span>
         {up ? upText : downText}
       </dd>

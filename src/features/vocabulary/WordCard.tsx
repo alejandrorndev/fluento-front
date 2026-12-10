@@ -1,8 +1,8 @@
 import { formatCalendarDate, todayCalendarDate } from '@/shared/lib/dates';
 import { Button } from '@/shared/ui/Button';
-import type { CefrLevel, PartOfSpeech, WordDto, WordProgressDto } from './api';
+import type { PartOfSpeech, WordDto, WordProgressDto } from './api';
 import { highlightTerm } from './highlight';
-import { MASTERED_BOX, partOfSpeechLabels } from './labels';
+import { levelColorClasses, MASTERED_BOX, partOfSpeechLabels } from './labels';
 
 /** Borde y punto de color por tipo de palabra; el texto queda en `foreground` para buen contraste. */
 const partOfSpeechClasses: Record<PartOfSpeech, { pill: string; dot: string }> = {
@@ -11,16 +11,6 @@ const partOfSpeechClasses: Record<PartOfSpeech, { pill: string; dot: string }> =
   adjective: { pill: 'border-streak/50 bg-streak/10', dot: 'bg-streak' },
   adverb: { pill: 'border-error/50 bg-error/10', dot: 'bg-error' },
   phrase: { pill: 'border-muted/50 bg-muted/10', dot: 'bg-muted' },
-};
-
-/** Color de nivel: verde para lo básico, violeta para el intermedio, naranja para lo avanzado. */
-const levelClasses: Record<CefrLevel, { badge: string; stripe: string }> = {
-  A1: { badge: 'bg-success', stripe: 'bg-success' },
-  A2: { badge: 'bg-success', stripe: 'bg-success' },
-  B1: { badge: 'bg-primary', stripe: 'bg-primary' },
-  B2: { badge: 'bg-streak', stripe: 'bg-streak' },
-  C1: { badge: 'bg-error', stripe: 'bg-error' },
-  C2: { badge: 'bg-error', stripe: 'bg-error' },
 };
 
 function partOfSpeechLabel(partOfSpeech: PartOfSpeech): string {
@@ -35,7 +25,7 @@ type WordCardProps = {
 };
 
 export function WordCard({ word, onEdit, onDelete }: WordCardProps) {
-  const level = levelClasses[word.cefrLevel];
+  const level = levelColorClasses[word.cefrLevel];
   const pos = partOfSpeechClasses[word.partOfSpeech];
   const showActions = word.isMine && (onEdit || onDelete);
 
@@ -97,9 +87,9 @@ export function WordCard({ word, onEdit, onDelete }: WordCardProps) {
       </div>
 
       {showActions && (
-        <div className="flex gap-2 border-t-2 border-border pt-3">
+        <div className="flex flex-wrap gap-2 border-t-2 border-border pt-3">
           {onEdit && (
-            <Button variant="secondary" onClick={() => onEdit(word)} className="flex-1">
+            <Button variant="secondary" onClick={() => onEdit(word)} className="flex-1 px-3">
               <span aria-hidden="true">✏️</span> Editar
               <span className="sr-only"> {word.term}</span>
             </Button>
@@ -108,7 +98,7 @@ export function WordCard({ word, onEdit, onDelete }: WordCardProps) {
             <Button
               variant="secondary"
               onClick={() => onDelete(word)}
-              className="flex-1 hover:border-error hover:text-error"
+              className="flex-1 px-3 hover:border-error hover:text-error"
             >
               <span aria-hidden="true">🗑️</span> Borrar
               <span className="sr-only"> {word.term}</span>
@@ -168,7 +158,7 @@ function WordProgress({ progress }: { progress: WordProgressDto | null }) {
         <span
           className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 ${
             mastered
-              ? 'bg-success text-on-primary shadow-[0_2px_0_0_rgb(0_0_0/0.2)]'
+              ? 'bg-success-strong text-on-primary shadow-[0_2px_0_0_rgb(0_0_0/0.2)]'
               : 'border-2 border-border bg-surface text-foreground'
           }`}
         >

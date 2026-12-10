@@ -32,10 +32,11 @@ export function LevelPicker({
   };
 
   return (
-    <form onSubmit={submit} className="flex flex-col gap-4">
-      <fieldset className="flex flex-col gap-3">
+    <form onSubmit={submit} className="@container flex flex-col gap-4">
+      <fieldset className="flex min-w-0 flex-col gap-3">
         <legend className="sr-only">Nivel de inglés</legend>
-        <div className="grid gap-3 sm:grid-cols-2">
+        {/* Una columna en celular, dos en el diálogo y en tablet, cuatro en una tarjeta ancha. */}
+        <div className="grid gap-3 @md:grid-cols-2 @4xl:grid-cols-4">
           {CHOOSABLE_LEVELS.map(({ level, name: levelName, description, emoji }) => {
             const checked = selected === level;
             return (

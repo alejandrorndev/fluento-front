@@ -24,7 +24,7 @@ export function TodayCard({ today, studiedToday, levelChosen }: TodayCardProps) 
   const pending = today.dueReviews + today.newWordsAvailable;
 
   return (
-    <Card className="relative flex flex-col gap-4 overflow-hidden border-primary/40 pt-7 sm:pt-8">
+    <Card className="@container relative flex flex-col gap-4 overflow-hidden border-primary/40 pt-7 sm:pt-8">
       <div aria-hidden="true" className="absolute inset-x-0 top-0 h-2 bg-brand-warm" />
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-2xl font-extrabold">Hoy</h2>
@@ -49,7 +49,7 @@ export function TodayCard({ today, studiedToday, levelChosen }: TodayCardProps) 
 
 function ChooseLevelFirst() {
   return (
-    <div className="flex flex-col items-center gap-3 text-center sm:flex-row sm:text-left">
+    <div className="flex flex-col items-center gap-3 text-center @lg:flex-row @lg:text-left">
       <span aria-hidden="true" className="text-5xl">
         🔒
       </span>
@@ -59,7 +59,7 @@ function ChooseLevelFirst() {
           Así te mostramos las palabras que te tocan. Elígelo arriba y empieza a estudiar.
         </p>
       </div>
-      <a href={`#${LEVEL_WELCOME_ID}`} className={buttonClasses('secondary', 'w-full sm:w-auto')}>
+      <a href={`#${LEVEL_WELCOME_ID}`} className={buttonClasses('secondary', 'w-full @lg:w-auto')}>
         Elegir nivel
       </a>
     </div>
@@ -68,7 +68,7 @@ function ChooseLevelFirst() {
 
 function OpenSession({ sessionId }: { sessionId: string }) {
   return (
-    <div className="flex flex-col items-center gap-3 text-center sm:flex-row sm:text-left">
+    <div className="flex flex-col items-center gap-3 text-center @lg:flex-row @lg:text-left">
       <span aria-hidden="true" className="text-5xl">
         📖
       </span>
@@ -76,7 +76,7 @@ function OpenSession({ sessionId }: { sessionId: string }) {
         <p className="text-xl font-bold">Tienes una sesión a medias</p>
         <p className="text-muted">Sigue donde la dejaste.</p>
       </div>
-      <ButtonLink to={`/study/${sessionId}`} className="w-full text-lg sm:w-auto">
+      <ButtonLink to={`/study/${sessionId}`} className="w-full text-lg @lg:w-auto">
         Continuar
       </ButtonLink>
     </div>
@@ -136,7 +136,7 @@ function UpToDate({
       <span aria-hidden="true" className="text-6xl motion-safe:animate-pop">
         🏆
       </span>
-      <p className="text-2xl font-extrabold text-success">¡Estás al día!</p>
+      <p className="text-2xl font-extrabold text-success-strong">¡Estás al día!</p>
       <p className="font-semibold text-muted">
         {nextReviewOn ? (
           <>

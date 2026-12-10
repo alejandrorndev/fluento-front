@@ -41,7 +41,7 @@ export function SurvivalStartPage() {
   }
 
   return (
-    <section className="flex flex-col gap-6">
+    <section className="mx-auto flex w-full max-w-180 flex-col gap-6">
       <h1 className="text-3xl font-extrabold text-primary">Supervivencia</h1>
       {content}
     </section>
@@ -71,11 +71,11 @@ function StartRun({ status }: { status: SurvivalStatusDto }) {
       </p>
       {error && <AnswerErrorAlert error={error} onRetry={begin} />}
       {status.openRunId ? (
-        <ButtonLink to={`/survival/${status.openRunId}`} className="text-lg">
+        <ButtonLink to={`/survival/${status.openRunId}`} className="w-full text-lg sm:w-auto">
           Continuar partida
         </ButtonLink>
       ) : (
-        <Button onClick={begin} disabled={start.isPending} className="text-lg">
+        <Button onClick={begin} disabled={start.isPending} className="w-full text-lg sm:w-auto">
           {start.isPending ? 'Preparando…' : 'Empezar'}
         </Button>
       )}

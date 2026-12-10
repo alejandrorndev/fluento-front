@@ -6,10 +6,12 @@ import { routes } from './routes';
 const renderAt = (path: string) => renderWithProviders(null, { route: path, routes });
 
 describe('rutas', () => {
-  it('muestra la cabecera y el panel en "/"', async () => {
+  it('muestra la navegación y el panel en "/"', async () => {
     renderAt('/');
 
     expect(screen.getByRole('link', { name: 'Fluento' })).toBeInTheDocument();
+    expect(screen.getByRole('navigation', { name: 'Principal' })).toBeInTheDocument();
+    expect(screen.getByRole('main')).toHaveAttribute('id', 'contenido');
     expect(await screen.findByRole('heading', { name: '¡Hola, Estudiante!' })).toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'Estado del sistema' })).not.toBeInTheDocument();
   });
@@ -26,7 +28,7 @@ describe('rutas', () => {
     expect(await screen.findByRole('heading', { name: '¡Hola, Estudiante!' })).toBeInTheDocument();
   });
 
-  it('el enlace "Estado del sistema" del pie lleva a la pantalla de estado en "/status"', async () => {
+  it('el enlace "Estado del sistema" del menú lateral lleva a la pantalla de estado en "/status"', async () => {
     const user = userEvent.setup();
     const { router } = renderAt('/');
 
@@ -37,7 +39,7 @@ describe('rutas', () => {
     expect(await screen.findByText('Todo listo')).toBeInTheDocument();
   });
 
-  it('la cabecera destaca el enlace de la ruta activa', async () => {
+  it('la navegación destaca el enlace de la ruta activa', async () => {
     const user = userEvent.setup();
     const { router } = renderAt('/');
     const nav = screen.getByRole('navigation', { name: 'Principal' });

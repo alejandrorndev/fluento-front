@@ -11,7 +11,7 @@ export function SurvivalCard() {
   const status = useSurvivalStatus();
 
   return (
-    <Card className="flex flex-col gap-4 border-error/40">
+    <Card className="@container flex flex-col gap-4 border-error/40">
       <section aria-labelledby="survival-card-title" className="flex flex-col gap-4">
         <h2 id="survival-card-title" className="text-2xl font-extrabold">
           Supervivencia <span aria-hidden="true">❤️</span>
@@ -29,19 +29,19 @@ export function SurvivalCard() {
             </Button>
           </div>
         ) : status.data.unlocked ? (
-          <div className="flex flex-col items-center gap-3 text-center sm:flex-row sm:text-left">
+          <div className="flex flex-col items-center gap-3 text-center @sm:flex-row @sm:text-left">
             <p className="flex-1 font-semibold text-muted">
               <RecordText bestScore={status.data.bestScore} />
             </p>
             {status.data.openRunId ? (
               <ButtonLink
                 to={`/survival/${status.data.openRunId}`}
-                className="w-full text-lg sm:w-auto"
+                className="w-full text-lg @sm:w-auto"
               >
                 Continuar partida
               </ButtonLink>
             ) : (
-              <ButtonLink to="/survival" className="w-full text-lg sm:w-auto">
+              <ButtonLink to="/survival" className="w-full text-lg @sm:w-auto">
                 Jugar
               </ButtonLink>
             )}

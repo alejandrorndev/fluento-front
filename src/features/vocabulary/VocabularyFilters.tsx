@@ -10,7 +10,11 @@ type LevelFilterProps = {
 
 export function LevelFilter({ selected, onSelect }: LevelFilterProps) {
   return (
-    <div role="group" aria-labelledby="level-filter-label" className="flex flex-col gap-2">
+    <div
+      role="group"
+      aria-labelledby="level-filter-label"
+      className="flex max-w-full min-w-0 flex-col gap-2"
+    >
       <ChipGroupLabel id="level-filter-label">Nivel</ChipGroupLabel>
       <ChipRow>
         <Chip active={selected === null} onClick={() => onSelect(null)}>
@@ -34,7 +38,11 @@ type BoxFilterProps = {
 /** "Estado": Todas, Nuevas, Caja 1 … Caja 4 y Dominadas (caja 5). */
 export function BoxFilterChips({ selected, onSelect }: BoxFilterProps) {
   return (
-    <div role="group" aria-labelledby="box-filter-label" className="flex flex-col gap-2">
+    <div
+      role="group"
+      aria-labelledby="box-filter-label"
+      className="flex max-w-full min-w-0 flex-col gap-2"
+    >
       <ChipGroupLabel id="box-filter-label">Estado</ChipGroupLabel>
       <ChipRow>
         <Chip active={selected === null} onClick={() => onSelect(null)}>
@@ -58,7 +66,11 @@ type MineFilterProps = {
 /** "Origen": todas las palabras o solo las propias. */
 export function MineFilterChips({ mine, onChange }: MineFilterProps) {
   return (
-    <div role="group" aria-labelledby="mine-filter-label" className="flex flex-col gap-2">
+    <div
+      role="group"
+      aria-labelledby="mine-filter-label"
+      className="flex max-w-full min-w-0 flex-col gap-2"
+    >
       <ChipGroupLabel id="mine-filter-label">Origen</ChipGroupLabel>
       <ChipRow>
         <Chip active={!mine} onClick={() => onChange(false)}>

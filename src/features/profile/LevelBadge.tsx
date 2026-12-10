@@ -40,7 +40,7 @@ export function LevelBadge({ level }: LevelBadgeProps) {
           Cambiar
         </button>
       </p>
-      <p role="status" className="text-sm font-bold text-success">
+      <p role="status" className="text-sm font-bold text-success-strong">
         {saved && (
           <>
             <span aria-hidden="true">🎉 </span>¡Listo! Ahora estudias en {saved}.

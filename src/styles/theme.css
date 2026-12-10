@@ -20,8 +20,14 @@
   --primary: #7c3aed;
   --on-primary: #ffffff;
   --success: #16a34a;
+  /*
+   * Variantes "fuertes" para texto e insignias con texto blanco: #16a34a y #f97316 solo dan
+   * 3.3:1 y 2.8:1 con blanco; #15803d (5:1) y #c2410c (5.2:1) cumplen AA.
+   */
+  --success-strong: #15803d;
   --error: #e11d48;
   --streak: #f97316;
+  --streak-strong: #c2410c;
   --accent: #db2777;
   /* Dorado para texto: #ca8a04 no llega a 4.5:1 sobre blanco; #a16207 sí. */
   --gold: #a16207;
@@ -38,8 +44,11 @@
   --primary: #a78bfa;
   --on-primary: #1a103d;
   --success: #4ade80;
+  /* En oscuro el texto de las insignias es `on-primary` (oscuro): los tonos claros ya cumplen. */
+  --success-strong: #4ade80;
   --error: #fb7185;
   --streak: #fb923c;
+  --streak-strong: #fb923c;
   --accent: #f472b6;
   --gold: #facc15;
   --gold-fill: #facc15;
@@ -54,8 +63,10 @@
   --color-primary: var(--primary);
   --color-on-primary: var(--on-primary);
   --color-success: var(--success);
+  --color-success-strong: var(--success-strong);
   --color-error: var(--error);
   --color-streak: var(--streak);
+  --color-streak-strong: var(--streak-strong);
   --color-accent: var(--accent);
   --color-gold: var(--gold);
   --color-gold-fill: var(--gold-fill);
@@ -106,6 +117,7 @@
   --animate-shake: shake 0.4s ease-in-out;
   --animate-level-up: level-up 0.8s cubic-bezier(0.34, 1.56, 0.64, 1) both;
   --animate-heart-lost: heart-lost 0.6s ease-out;
+  --animate-sheet-up: sheet-up 0.25s cubic-bezier(0.2, 0.8, 0.2, 1);
 
   @keyframes pop {
     0% {
@@ -164,6 +176,15 @@
     }
     100% {
       transform: scale(1) rotate(0);
+    }
+  }
+
+  @keyframes sheet-up {
+    0% {
+      transform: translateY(100%);
+    }
+    100% {
+      transform: translateY(0);
     }
   }
 

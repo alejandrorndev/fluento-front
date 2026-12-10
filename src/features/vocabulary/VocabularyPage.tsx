@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type RefObject } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { Button } from '@/shared/ui/Button';
 import { Card } from '@/shared/ui/Card';
 import { ErrorState } from '@/shared/ui/ErrorState';
@@ -12,6 +12,12 @@ import { useTopics, useWords } from './queries';
 import { TopicPicker } from './TopicPicker';
 import { BoxFilterChips, LevelFilter, MineFilterChips } from './VocabularyFilters';
 import { WordCard } from './WordCard';
+
+/**
+ * Tarjetas en 1, 2 o 3 columnas según el ancho del contenido. Las de una fila miden lo mismo
+ * (estiramiento de la cuadrícula); cada fila mide lo que su tarjeta más alta.
+ */
+const WORD_GRID = 'grid gap-4 @xl:grid-cols-2 @3xl:grid-cols-3';
 
 function wordCount(total: number): string {
   return total === 1 ? '1 palabra' : `${total} palabras`;
@@ -50,12 +56,16 @@ export function VocabularyPage() {
   const retry = () => void (error === topics.error ? topics.refetch() : words.refetch());
 
   const total = unknownTopic ? 0 : words.data?.total;
-  const filtered = Boolean(filters.topic || filters.level || filters.box || filters.mine);
+  const activeFilters = [filters.topic, filters.level, filters.box, filters.mine].filter(
+    Boolean,
+  ).length;
+  const filtered = activeFilters > 0;
   // Solo "Mis palabras" y sin ninguna: se invita a agregar la primera.
   const noWordsOfMine = filters.mine && !filters.level && !filters.box && total === 0;
 
+  // Consultas de contenedor: las columnas dependen del ancho que deja el menú, no de la pantalla.
   return (
-    <section className="flex flex-col gap-6">
+    <section className="@container flex flex-col gap-6">
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex flex-col gap-1">
           <h1
@@ -91,7 +101,7 @@ export function VocabularyPage() {
         </div>
       </header>
 
-      <Card className="flex flex-col gap-4 overflow-hidden">
+      <FiltersPanel activeCount={activeFilters}>
         <TopicPicker
           label="Tema"
           topics={topics.data}
@@ -99,10 +109,12 @@ export function VocabularyPage() {
           onSelect={setTopic}
           hideMyWords
         />
-        <MineFilterChips mine={filters.mine} onChange={setMine} />
-        <LevelFilter selected={filters.level} onSelect={setLevel} />
-        <BoxFilterChips selected={filters.box} onSelect={setBox} />
-      </Card>
+        <div className="flex flex-wrap gap-x-8 gap-y-4 border-t-2 border-border pt-4">
+          <MineFilterChips mine={filters.mine} onChange={setMine} />
+          <LevelFilter selected={filters.level} onSelect={setLevel} />
+          <BoxFilterChips selected={filters.box} onSelect={setBox} />
+        </div>
+      </FiltersPanel>
 
       {error && !isRetrying ? (
         <ErrorState message={error.message} onRetry={retry} />
@@ -123,7 +135,7 @@ export function VocabularyPage() {
           <ul
             aria-label="Palabras"
             aria-busy={words.isPlaceholderData}
-            className={`grid auto-rows-fr gap-4 transition-opacity sm:grid-cols-2 ${
+            className={`${WORD_GRID} transition-opacity ${
               words.isPlaceholderData ? 'opacity-60' : ''
             }`}
           >
@@ -153,6 +165,47 @@ export function VocabularyPage() {
         onDeleted={myWords.deleted}
       />
     </section>
+  );
+}
+
+/**
+ * Panel de filtros, arriba de las tarjetas: el tema en su fila; origen, nivel y estado en las
+ * siguientes. En celular (< 640 px) ocupa más de una pantalla, así que se pliega tras el botón
+ * "Filtros" (con cuántos hay activos); desde `sm` siempre está abierto y el botón no se ve.
+ */
+function FiltersPanel({ activeCount, children }: { activeCount: number; children: ReactNode }) {
+  const [open, setOpen] = useState(false);
+  const panelId = useId();
+  return (
+    <div className="flex flex-col gap-3">
+      <button
+        type="button"
+        aria-expanded={open}
+        aria-controls={panelId}
+        onClick={() => setOpen((current) => !current)}
+        className="inline-flex min-h-11 items-center justify-between gap-2 rounded-2xl border-2 border-border bg-surface px-4 py-2 font-bold text-foreground transition hover:border-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary sm:hidden"
+      >
+        <span className="inline-flex items-center gap-2">
+          Filtros
+          {activeCount > 0 && (
+            <span className="rounded-full bg-primary px-2 text-xs font-extrabold text-on-primary">
+              {activeCount}
+              <span className="sr-only">{activeCount === 1 ? ' activo' : ' activos'}</span>
+            </span>
+          )}
+        </span>
+        <span aria-hidden="true" className={`transition ${open ? 'rotate-180' : ''}`}>
+          ▾
+        </span>
+      </button>
+      <Card
+        id={panelId}
+        data-open={open}
+        className={`${open ? 'flex' : 'hidden'} flex-col gap-4 sm:flex`}
+      >
+        {children}
+      </Card>
+    </div>
   );
 }
 
@@ -196,9 +249,9 @@ function useMyWordActions(headingRef: RefObject<HTMLHeadingElement | null>) {
 
 function WordListSkeleton() {
   return (
-    <div aria-busy="true" className="grid auto-rows-fr gap-4 sm:grid-cols-2">
+    <div aria-busy="true" className={WORD_GRID}>
       <span className="sr-only">Cargando palabras…</span>
-      {Array.from({ length: 4 }, (_, index) => (
+      {Array.from({ length: 6 }, (_, index) => (
         <Card key={index} className="flex flex-col gap-3">
           <Skeleton className="h-8 w-2/3" />
           <Skeleton className="h-5 w-24" />

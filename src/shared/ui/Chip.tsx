@@ -15,7 +15,7 @@ export function Chip({ active, onClick, children, count }: ChipProps) {
       type="button"
       aria-pressed={active}
       onClick={onClick}
-      className={`inline-flex min-h-10 shrink-0 items-center gap-2 rounded-full border-2 px-4 py-1.5 text-sm font-bold whitespace-nowrap transition active:translate-y-0.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${
+      className={`inline-flex min-h-10 max-w-full items-center gap-2 rounded-full border-2 px-4 py-1.5 text-left text-sm font-bold transition active:translate-y-0.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${
         active
           ? 'border-primary bg-primary text-on-primary shadow-[0_3px_0_0_rgb(0_0_0/0.2)]'
           : 'border-border bg-surface text-foreground hover:border-primary'
@@ -26,7 +26,7 @@ export function Chip({ active, onClick, children, count }: ChipProps) {
         <>
           {' '}
           <span
-            className={`rounded-full px-2 text-xs font-extrabold ${
+            className={`shrink-0 rounded-full px-2 text-xs font-extrabold whitespace-nowrap ${
               active ? 'bg-on-primary/20' : 'bg-primary/10 text-primary'
             }`}
           >
@@ -38,13 +38,12 @@ export function Chip({ active, onClick, children, count }: ChipProps) {
   );
 }
 
-/** Fila de chips: se desplaza en horizontal en pantallas pequeñas y se reparte en varias líneas desde `sm`. */
+/**
+ * Fila de chips: en todos los anchos se reparte en varias líneas (nunca se desplaza en horizontal).
+ * El relleno de abajo deja ver la sombra del chip activo.
+ */
 export function ChipRow({ children }: { children: ReactNode }) {
-  return (
-    <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pt-0.5 pb-2 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0">
-      {children}
-    </div>
-  );
+  return <div className="flex flex-wrap gap-2 pt-0.5 pb-1">{children}</div>;
 }
 
 export function ChipGroupLabel({ id, children }: { id: string; children: ReactNode }) {

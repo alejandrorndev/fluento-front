@@ -14,11 +14,14 @@ function streakNote({ currentStreak, longestStreak }: MeStatsDto): string {
   return `Tu récord: ${days(longestStreak)}`;
 }
 
-/** Racha (con el récord), puntos y barra de nivel. */
+/**
+ * Racha (con el récord), puntos y barra de nivel. Son tres tarjetas sueltas que reparte la
+ * cuadrícula del panel: en dos columnas, la del nivel ocupa ambas.
+ */
 export function GameCards({ stats }: { stats: MeStatsDto }) {
   const noStreak = stats.currentStreak === 0;
   return (
-    <div className="grid gap-4 sm:grid-cols-2">
+    <>
       <Card className="flex items-center gap-4 border-error/40 bg-error/10">
         <span
           aria-hidden="true"
@@ -42,9 +45,9 @@ export function GameCards({ stats }: { stats: MeStatsDto }) {
           <p className="text-sm font-semibold text-muted">Nivel {stats.gameLevel}</p>
         </section>
       </Card>
-      <Card className="sm:col-span-2">
+      <Card className="@xl:col-span-2">
         <LevelProgress stats={stats} />
       </Card>
-    </div>
+    </>
   );
 }

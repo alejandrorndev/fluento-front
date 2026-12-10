@@ -27,10 +27,17 @@ const reloadCodes: string[] = [
 
 const notFoundCodes: string[] = [SurvivalErrorCode.RunNotFound, SurvivalErrorCode.ValidationError];
 
-/** `/survival/:runId`. La clave reinicia el estado local al pasar a otra partida. */
+/**
+ * `/survival/:runId`. La clave reinicia el estado local al pasar a otra partida.
+ * Partida y final van en una columna de lectura centrada de 720 px como máximo.
+ */
 export function SurvivalRunPage() {
   const { runId = '' } = useParams();
-  return <SurvivalRun key={runId} runId={runId} />;
+  return (
+    <div className="mx-auto w-full max-w-180">
+      <SurvivalRun key={runId} runId={runId} />
+    </div>
+  );
 }
 
 function SurvivalRun({ runId }: { runId: string }) {

@@ -7,11 +7,11 @@ import { StudyStartPage } from '@/features/study/StudyStartPage';
 import { SurvivalRunPage } from '@/features/survival/SurvivalRunPage';
 import { SurvivalStartPage } from '@/features/survival/SurvivalStartPage';
 import { VocabularyPage } from '@/features/vocabulary/VocabularyPage';
-import { AppLayout } from './AppLayout';
+import { AppShell } from './shell/AppShell';
 
 export const routes: RouteObject[] = [
   {
-    element: <AppLayout />,
+    element: <AppShell />,
     children: [
       { index: true, element: <DashboardPage /> },
       { path: 'status', element: <HealthPage /> },

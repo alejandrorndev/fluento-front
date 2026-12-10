@@ -33,7 +33,7 @@ export function SurvivalFeedback({ exercise, answerGiven, result, onNext }: Surv
         isCorrect={correct}
         badges={
           correct ? (
-            <span className="rounded-full bg-success px-3 py-1 font-extrabold text-on-primary shadow-[0_3px_0_0_rgb(0_0_0/0.2)] motion-safe:animate-float-up">
+            <span className="rounded-full bg-success-strong px-3 py-1 font-extrabold text-on-primary shadow-[0_3px_0_0_rgb(0_0_0/0.2)] motion-safe:animate-float-up">
               +1 <span aria-hidden="true">🎯</span>
               <span className="sr-only">acierto</span>
             </span>
