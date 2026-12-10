@@ -19,8 +19,10 @@ const config = {
       },
     ],
   },
-  // React Router y sus dependencias solo publican ESM: se transforman a CommonJS para Jest.
-  transformIgnorePatterns: ['node_modules/(?!.*(react-router|@remix-run|cookie-es))'],
+  // React Router, MSW y sus dependencias solo publican ESM: se transforman a CommonJS para Jest.
+  transformIgnorePatterns: [
+    'node_modules/(?!.*(react-router|@remix-run|cookie|msw|@mswjs|@open-draft|rettime|until-async|outvariant|headers-polyfill|is-node-process|tough-cookie|tldts))',
+  ],
   moduleNameMapper: {
     '\\.(css)$': 'identity-obj-proxy',
     '^@/(.*)$': '<rootDir>/src/$1',
