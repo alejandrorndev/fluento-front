@@ -1,0 +1,58 @@
+import { apiClient, request } from '@/shared/api/client';
+import type { components } from '@/shared/api/schema';
+
+/* Único punto de acceso a `/study-sessions`, con los tipos generados por `pnpm gen:api`. */
+
+type Schemas = components['schemas'];
+
+export type StudySessionDto = Schemas['StudySessionDto'];
+export type SessionProgressDto = Schemas['SessionProgressDto'];
+export type ChoiceExerciseDto = Schemas['ChoiceExerciseDto'];
+export type WriteExerciseDto = Schemas['WriteExerciseDto'];
+/** Unión por `type` (`oneOf` con discriminador en el back). */
+export type ExerciseDto = ChoiceExerciseDto | WriteExerciseDto;
+export type PresentationDto = Schemas['PresentationDto'];
+export type ExerciseResultDto = Schemas['ExerciseResultDto'];
+export type AnswerResultDto = Schemas['AnswerResultDto'];
+export type SessionSummaryDto = Schemas['SessionSummaryDto'];
+export type CompleteSessionDto = Schemas['CompleteSessionResponseDto'];
+
+/** Códigos de error de la sesión de estudio que la interfaz trata aparte (spec 5.3). */
+export const StudyErrorCode = {
+  NothingToStudy: 'NOTHING_TO_STUDY',
+  SessionNotFound: 'SESSION_NOT_FOUND',
+  ExerciseAlreadyAnswered: 'EXERCISE_ALREADY_ANSWERED',
+  SessionAlreadyCompleted: 'SESSION_ALREADY_COMPLETED',
+  SessionNotFinished: 'SESSION_NOT_FINISHED',
+  ValidationError: 'VALIDATION_ERROR',
+} as const;
+
+/** Crea una sesión, o devuelve la que ya estaba abierta. */
+export function startStudySession(topicId?: string): Promise<StudySessionDto> {
+  return request(() =>
+    apiClient.POST('/api/v1/study-sessions', { body: topicId ? { topicId } : {} }),
+  );
+}
+
+export function fetchStudySession(id: string): Promise<StudySessionDto> {
+  return request(() => apiClient.GET('/api/v1/study-sessions/{id}', { params: { path: { id } } }));
+}
+
+export function submitAnswer(
+  sessionId: string,
+  exerciseId: string,
+  answer: string,
+): Promise<AnswerResultDto> {
+  return request(() =>
+    apiClient.POST('/api/v1/study-sessions/{id}/answers', {
+      params: { path: { id: sessionId } },
+      body: { exerciseId, answer },
+    }),
+  );
+}
+
+export function completeStudySession(id: string): Promise<CompleteSessionDto> {
+  return request(() =>
+    apiClient.POST('/api/v1/study-sessions/{id}/complete', { params: { path: { id } } }),
+  );
+}

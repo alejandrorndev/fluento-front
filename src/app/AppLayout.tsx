@@ -3,6 +3,7 @@ import { ThemeToggle } from '@/features/theme/ThemeToggle';
 
 const navItems = [
   { to: '/', label: 'Inicio', end: true },
+  { to: '/study', label: 'Estudiar', end: false },
   { to: '/vocabulary', label: 'Mi vocabulario', end: false },
 ];
 

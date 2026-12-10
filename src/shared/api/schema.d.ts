@@ -55,6 +55,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/study-sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Empieza una sesión de estudio, o devuelve la que está abierta */
+        post: operations["StudySessionsController_start"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/study-sessions/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Una sesión de estudio con sus ejercicios */
+        get: operations["StudySessionsController_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/study-sessions/{id}/answers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Responde un ejercicio de la sesión */
+        post: operations["StudySessionsController_answer"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/study-sessions/{id}/complete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cierra la sesión y devuelve el resumen */
+        post: operations["StudySessionsController_complete"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -162,6 +230,298 @@ export interface components {
             /** @description Errores por campo; solo en VALIDATION_ERROR. */
             details?: components["schemas"]["ErrorDetailDto"][];
         };
+        CreateStudySessionDto: {
+            /**
+             * Format: uuid
+             * @description Tema del que salen las palabras nuevas. Los repasos nunca se filtran por tema.
+             */
+            topicId?: string;
+        };
+        ChoiceExerciseWordDto: {
+            /** Format: uuid */
+            id: string;
+            /** @example postpone */
+            term: string;
+            /**
+             * @example verb
+             * @enum {string}
+             */
+            partOfSpeech: "noun" | "verb" | "adjective" | "adverb" | "phrase";
+            /**
+             * @example B1
+             * @enum {string}
+             */
+            cefrLevel: "A1" | "A2" | "B1" | "B2" | "C1" | "C2";
+        };
+        ChoicePromptDto: {
+            /**
+             * @description Frase de ejemplo, sin marcas.
+             * @example We had to postpone the meeting.
+             */
+            exampleEn: string;
+        };
+        ExerciseOptionDto: {
+            /**
+             * Format: uuid
+             * @description Id opaco de la opción, propio del ejercicio; es lo que se envía como `answer`.
+             */
+            id: string;
+            /** @example posponer */
+            text: string;
+        };
+        PresentationDto: {
+            /** @example posponer */
+            meaningEs: string;
+            /** @example We had to postpone the meeting. */
+            exampleEn: string;
+            /** @example Tuvimos que posponer la reunión. */
+            exampleEs: string;
+        };
+        AnswerWordDto: {
+            /** Format: uuid */
+            id: string;
+            /** @example postpone */
+            term: string;
+            /** @example posponer */
+            meaningEs: string;
+            /**
+             * @description Frase de ejemplo, sin marcas.
+             * @example We had to postpone the meeting.
+             */
+            exampleEn: string;
+            /** @example Tuvimos que posponer la reunión. */
+            exampleEs: string;
+        };
+        AnswerPointsDto: {
+            /**
+             * @description Puntos por el tipo de ejercicio.
+             * @example 10
+             */
+            base: number;
+            /**
+             * @description Bono por cada 5 aciertos seguidos en la sesión.
+             * @example 0
+             */
+            streakBonus: number;
+            /** @example 10 */
+            total: number;
+        };
+        ReviewOutcomeDto: {
+            /**
+             * @description Caja antes de responder; null si la palabra era nueva.
+             * @example null
+             */
+            previousBox: number | null;
+            /** @example 2 */
+            newBox: number;
+            /**
+             * Format: date
+             * @description Día (zona del usuario) en que la palabra vuelve.
+             * @example 2026-12-12
+             */
+            nextReviewOn: string;
+        };
+        ExerciseResultDto: {
+            /** Format: uuid */
+            exerciseId: string;
+            isCorrect: boolean;
+            /**
+             * @description Lo que envió el usuario (id de la opción o texto).
+             * @example postpone
+             */
+            answerGiven: string;
+            /**
+             * @description En `choice`, el significado correcto; en `write`, el texto esperado.
+             * @example posponer
+             */
+            correctAnswer: string;
+            word: components["schemas"]["AnswerWordDto"];
+            points: components["schemas"]["AnswerPointsDto"];
+            /** @description null en un reintento (no mueve la caja). */
+            review: components["schemas"]["ReviewOutcomeDto"] | null;
+        };
+        ChoiceExerciseDto: {
+            /** Format: uuid */
+            exerciseId: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "choice";
+            /** @description La palabra no se había estudiado antes. */
+            isNew: boolean;
+            /** @description Reintento de un ejercicio fallado; no da puntos. */
+            isRetry: boolean;
+            answered: boolean;
+            word: components["schemas"]["ChoiceExerciseWordDto"];
+            prompt: components["schemas"]["ChoicePromptDto"];
+            /** @description Cuatro significados mezclados. */
+            options: components["schemas"]["ExerciseOptionDto"][];
+            /** @description Solo si `isNew` y no es reintento; si no, null. */
+            presentation: components["schemas"]["PresentationDto"] | null;
+            /** @description null mientras no se responde. */
+            result: components["schemas"]["ExerciseResultDto"] | null;
+        };
+        WriteExerciseWordDto: {
+            /** Format: uuid */
+            id: string;
+            /**
+             * @example noun
+             * @enum {string}
+             */
+            partOfSpeech: "noun" | "verb" | "adjective" | "adverb" | "phrase";
+            /**
+             * @example B1
+             * @enum {string}
+             */
+            cefrLevel: "A1" | "A2" | "B1" | "B2" | "C1" | "C2";
+        };
+        WritePromptDto: {
+            /**
+             * @description Frase con la palabra reemplazada por `____`.
+             * @example The ____ is on Friday.
+             */
+            exampleEnWithBlank: string;
+            /**
+             * @description Pista en español.
+             * @example fecha límite
+             */
+            meaningEs: string;
+        };
+        WriteExerciseDto: {
+            /** Format: uuid */
+            exerciseId: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "write";
+            /** @description La palabra no se había estudiado antes. */
+            isNew: boolean;
+            /** @description Reintento de un ejercicio fallado; no da puntos. */
+            isRetry: boolean;
+            answered: boolean;
+            word: components["schemas"]["WriteExerciseWordDto"];
+            prompt: components["schemas"]["WritePromptDto"];
+            /**
+             * @description Siempre null en `write`.
+             * @example null
+             */
+            options: components["schemas"]["ExerciseOptionDto"][] | null;
+            /** @description Solo si `isNew` y no es reintento; si no, null. */
+            presentation: components["schemas"]["PresentationDto"] | null;
+            /** @description null mientras no se responde. */
+            result: components["schemas"]["ExerciseResultDto"] | null;
+        };
+        SessionProgressDto: {
+            /**
+             * @description Ejercicios respondidos.
+             * @example 3
+             */
+            answered: number;
+            /**
+             * @description Ejercicios de la sesión, incluidos los reintentos.
+             * @example 15
+             */
+            total: number;
+            /**
+             * @description Aciertos seguidos en la sesión.
+             * @example 2
+             */
+            consecutiveCorrect: number;
+            /**
+             * @description Puntos ganados en la sesión.
+             * @example 35
+             */
+            pointsEarned: number;
+        };
+        MissedWordDto: {
+            /** @example deadline */
+            term: string;
+            /** @example fecha límite */
+            meaningEs: string;
+        };
+        SessionSummaryDto: {
+            /** @example 215 */
+            pointsEarned: number;
+            /**
+             * @description Aciertos, sin contar reintentos.
+             * @example 13
+             */
+            correctCount: number;
+            /**
+             * @description Fallos, sin contar reintentos.
+             * @example 2
+             */
+            wrongCount: number;
+            /**
+             * @description Palabras nuevas de la sesión.
+             * @example 6
+             */
+            newWords: number;
+            /** @description Palabras falladas en su primer intento, en orden del plan. */
+            missedWords: components["schemas"]["MissedWordDto"][];
+        };
+        StudySessionDto: {
+            /** Format: uuid */
+            id: string;
+            /**
+             * @example open
+             * @enum {string}
+             */
+            status: "open" | "completed";
+            /**
+             * Format: uuid
+             * @example null
+             */
+            topicId: string | null;
+            /** Format: date-time */
+            startedAt: string;
+            /**
+             * Format: date-time
+             * @example null
+             */
+            completedAt: string | null;
+            progress: components["schemas"]["SessionProgressDto"];
+            /** @description En el orden del plan; los reintentos al final, en el orden en que se agregaron. */
+            exercises: (components["schemas"]["ChoiceExerciseDto"] | components["schemas"]["WriteExerciseDto"])[];
+            /** @description Solo en una sesión completada; si no, null. */
+            summary: components["schemas"]["SessionSummaryDto"] | null;
+        };
+        SubmitAnswerDto: {
+            /** Format: uuid */
+            exerciseId: string;
+            /**
+             * @description En `choice`, el `id` de la opción elegida; en `write`, el texto escrito.
+             * @example postpone
+             */
+            answer: string;
+        };
+        AnswerResultDto: {
+            /** Format: uuid */
+            exerciseId: string;
+            isCorrect: boolean;
+            /**
+             * @description Lo que envió el usuario (id de la opción o texto).
+             * @example postpone
+             */
+            answerGiven: string;
+            /**
+             * @description En `choice`, el significado correcto; en `write`, el texto esperado.
+             * @example posponer
+             */
+            correctAnswer: string;
+            word: components["schemas"]["AnswerWordDto"];
+            points: components["schemas"]["AnswerPointsDto"];
+            /** @description null en un reintento (no mueve la caja). */
+            review: components["schemas"]["ReviewOutcomeDto"] | null;
+            /** @description Reintento agregado al final del plan al fallar (máximo uno por palabra); si no, null. */
+            retryExercise: (components["schemas"]["ChoiceExerciseDto"] | components["schemas"]["WriteExerciseDto"]) | null;
+            sessionProgress: components["schemas"]["SessionProgressDto"];
+        };
+        CompleteSessionResponseDto: {
+            summary: components["schemas"]["SessionSummaryDto"];
+        };
     };
     responses: never;
     parameters: never;
@@ -256,6 +616,206 @@ export interface operations {
             };
             /** @description TOPIC_NOT_FOUND: el tema no existe. */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    StudySessionsController_start: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateStudySessionDto"];
+            };
+        };
+        responses: {
+            /** @description Ya había una sesión abierta; se devuelve esa. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StudySessionDto"];
+                };
+            };
+            /** @description Sesión nueva. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StudySessionDto"];
+                };
+            };
+            /** @description VALIDATION_ERROR: datos inválidos. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description TOPIC_NOT_FOUND: el tema no existe. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description NOTHING_TO_STUDY: no hay repasos ni palabras nuevas. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    StudySessionsController_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StudySessionDto"];
+                };
+            };
+            /** @description VALIDATION_ERROR: datos inválidos. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description SESSION_NOT_FOUND: la sesión no existe o no es del usuario. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    StudySessionsController_answer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SubmitAnswerDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnswerResultDto"];
+                };
+            };
+            /** @description VALIDATION_ERROR: datos inválidos, respuesta vacía o, en `choice`, un id que no es una de las opciones. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description SESSION_NOT_FOUND: la sesión no existe. EXERCISE_NOT_FOUND: el ejercicio no es de la sesión. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description EXERCISE_ALREADY_ANSWERED: el ejercicio ya fue respondido. SESSION_ALREADY_COMPLETED: la sesión está cerrada. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    StudySessionsController_complete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Resumen. Si la sesión ya estaba completada, devuelve el mismo resumen. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompleteSessionResponseDto"];
+                };
+            };
+            /** @description VALIDATION_ERROR: datos inválidos. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description SESSION_NOT_FOUND: la sesión no existe o no es del usuario. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description SESSION_NOT_FINISHED: quedan ejercicios sin responder. */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

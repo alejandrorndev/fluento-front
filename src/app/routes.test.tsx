@@ -23,6 +23,7 @@ describe('rutas', () => {
 
     expect(home).toHaveAttribute('aria-current', 'page');
     expect(vocabulary).not.toHaveAttribute('aria-current');
+    expect(within(nav).getByRole('link', { name: 'Estudiar' })).toHaveAttribute('href', '/study');
     expect(await screen.findByText('Todo listo')).toBeInTheDocument();
 
     await user.click(vocabulary);

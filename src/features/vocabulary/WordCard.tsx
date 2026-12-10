@@ -1,13 +1,6 @@
 import type { CefrLevel, PartOfSpeech, WordDto } from './api';
 import { highlightTerm } from './highlight';
-
-const partOfSpeechLabels: Record<PartOfSpeech, string> = {
-  noun: 'Sustantivo',
-  verb: 'Verbo',
-  adjective: 'Adjetivo',
-  adverb: 'Adverbio',
-  phrase: 'Expresión',
-};
+import { partOfSpeechLabels } from './labels';
 
 /** Borde y punto de color por tipo de palabra; el texto queda en `foreground` para buen contraste. */
 const partOfSpeechClasses: Record<PartOfSpeech, { pill: string; dot: string }> = {

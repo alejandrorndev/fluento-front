@@ -1,0 +1,281 @@
+import { http, HttpResponse } from 'msw';
+import type {
+  AnswerResultDto,
+  ExerciseDto,
+  SessionSummaryDto,
+  StudySessionDto,
+} from '@/features/study/api';
+import { apiUrl } from '@/test/server';
+
+export const SESSION_ID = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+
+/** Datos que solo conoce el "servidor": la palabra completa de cada ejercicio. */
+type HiddenWord = {
+  id: string;
+  term: string;
+  meaningEs: string;
+  exampleEn: string;
+  exampleEs: string;
+};
+
+const postpone: HiddenWord = {
+  id: 'w-postpone',
+  term: 'postpone',
+  meaningEs: 'posponer',
+  exampleEn: 'We had to postpone the meeting.',
+  exampleEs: 'Tuvimos que posponer la reunión.',
+};
+const agenda: HiddenWord = {
+  id: 'w-agenda',
+  term: 'agenda',
+  meaningEs: 'orden del día',
+  exampleEn: "Let's look at the agenda for today.",
+  exampleEs: 'Veamos el orden del día de hoy.',
+};
+const deadline: HiddenWord = {
+  id: 'w-deadline',
+  term: 'deadline',
+  meaningEs: 'fecha límite',
+  exampleEn: 'The deadline is on Friday.',
+  exampleEs: 'La fecha límite es el viernes.',
+};
+
+const option = (id: string, text: string) => ({ id, text });
+
+function choiceExercise(
+  exerciseId: string,
+  word: HiddenWord,
+  options: { id: string; text: string }[],
+  isNew: boolean,
+): ExerciseDto {
+  return {
+    exerciseId,
+    type: 'choice',
+    isNew,
+    isRetry: false,
+    answered: false,
+    word: { id: word.id, term: word.term, partOfSpeech: 'verb', cefrLevel: 'B1' },
+    prompt: { exampleEn: word.exampleEn },
+    options,
+    presentation: isNew
+      ? { meaningEs: word.meaningEs, exampleEn: word.exampleEn, exampleEs: word.exampleEs }
+      : null,
+    result: null,
+  };
+}
+
+function writeExercise(exerciseId: string, word: HiddenWord, isRetry: boolean): ExerciseDto {
+  return {
+    exerciseId,
+    type: 'write',
+    isNew: false,
+    isRetry,
+    answered: false,
+    word: { id: word.id, partOfSpeech: 'noun', cefrLevel: 'B1' },
+    prompt: {
+      exampleEnWithBlank: word.exampleEn.replace(word.term, '____'),
+      meaningEs: word.meaningEs,
+    },
+    options: null,
+    presentation: null,
+    result: null,
+  };
+}
+
+/**
+ * Sesión pequeña: una palabra nueva `choice`, una `choice` de repaso y una `write`.
+ * Las opciones correctas son "posponer" (tecla 1 en la primera) y "orden del día" (tecla 2 en la segunda).
+ */
+function initialExercises(): ExerciseDto[] {
+  return [
+    choiceExercise(
+      'ex-1',
+      postpone,
+      [
+        option('opt-1a', 'posponer'),
+        option('opt-1b', 'reunión'),
+        option('opt-1c', 'puntual'),
+        option('opt-1d', 'equipaje'),
+      ],
+      true,
+    ),
+    choiceExercise(
+      'ex-2',
+      agenda,
+      [
+        option('opt-2a', 'equipaje'),
+        option('opt-2b', 'orden del día'),
+        option('opt-2c', 'despertarse'),
+        option('opt-2d', 'brevemente'),
+      ],
+      false,
+    ),
+    writeExercise('ex-3', deadline, false),
+  ];
+}
+
+const words: Record<string, HiddenWord> = { 'ex-1': postpone, 'ex-2': agenda, 'ex-3': deadline };
+/** Id opaco de la opción correcta de cada `choice` (como en el back, no es el id de la palabra). */
+const correctOptionIds: Record<string, string> = { 'ex-1': 'opt-1a', 'ex-2': 'opt-2b' };
+/** Un reintento (`ex-N-retry`) es de la misma palabra que su ejercicio original. */
+const wordOf = (exerciseId: string) => words[exerciseId.replace(/-retry$/, '')];
+
+const errorBody = (statusCode: number, code: string, message: string) =>
+  HttpResponse.json({ statusCode, code, message }, { status: statusCode });
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+const normalize = (text: string) => text.trim().replace(/\s+/g, ' ').toLowerCase();
+
+/**
+ * Imitación con estado de `/study-sessions`: arma, califica, agrega reintentos, suma puntos y cierra
+ * como lo describe el plan del corte 3. Cada prueba crea la suya.
+ */
+export function createStudyApi() {
+  let session: StudySessionDto = {
+    id: SESSION_ID,
+    status: 'open',
+    topicId: null,
+    startedAt: '2026-12-10T15:00:00.000Z',
+    completedAt: null,
+    progress: { answered: 0, total: 3, consecutiveCorrect: 0, pointsEarned: 0 },
+    exercises: initialExercises(),
+    summary: null,
+  };
+  const firstTryWrong: HiddenWord[] = [];
+  let correctCount = 0;
+  let created = false;
+
+  /** Responde un ejercicio como lo haría el back; devuelve el resultado o un error. */
+  function answer(exerciseId: string, given: string): AnswerResultDto | Response {
+    if (session.status === 'completed') {
+      return errorBody(409, 'SESSION_ALREADY_COMPLETED', 'La sesión ya terminó.');
+    }
+    const index = session.exercises.findIndex((e) => e.exerciseId === exerciseId);
+    const exercise = session.exercises[index];
+    if (!exercise) return errorBody(404, 'EXERCISE_NOT_FOUND', 'El ejercicio no existe.');
+    if (exercise.answered) {
+      return errorBody(409, 'EXERCISE_ALREADY_ANSWERED', 'Este ejercicio ya fue respondido.');
+    }
+    const word = wordOf(exerciseId);
+    const isCorrect =
+      exercise.type === 'choice'
+        ? given === correctOptionIds[exerciseId]
+        : normalize(given) === word.term;
+    const { progress } = session;
+
+    const consecutiveCorrect = exercise.isRetry
+      ? progress.consecutiveCorrect
+      : isCorrect
+        ? progress.consecutiveCorrect + 1
+        : 0;
+    const base = isCorrect && !exercise.isRetry ? (exercise.type === 'choice' ? 10 : 15) : 0;
+    const streakBonus = base > 0 && consecutiveCorrect % 5 === 0 ? 20 : 0;
+
+    let retryExercise: ExerciseDto | null = null;
+    if (!isCorrect && !exercise.isRetry) {
+      firstTryWrong.push(word);
+      retryExercise = writeExercise(`${exerciseId}-retry`, word, true);
+    }
+    if (isCorrect && !exercise.isRetry) correctCount += 1;
+
+    const result = {
+      exerciseId,
+      isCorrect,
+      answerGiven: given,
+      correctAnswer: exercise.type === 'choice' ? word.meaningEs : word.term,
+      word,
+      points: { base, streakBonus, total: base + streakBonus },
+      review: exercise.isRetry
+        ? null
+        : {
+            previousBox: exercise.isNew ? null : 2,
+            newBox: isCorrect ? 3 : 1,
+            nextReviewOn: '2026-12-14',
+          },
+    };
+    const exercises = [...session.exercises];
+    exercises[index] = { ...exercise, answered: true, result };
+    if (retryExercise) exercises.push(retryExercise);
+    const sessionProgress = {
+      answered: progress.answered + 1,
+      total: exercises.length,
+      consecutiveCorrect,
+      pointsEarned: progress.pointsEarned + base + streakBonus,
+    };
+    session = { ...session, exercises, progress: sessionProgress };
+    return { ...result, retryExercise, sessionProgress };
+  }
+
+  function summary(): SessionSummaryDto {
+    return {
+      pointsEarned: session.progress.pointsEarned,
+      correctCount,
+      wrongCount: firstTryWrong.length,
+      newWords: session.exercises.filter((e) => e.isNew && !e.isRetry).length,
+      missedWords: firstTryWrong.map(({ term, meaningEs }) => ({ term, meaningEs })),
+    };
+  }
+
+  const handlers = [
+    http.post(apiUrl('/study-sessions'), () => {
+      const status = created ? 200 : 201;
+      created = true;
+      return HttpResponse.json(session, { status });
+    }),
+    http.get(apiUrl('/study-sessions/:id'), ({ params }) => {
+      if (!UUID.test(String(params.id))) {
+        return errorBody(400, 'VALIDATION_ERROR', 'Los datos enviados no son válidos.');
+      }
+      return params.id === session.id
+        ? HttpResponse.json(session)
+        : errorBody(404, 'SESSION_NOT_FOUND', 'La sesión no existe.');
+    }),
+    http.post(apiUrl('/study-sessions/:id/answers'), async ({ request }) => {
+      const body = (await request.json()) as { exerciseId: string; answer: string };
+      const result = answer(body.exerciseId, body.answer);
+      return result instanceof Response ? result : HttpResponse.json(result, { status: 201 });
+    }),
+    http.post(apiUrl('/study-sessions/:id/complete'), () => {
+      if (session.exercises.some((e) => !e.answered)) {
+        return errorBody(409, 'SESSION_NOT_FINISHED', 'Aún quedan ejercicios.');
+      }
+      if (session.status === 'open') {
+        session = {
+          ...session,
+          status: 'completed',
+          completedAt: '2026-12-10T15:10:00.000Z',
+          summary: summary(),
+        };
+      }
+      return HttpResponse.json({ summary: session.summary });
+    }),
+  ];
+
+  return {
+    handlers,
+    /** Responde directamente en el "servidor" (como si fuera otra pestaña). */
+    answer,
+    /** Recorre ejercicios en el servidor: `true` responde bien, `false` mal. */
+    answerInOrder(outcomes: boolean[]) {
+      outcomes.forEach((ok) => {
+        const next = session.exercises.find((e) => !e.answered)!;
+        const word = wordOf(next.exerciseId);
+        const right = next.type === 'choice' ? correctOptionIds[next.exerciseId] : word.term;
+        answer(next.exerciseId, ok ? right : 'wrong');
+      });
+    },
+    /** Cierra la sesión en el servidor (todos los ejercicios deben estar respondidos). */
+    complete() {
+      session = {
+        ...session,
+        status: 'completed',
+        completedAt: '2026-12-10T15:10:00.000Z',
+        summary: summary(),
+      };
+    },
+    get session() {
+      return session;
+    },
+  };
+}
