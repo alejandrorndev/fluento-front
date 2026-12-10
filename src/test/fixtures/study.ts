@@ -69,7 +69,13 @@ function choiceExercise(
   };
 }
 
-function writeExercise(exerciseId: string, word: HiddenWord, isRetry: boolean): ExerciseDto {
+/** `withoutExample`: palabra propia sin ejemplo, con consigna en lugar de frase (corte 7). */
+function writeExercise(
+  exerciseId: string,
+  word: HiddenWord,
+  isRetry: boolean,
+  withoutExample = false,
+): ExerciseDto {
   return {
     exerciseId,
     type: 'write',
@@ -77,10 +83,17 @@ function writeExercise(exerciseId: string, word: HiddenWord, isRetry: boolean): 
     isRetry,
     answered: false,
     word: { id: word.id, partOfSpeech: 'noun', cefrLevel: 'B1' },
-    prompt: {
-      exampleEnWithBlank: word.exampleEn.replace(word.term, '____'),
-      meaningEs: word.meaningEs,
-    },
+    prompt: withoutExample
+      ? {
+          exampleEnWithBlank: null,
+          meaningEs: word.meaningEs,
+          instruction: `Escribe en inglés: ${word.meaningEs}`,
+        }
+      : {
+          exampleEnWithBlank: word.exampleEn.replace(word.term, '____'),
+          meaningEs: word.meaningEs,
+          instruction: null,
+        },
     options: null,
     presentation: null,
     result: null,
@@ -91,7 +104,7 @@ function writeExercise(exerciseId: string, word: HiddenWord, isRetry: boolean): 
  * Sesión pequeña: una palabra nueva `choice`, una `choice` de repaso y una `write`.
  * Las opciones correctas son "posponer" (tecla 1 en la primera) y "orden del día" (tecla 2 en la segunda).
  */
-function initialExercises(): ExerciseDto[] {
+function initialExercises(writeWithoutExample: boolean): ExerciseDto[] {
   return [
     choiceExercise(
       'ex-1',
@@ -115,7 +128,7 @@ function initialExercises(): ExerciseDto[] {
       ],
       false,
     ),
-    writeExercise('ex-3', deadline, false),
+    writeExercise('ex-3', deadline, false, writeWithoutExample),
   ];
 }
 
@@ -145,16 +158,22 @@ type StudyApiOptions = {
   unseenWords?: number;
   /** Temas sin palabras nunca vistas: la sesión extra con ese tema responde `NOTHING_TO_STUDY`. */
   exhaustedTopicIds?: string[];
+  /** El ejercicio `write` es de una palabra propia sin ejemplo (corte 7). */
+  writeWithoutExample?: boolean;
 };
 
-const newSession = (id: string, topicId: string | null): StudySessionDto => ({
+const newSession = (
+  id: string,
+  topicId: string | null,
+  writeWithoutExample = false,
+): StudySessionDto => ({
   id,
   status: 'open',
   topicId,
   startedAt: '2026-12-10T15:00:00.000Z',
   completedAt: null,
   progress: { answered: 0, total: 3, consecutiveCorrect: 0, pointsEarned: 0 },
-  exercises: initialExercises(),
+  exercises: initialExercises(writeWithoutExample),
   summary: null,
 });
 
@@ -165,12 +184,21 @@ const newSession = (id: string, topicId: string | null): StudySessionDto => ({
  */
 export function createStudyApi(
   game: Partial<UserGameState> = {},
-  { openSessionTopicId, unseenWords = 215, exhaustedTopicIds = [] }: StudyApiOptions = {},
+  {
+    openSessionTopicId,
+    unseenWords = 215,
+    exhaustedTopicIds = [],
+    writeWithoutExample = false,
+  }: StudyApiOptions = {},
 ) {
   const user: UserGameState = { ...defaultGameState, ...game };
   /** Cuerpos recibidos en `POST /study-sessions`. */
   const startRequests: CreateStudySessionBody[] = [];
-  let session: StudySessionDto = newSession(SESSION_ID, openSessionTopicId ?? null);
+  let session: StudySessionDto = newSession(
+    SESSION_ID,
+    openSessionTopicId ?? null,
+    writeWithoutExample,
+  );
   let firstTryWrong: HiddenWord[] = [];
   let correctCount = 0;
   let created = openSessionTopicId !== undefined;
@@ -204,7 +232,7 @@ export function createStudyApi(
     let retryExercise: ExerciseDto | null = null;
     if (!isCorrect && !exercise.isRetry) {
       firstTryWrong.push(word);
-      retryExercise = writeExercise(`${exerciseId}-retry`, word, true);
+      retryExercise = writeExercise(`${exerciseId}-retry`, word, true, writeWithoutExample);
     }
     if (isCorrect && !exercise.isRetry) correctCount += 1;
 
@@ -281,7 +309,7 @@ export function createStudyApi(
         if (nothingLeft) {
           return errorBody(409, 'NOTHING_TO_STUDY', 'No hay nada que estudiar por ahora.');
         }
-        session = newSession(EXTRA_SESSION_ID, body.topicId ?? null);
+        session = newSession(EXTRA_SESSION_ID, body.topicId ?? null, writeWithoutExample);
         firstTryWrong = [];
         correctCount = 0;
         return HttpResponse.json(session, { status: 201 });

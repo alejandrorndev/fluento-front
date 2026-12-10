@@ -194,6 +194,24 @@ describe('supervivencia', () => {
     expect(await screen.findByRole('heading', { name: '¡Sin vidas!' })).toBeInTheDocument();
   });
 
+  it('una palabra propia sin ejemplo pide escribirla a partir del significado', async () => {
+    setupApi({
+      words: [{ term: 'standup', meaningEs: 'reunión diaria', exampleEn: null, type: 'write' }],
+    });
+    const user = userEvent.setup();
+    renderAt('/survival');
+
+    await user.click(await screen.findByRole('button', { name: 'Empezar' }));
+    const card = await screen.findByRole('region', { name: 'Escribe la palabra' });
+    expect(within(card).getByText('Escribe en inglés: reunión diaria')).toBeInTheDocument();
+    expect(within(card).queryByText('Completa la frase')).not.toBeInTheDocument();
+
+    const input = within(card).getByRole('textbox', { name: 'Palabra en inglés' });
+    expect(input).toHaveFocus();
+    await user.type(input, 'standup{Enter}');
+    expect(within(await feedback()).getByText('¡Correcto!')).toBeInTheDocument();
+  });
+
   it('una partida que no existe muestra el aviso', async () => {
     setupApi();
     renderAt('/survival/eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee');

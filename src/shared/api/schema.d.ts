@@ -75,6 +75,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/my-words": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Palabras propias del usuario, con su progreso
+         * @description Paginadas y ordenadas como `GET /words`, con los mismos filtros salvo el tema (todas están en "Mis palabras"). Cada una trae `isMine: true`.
+         */
+        get: operations["MyWordsController_list"];
+        put?: never;
+        /**
+         * Agrega una palabra propia
+         * @description Va al tema "Mis palabras" (`my-words`) y entra al estudio con prioridad sobre las palabras nuevas del seed. Máximo 500 por usuario.
+         */
+        post: operations["MyWordsController_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/my-words/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Borra una palabra propia y su progreso
+         * @description Borra también su progreso (`user_words`). Los intentos históricos de sesiones pasadas se conservan sin la palabra; en esas sesiones se muestra como "(palabra borrada)".
+         */
+        delete: operations["MyWordsController_remove"];
+        options?: never;
+        head?: never;
+        /**
+         * Edita una palabra propia
+         * @description Solo cambian los campos enviados. El progreso de la palabra se conserva.
+         */
+        patch: operations["MyWordsController_update"];
+        trace?: never;
+    };
     "/api/v1/me/stats": {
         parameters: {
             query?: never;
@@ -344,7 +392,10 @@ export interface components {
         TopicDto: {
             /** Format: uuid */
             id: string;
-            /** @example meetings */
+            /**
+             * @description Identificador estable. `my-words` es el tema "Mis palabras" con las palabras propias del usuario: va primero y solo aparece si el usuario tiene alguna.
+             * @example meetings
+             */
             slug: string;
             /** @example Reuniones */
             name: string;
@@ -353,7 +404,10 @@ export interface components {
              * @enum {string}
              */
             category: "general" | "work";
-            /** @example 35 */
+            /**
+             * @description Palabras del tema que ve el usuario actual: las del seed y, en `my-words`, las suyas propias.
+             * @example 35
+             */
             totalWords: number;
             /**
              * @description Palabras del tema que el usuario actual ya empezó (con fila en `user_words`).
@@ -400,10 +454,15 @@ export interface components {
             /** @example posponer */
             meaningEs: string;
             /**
-             * @description Frase de ejemplo, sin marcas.
+             * @description Frase de ejemplo, sin marcas. Siempre presente en las palabras del seed; null en una palabra propia sin ejemplo.
              * @example We had to postpone the meeting until Friday.
              */
-            exampleEn: string;
+            exampleEn: string | null;
+            /**
+             * @description Traducción del ejemplo. Siempre presente en las palabras del seed; null en una palabra propia sin ella.
+             * @example Tuvimos que posponer la reunión hasta el viernes.
+             */
+            exampleEs: string | null;
             /**
              * @example verb
              * @enum {string}
@@ -415,6 +474,11 @@ export interface components {
              */
             cefrLevel: "A1" | "A2" | "B1" | "B2" | "C1" | "C2";
             topic: components["schemas"]["WordTopicDto"];
+            /**
+             * @description Palabra propia del usuario actual (tema `my-words`); se puede editar y borrar en `/my-words`.
+             * @example false
+             */
+            isMine: boolean;
             /** @description Progreso del usuario actual con la palabra; null si nunca la estudió. */
             progress: components["schemas"]["WordProgressDto"] | null;
         };
@@ -429,6 +493,71 @@ export interface components {
             page: number;
             /** @example 20 */
             pageSize: number;
+        };
+        CreateMyWordDto: {
+            /**
+             * @description Palabra o expresión en inglés. Única entre las palabras propias del usuario, sin distinguir mayúsculas. Sin llaves.
+             * @example kettle
+             */
+            term: string;
+            /**
+             * @description Significado en español.
+             * @example tetera
+             */
+            meaningEs: string;
+            /**
+             * @example noun
+             * @enum {string}
+             */
+            partOfSpeech: "noun" | "verb" | "adjective" | "adverb" | "phrase";
+            /**
+             * @description Nivel; si no se envía al crear, el del usuario.
+             * @example A2
+             * @enum {string}
+             */
+            cefrLevel?: "A1" | "A2" | "B1" | "B2" | "C1" | "C2";
+            /**
+             * @description Frase de ejemplo en inglés, sin llaves. Debe contener `term` (sin distinguir mayúsculas); se guarda marcando su primera aparición. Vacía o null: sin ejemplo (los ejercicios `write` piden escribir la palabra a partir de su significado).
+             * @example Put the kettle on, please.
+             */
+            exampleEn?: string | null;
+            /**
+             * @description Traducción del ejemplo. Vacía o null: sin traducción.
+             * @example Pon la tetera, por favor.
+             */
+            exampleEs?: string | null;
+        };
+        UpdateMyWordDto: {
+            /**
+             * @description Palabra o expresión en inglés. Única entre las palabras propias del usuario, sin distinguir mayúsculas. Sin llaves.
+             * @example kettle
+             */
+            term?: string;
+            /**
+             * @description Significado en español.
+             * @example tetera
+             */
+            meaningEs?: string;
+            /**
+             * @example noun
+             * @enum {string}
+             */
+            partOfSpeech?: "noun" | "verb" | "adjective" | "adverb" | "phrase";
+            /**
+             * @example A2
+             * @enum {string}
+             */
+            cefrLevel?: "A1" | "A2" | "B1" | "B2" | "C1" | "C2";
+            /**
+             * @description Frase de ejemplo en inglés, sin llaves. Debe contener `term` (sin distinguir mayúsculas); se guarda marcando su primera aparición. Vacía o null: sin ejemplo (los ejercicios `write` piden escribir la palabra a partir de su significado).
+             * @example Put the kettle on, please.
+             */
+            exampleEn?: string | null;
+            /**
+             * @description Traducción del ejemplo. Vacía o null: sin traducción.
+             * @example Pon la tetera, por favor.
+             */
+            exampleEs?: string | null;
         };
         MeStatsDto: {
             /** @example 420 */
@@ -492,10 +621,10 @@ export interface components {
         };
         ChoicePromptDto: {
             /**
-             * @description Frase de ejemplo, sin marcas.
+             * @description Frase de ejemplo, sin marcas; null en una palabra propia sin ejemplo (se muestra solo `word.term`).
              * @example We had to postpone the meeting.
              */
-            exampleEn: string;
+            exampleEn: string | null;
         };
         ExerciseOptionDto: {
             /**
@@ -509,10 +638,16 @@ export interface components {
         PresentationDto: {
             /** @example posponer */
             meaningEs: string;
-            /** @example We had to postpone the meeting. */
-            exampleEn: string;
-            /** @example Tuvimos que posponer la reunión. */
-            exampleEs: string;
+            /**
+             * @description Frase de ejemplo, sin marcas; null en una palabra propia sin ejemplo.
+             * @example We had to postpone the meeting.
+             */
+            exampleEn: string | null;
+            /**
+             * @description Traducción del ejemplo; null en una palabra propia sin ella.
+             * @example Tuvimos que posponer la reunión.
+             */
+            exampleEs: string | null;
         };
         AnswerWordDto: {
             /** Format: uuid */
@@ -522,12 +657,15 @@ export interface components {
             /** @example posponer */
             meaningEs: string;
             /**
-             * @description Frase de ejemplo, sin marcas.
+             * @description Frase de ejemplo, sin marcas; null en una palabra propia sin ejemplo.
              * @example We had to postpone the meeting.
              */
-            exampleEn: string;
-            /** @example Tuvimos que posponer la reunión. */
-            exampleEs: string;
+            exampleEn: string | null;
+            /**
+             * @description Traducción del ejemplo; null en una palabra propia sin ella.
+             * @example Tuvimos que posponer la reunión.
+             */
+            exampleEs: string | null;
         };
         AnswerPointsDto: {
             /**
@@ -568,7 +706,7 @@ export interface components {
              */
             answerGiven: string;
             /**
-             * @description En `choice`, el significado correcto; en `write`, el texto esperado.
+             * @description En `choice`, el significado correcto; en `write`, el texto esperado: el marcado en el ejemplo, o `term` si la palabra no tiene ejemplo.
              * @example posponer
              */
             correctAnswer: string;
@@ -615,15 +753,20 @@ export interface components {
         };
         WritePromptDto: {
             /**
-             * @description Frase con la palabra reemplazada por `____`.
+             * @description Frase con la palabra reemplazada por `____`; null si la palabra no tiene ejemplo (ver `instruction`).
              * @example The ____ is on Friday.
              */
-            exampleEnWithBlank: string;
+            exampleEnWithBlank: string | null;
             /**
              * @description Pista en español.
              * @example fecha límite
              */
             meaningEs: string;
+            /**
+             * @description Solo si la palabra no tiene ejemplo (`exampleEnWithBlank` null): "Escribe en inglés: {meaningEs}". La respuesta se compara con `term`. null cuando hay frase con hueco.
+             * @example null
+             */
+            instruction: string | null;
         };
         WriteExerciseDto: {
             /** Format: uuid */
@@ -791,7 +934,7 @@ export interface components {
              */
             answerGiven: string;
             /**
-             * @description En `choice`, el significado correcto; en `write`, el texto esperado.
+             * @description En `choice`, el significado correcto; en `write`, el texto esperado: el marcado en el ejemplo, o `term` si la palabra no tiene ejemplo.
              * @example posponer
              */
             correctAnswer: string;
@@ -834,7 +977,7 @@ export interface components {
              */
             newWordsAvailable: number;
             /**
-             * @description Palabras del contenido que el usuario nunca vio, sin filtro de tema y sin mirar el cupo diario. Si es mayor que 0 se puede pedir una sesión `extra` para aprender más.
+             * @description Palabras que el usuario nunca vio (las del seed y sus palabras propias), sin filtro de tema y sin mirar el cupo diario. Si es mayor que 0 se puede pedir una sesión `extra` para aprender más.
              * @example 335
              */
             unseenWords: number;
@@ -853,7 +996,7 @@ export interface components {
         };
         DashboardVocabularyDto: {
             /**
-             * @description Palabras del contenido.
+             * @description Vocabulario del usuario: las palabras del seed más sus palabras propias.
              * @example 420
              */
             total: number;
@@ -951,7 +1094,7 @@ export interface components {
             /** @example posponer */
             meaningEs: string;
             /**
-             * @description Lo que había que responder: en `choice`, el significado (igual a `meaningEs`); en `write`, el texto esperado en la frase (puede ser una forma de `term`, p. ej. "postponed").
+             * @description Lo que había que responder: en `choice`, el significado (igual a `meaningEs`); en `write`, el texto esperado en la frase (puede ser una forma de `term`, p. ej. "postponed") o `term` si la palabra no tiene ejemplo.
              * @example posponer
              */
             text: string;
@@ -1128,6 +1271,183 @@ export interface operations {
             };
             /** @description TOPIC_NOT_FOUND: el tema no existe. */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    MyWordsController_list: {
+        parameters: {
+            query?: {
+                /** @description Solo palabras de este nivel. */
+                cefrLevel?: "A1" | "A2" | "B1" | "B2" | "C1" | "C2";
+                /** @description Solo palabras en esta caja (`1`–`5`) o `new`: las que el usuario nunca estudió. */
+                box?: "1" | "2" | "3" | "4" | "5" | "new";
+                /** @description Página, desde 1. */
+                page?: number;
+                /** @description Palabras por página. */
+                pageSize?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WordPageDto"];
+                };
+            };
+            /** @description VALIDATION_ERROR: parámetros inválidos. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    MyWordsController_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateMyWordDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WordDto"];
+                };
+            };
+            /** @description VALIDATION_ERROR: datos inválidos (campos, largos, llaves en `term` o `exampleEn`, o un `exampleEn` que no contiene `term`). */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description WORD_ALREADY_EXISTS: el usuario ya tiene una palabra propia con ese `term` (sin distinguir mayúsculas). MY_WORDS_LIMIT_REACHED: el usuario ya tiene 500 palabras propias. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    MyWordsController_remove: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Borrada. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description VALIDATION_ERROR: `id` no es un UUID. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description WORD_NOT_FOUND: la palabra no existe, es del seed o es de otro usuario. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description WORD_IN_USE: la palabra está en la sesión de estudio abierta o en el ejercicio vigente de la partida de Supervivencia abierta. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    MyWordsController_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateMyWordDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WordDto"];
+                };
+            };
+            /** @description VALIDATION_ERROR: datos inválidos (campos, largos, llaves en `term` o `exampleEn`, o un `exampleEn` que no contiene `term`). */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description WORD_NOT_FOUND: la palabra no existe, es del seed o es de otro usuario. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description WORD_ALREADY_EXISTS: el usuario ya tiene una palabra propia con ese `term` (sin distinguir mayúsculas). */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

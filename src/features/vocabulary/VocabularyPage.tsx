@@ -1,13 +1,16 @@
+import { useEffect, useRef, useState, type RefObject } from 'react';
 import { Button } from '@/shared/ui/Button';
 import { Card } from '@/shared/ui/Card';
 import { ErrorState } from '@/shared/ui/ErrorState';
 import { Skeleton } from '@/shared/ui/Skeleton';
-import type { WordsQuery } from './api';
+import type { WordDto, WordsQuery } from './api';
+import { DeleteMyWordDialog } from './DeleteMyWordDialog';
 import { PAGE_SIZE, useVocabularyFilters } from './filters';
+import { MyWordDialog } from './MyWordDialog';
 import { Pagination } from './Pagination';
 import { useTopics, useWords } from './queries';
 import { TopicPicker } from './TopicPicker';
-import { BoxFilterChips, LevelFilter } from './VocabularyFilters';
+import { BoxFilterChips, LevelFilter, MineFilterChips } from './VocabularyFilters';
 import { WordCard } from './WordCard';
 
 function wordCount(total: number): string {
@@ -15,8 +18,11 @@ function wordCount(total: number): string {
 }
 
 export function VocabularyPage() {
-  const { filters, setTopic, setLevel, setBox, setPage, clearFilters } = useVocabularyFilters();
+  const { filters, setTopic, setLevel, setBox, setMine, setPage, clearFilters } =
+    useVocabularyFilters();
   const topics = useTopics();
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  const myWords = useMyWordActions(headingRef);
 
   // El filtro de la URL es el slug; la API pide el id del tema.
   const selectedTopic = filters.topic
@@ -32,7 +38,10 @@ export function VocabularyPage() {
     page: filters.page,
     pageSize: PAGE_SIZE,
   };
-  const words = useWords(query, { enabled: !waitingForTopic && !unknownTopic });
+  const words = useWords(query, {
+    enabled: !waitingForTopic && !unknownTopic,
+    mine: filters.mine,
+  });
 
   // Sin la lista de temas no se puede traducir el slug: ese error manda.
   const error = (filters.topic !== null ? topics.error : null) ?? words.error;
@@ -41,21 +50,45 @@ export function VocabularyPage() {
   const retry = () => void (error === topics.error ? topics.refetch() : words.refetch());
 
   const total = unknownTopic ? 0 : words.data?.total;
+  const filtered = Boolean(filters.topic || filters.level || filters.box || filters.mine);
+  // Solo "Mis palabras" y sin ninguna: se invita a agregar la primera.
+  const noWordsOfMine = filters.mine && !filters.level && !filters.box && total === 0;
 
   return (
     <section className="flex flex-col gap-6">
-      <header className="flex flex-col gap-1">
-        <h1 className="text-3xl font-extrabold text-primary">Mi vocabulario</h1>
-        <p aria-live="polite" className="min-h-6 font-semibold text-muted">
-          {total !== undefined && !error ? (
-            <>
-              <span className="font-extrabold text-foreground">{wordCount(total)}</span>
-              {filters.topic || filters.level || filters.box
-                ? ' con estos filtros'
-                : ' para aprender'}
-            </>
-          ) : null}
-        </p>
+      <header className="flex flex-wrap items-start justify-between gap-3">
+        <div className="flex flex-col gap-1">
+          <h1
+            ref={headingRef}
+            tabIndex={-1}
+            className="text-3xl font-extrabold text-primary outline-none"
+          >
+            Mi vocabulario
+          </h1>
+          <p aria-live="polite" className="min-h-6 font-semibold text-muted">
+            {total !== undefined && !error ? (
+              <>
+                <span className="font-extrabold text-foreground">{wordCount(total)}</span>
+                {filtered ? ' con estos filtros' : ' para aprender'}
+              </>
+            ) : null}
+          </p>
+        </div>
+        <Button onClick={myWords.openCreate} className="w-full sm:w-auto">
+          <span aria-hidden="true">＋</span> Agregar palabra
+        </Button>
+        {/* Región siempre presente para que el lector de pantalla anuncie cada aviso. */}
+        <div role="status" className="w-full">
+          {myWords.notice && (
+            <p
+              key={myWords.notice}
+              className="rounded-2xl border-2 border-success/50 bg-success/10 px-4 py-3 font-bold motion-safe:animate-pop"
+            >
+              <span aria-hidden="true">✅ </span>
+              {myWords.notice}
+            </p>
+          )}
+        </div>
       </header>
 
       <Card className="flex flex-col gap-4 overflow-hidden">
@@ -64,7 +97,9 @@ export function VocabularyPage() {
           topics={topics.data}
           selected={filters.topic}
           onSelect={setTopic}
+          hideMyWords
         />
+        <MineFilterChips mine={filters.mine} onChange={setMine} />
         <LevelFilter selected={filters.level} onSelect={setLevel} />
         <BoxFilterChips selected={filters.box} onSelect={setBox} />
       </Card>
@@ -76,7 +111,9 @@ export function VocabularyPage() {
       ) : !words.data || isRetrying ? (
         <WordListSkeleton />
       ) : words.data.items.length === 0 ? (
-        words.data.total === 0 ? (
+        noWordsOfMine ? (
+          <NoWordsOfMineState onAdd={myWords.openCreate} />
+        ) : words.data.total === 0 ? (
           <EmptyState onClear={clearFilters} />
         ) : (
           <OutOfRangeState onFirstPage={() => setPage(1)} />
@@ -92,7 +129,7 @@ export function VocabularyPage() {
           >
             {words.data.items.map((word) => (
               <li key={word.id} className="flex">
-                <WordCard word={word} />
+                <WordCard word={word} onEdit={myWords.openEdit} onDelete={myWords.openDelete} />
               </li>
             ))}
           </ul>
@@ -103,8 +140,58 @@ export function VocabularyPage() {
           />
         </div>
       )}
+
+      <MyWordDialog
+        open={myWords.form.open}
+        word={myWords.form.word}
+        onClose={myWords.closeForm}
+        onSaved={myWords.saved}
+      />
+      <DeleteMyWordDialog
+        word={myWords.deleting}
+        onClose={myWords.closeDelete}
+        onDeleted={myWords.deleted}
+      />
     </section>
   );
+}
+
+/** Estado de los diálogos de palabras propias y el aviso tras guardar o borrar. */
+function useMyWordActions(headingRef: RefObject<HTMLHeadingElement | null>) {
+  const [form, setForm] = useState<{ open: boolean; word: WordDto | null }>({
+    open: false,
+    word: null,
+  });
+  const [deleting, setDeleting] = useState<WordDto | null>(null);
+  const [notice, setNotice] = useState('');
+  const [deletions, setDeletions] = useState(0);
+
+  // Tras borrar, el botón que abrió el diálogo ya no existe: el foco va al título de la página.
+  useEffect(() => {
+    if (deletions > 0) headingRef.current?.focus();
+  }, [deletions, headingRef]);
+
+  return {
+    form,
+    deleting,
+    notice,
+    openCreate: () => setForm({ open: true, word: null }),
+    openEdit: (word: WordDto) => setForm({ open: true, word }),
+    closeForm: () => setForm((current) => ({ ...current, open: false })),
+    saved: (word: WordDto, created: boolean) => {
+      setForm((current) => ({ ...current, open: false }));
+      setNotice(
+        created ? `¡Listo! Agregaste «${word.term}» a tus palabras.` : `Guardaste «${word.term}».`,
+      );
+    },
+    openDelete: (word: WordDto) => setDeleting(word),
+    closeDelete: () => setDeleting(null),
+    deleted: (word: WordDto) => {
+      setDeleting(null);
+      setNotice(`Borraste «${word.term}».`);
+      setDeletions((count) => count + 1);
+    },
+  };
 }
 
 function WordListSkeleton() {
@@ -130,8 +217,26 @@ function EmptyState({ onClear }: { onClear: () => void }) {
         🔍
       </span>
       <p className="text-lg font-bold">No hay palabras con estos filtros</p>
-      <p className="text-muted">Prueba con otro tema, nivel o estado.</p>
+      <p className="text-muted">Prueba con otro tema, nivel, estado u origen.</p>
       <Button onClick={onClear}>Limpiar filtros</Button>
+    </Card>
+  );
+}
+
+function NoWordsOfMineState({ onAdd }: { onAdd: () => void }) {
+  return (
+    <Card className="flex flex-col items-center gap-4 text-center">
+      <span aria-hidden="true" className="text-5xl">
+        ✍️
+      </span>
+      <p className="text-lg font-bold">Aún no tienes palabras propias</p>
+      <p className="text-muted">
+        Agrega las palabras que te encuentras en el trabajo o en tu día a día y estúdialas como las
+        demás.
+      </p>
+      <Button onClick={onAdd}>
+        <span aria-hidden="true">＋</span> Agregar palabra
+      </Button>
     </Card>
   );
 }

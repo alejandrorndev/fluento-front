@@ -1,7 +1,7 @@
 import { useId } from 'react';
 import { Chip, ChipGroupLabel, ChipRow } from '@/shared/ui/Chip';
 import { Skeleton } from '@/shared/ui/Skeleton';
-import type { TopicCategory, TopicDto } from './api';
+import { MY_WORDS_TOPIC_SLUG, type TopicCategory, type TopicDto } from './api';
 
 const categoryLabels: Record<TopicCategory, string> = {
   general: 'General',
@@ -32,13 +32,22 @@ type TopicPickerProps = {
   onSelect: (slug: string | null) => void;
   /** Nombre del grupo de chips. */
   label: string;
+  /** Oculta el chip del tema "Mis palabras" (donde hay otro filtro para ellas). Cuenta igual en "Todos". */
+  hideMyWords?: boolean;
 };
 
 /**
- * Chips "Todos" más los temas agrupados por categoría, cada uno con `startedWords/totalWords`.
- * Se usa para filtrar "Mi vocabulario" y para elegir el tema antes de estudiar.
+ * Chips "Todos" (y "Mis palabras", si el usuario tiene) más los temas agrupados por categoría,
+ * cada uno con `startedWords/totalWords`. Se usa para filtrar "Mi vocabulario" y para elegir el
+ * tema antes de estudiar.
  */
-export function TopicPicker({ topics, selected, onSelect, label }: TopicPickerProps) {
+export function TopicPicker({
+  topics,
+  selected,
+  onSelect,
+  label,
+  hideMyWords = false,
+}: TopicPickerProps) {
   const id = useId();
 
   if (!topics) {
@@ -54,6 +63,9 @@ export function TopicPicker({ topics, selected, onSelect, label }: TopicPickerPr
   const total = topics.reduce((sum, topic) => sum + topic.totalWords, 0);
   const started = topics.reduce((sum, topic) => sum + topic.startedWords, 0);
   const labelId = `${id}-label`;
+  // El tema de las palabras propias va junto a "Todos", fuera de las categorías.
+  const myWords = topics.find((topic) => topic.slug === MY_WORDS_TOPIC_SLUG);
+  const catalog = topics.filter((topic) => topic !== myWords);
 
   return (
     <div role="group" aria-labelledby={labelId} className="flex flex-col gap-2">
@@ -66,9 +78,18 @@ export function TopicPicker({ topics, selected, onSelect, label }: TopicPickerPr
         >
           Todos
         </Chip>
+        {myWords && !hideMyWords && (
+          <Chip
+            active={selected === myWords.slug}
+            onClick={() => onSelect(myWords.slug)}
+            count={<Progress started={myWords.startedWords} total={myWords.totalWords} />}
+          >
+            <span aria-hidden="true">✍️</span> {myWords.name}
+          </Chip>
+        )}
       </ChipRow>
       {CATEGORY_ORDER.map((category) => {
-        const inCategory = topics.filter((topic) => topic.category === category);
+        const inCategory = catalog.filter((topic) => topic.category === category);
         if (inCategory.length === 0) return null;
         const categoryId = `${id}-${category}`;
         return (

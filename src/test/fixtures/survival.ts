@@ -17,7 +17,13 @@ export const RUN_ID = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
 export const NEXT_RUN_ID = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd';
 export const POINTS_PER_CORRECT = 5;
 
-type PoolWord = { term: string; meaningEs: string; exampleEn: string; type: 'choice' | 'write' };
+/** `exampleEn: null`: palabra propia sin ejemplo (corte 7). */
+type PoolWord = {
+  term: string;
+  meaningEs: string;
+  exampleEn: string | null;
+  type: 'choice' | 'write';
+};
 
 /** Palabras empezadas, en el orden en que salen. Las `choice` tienen la correcta en la opción 1. */
 export const survivalWords: PoolWord[] = [
@@ -43,8 +49,8 @@ export const survivalWords: PoolWord[] = [
 
 const distractors = ['equipaje', 'reunión', 'puntual'];
 
-function exerciseFor(index: number): SurvivalExerciseDto {
-  const word = survivalWords[index];
+function exerciseFor(words: PoolWord[], index: number): SurvivalExerciseDto {
+  const word = words[index];
   const exerciseId = `sx-${index + 1}`;
   const base = { exerciseId, isNew: false, isRetry: false, answered: false, presentation: null };
   if (word.type === 'choice') {
@@ -65,8 +71,9 @@ function exerciseFor(index: number): SurvivalExerciseDto {
     type: 'write',
     word: { id: `w-${word.term}`, partOfSpeech: 'noun', cefrLevel: 'B1' },
     prompt: {
-      exampleEnWithBlank: word.exampleEn.replace(word.term, '____'),
+      exampleEnWithBlank: word.exampleEn?.replace(word.term, '____') ?? null,
       meaningEs: word.meaningEs,
+      instruction: word.exampleEn ? null : `Escribe en inglés: ${word.meaningEs}`,
     },
     options: null,
     result: null,
@@ -81,6 +88,8 @@ type SurvivalApiOptions = Partial<Omit<SurvivalStatusDto, 'openRunId'>> & {
   maxLives?: number;
   /** Ya hay una partida abierta (`RUN_ID`) al cargar. */
   openRun?: boolean;
+  /** Palabras de la partida, en orden; por defecto `survivalWords`. */
+  words?: PoolWord[];
 };
 
 /**
@@ -90,6 +99,7 @@ type SurvivalApiOptions = Partial<Omit<SurvivalStatusDto, 'openRunId'>> & {
 export function createSurvivalApi({
   maxLives = 5,
   openRun = false,
+  words = survivalWords,
   ...statusOverrides
 }: SurvivalApiOptions = {}) {
   const status: SurvivalStatusDto = { ...defaultSurvivalStatus, ...statusOverrides };
@@ -107,7 +117,7 @@ export function createSurvivalApi({
       maxLives,
       score: 0,
       bestScore: status.bestScore,
-      exercise: exerciseFor(0),
+      exercise: exerciseFor(words, 0),
       pointsAwarded: 0,
     };
   }
@@ -141,7 +151,7 @@ export function createSurvivalApi({
     if (body.exerciseId !== exercise.exerciseId) {
       return errorBody(409, 'EXERCISE_ALREADY_ANSWERED', 'Este ejercicio ya fue respondido.');
     }
-    const word = survivalWords[used - 1];
+    const word = words[used - 1];
     const correct =
       exercise.type === 'choice'
         ? body.answer === `${exercise.exerciseId}-ok`
@@ -153,9 +163,9 @@ export function createSurvivalApi({
     };
     let isNewRecord = false;
     if (run.lives === 0) isNewRecord = finish('lost');
-    else if (used >= survivalWords.length) isNewRecord = finish('cleared');
+    else if (used >= words.length) isNewRecord = finish('cleared');
     else {
-      run = { ...run, exercise: exerciseFor(used) };
+      run = { ...run, exercise: exerciseFor(words, used) };
       used += 1;
     }
     return {

@@ -90,8 +90,9 @@ export function AnswerFeedback({
           </strong>{' '}
           <span className="text-muted">= {word.meaningEs}</span>
         </p>
-        <HighlightedSentence sentence={word.exampleEn} term={word.term} />
-        <p className="px-4 text-muted">{word.exampleEs}</p>
+        {/* Las palabras propias pueden no tener ejemplo. */}
+        {word.exampleEn && <HighlightedSentence sentence={word.exampleEn} term={word.term} />}
+        {word.exampleEn && word.exampleEs && <p className="px-4 text-muted">{word.exampleEs}</p>}
       </div>
 
       {finish?.error && <AnswerErrorAlert error={finish.error} onRetry={finish.onFinish} />}

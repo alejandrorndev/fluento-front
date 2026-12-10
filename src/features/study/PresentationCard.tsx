@@ -31,10 +31,13 @@ export function PresentationCard({ word, term, presentation, onContinue }: Prese
       )}
       <WordTags partOfSpeech={word.partOfSpeech} cefrLevel={word.cefrLevel} />
       <p className="text-2xl font-bold text-primary">{presentation.meaningEs}</p>
-      <div className="flex flex-col gap-2">
-        <HighlightedSentence sentence={presentation.exampleEn} term={term} />
-        <p className="px-4 text-muted">{presentation.exampleEs}</p>
-      </div>
+      {/* Las palabras propias pueden no tener ejemplo. */}
+      {presentation.exampleEn && (
+        <div className="flex flex-col gap-2">
+          <HighlightedSentence sentence={presentation.exampleEn} term={term} />
+          {presentation.exampleEs && <p className="px-4 text-muted">{presentation.exampleEs}</p>}
+        </div>
+      )}
       <Button ref={buttonRef} onClick={onContinue} className="w-full text-lg sm:w-auto sm:self-end">
         ¡Entendido!
       </Button>

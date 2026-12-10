@@ -63,7 +63,10 @@ export function ChoiceExercise({ exercise, submitting, error, onAnswer }: Choice
         {exercise.word.term}
       </h2>
       <WordTags partOfSpeech={exercise.word.partOfSpeech} cefrLevel={exercise.word.cefrLevel} />
-      <HighlightedSentence sentence={exercise.prompt.exampleEn} term={exercise.word.term} />
+      {/* Las palabras propias pueden no tener ejemplo. */}
+      {exercise.prompt.exampleEn && (
+        <HighlightedSentence sentence={exercise.prompt.exampleEn} term={exercise.word.term} />
+      )}
 
       <div role="group" aria-label="Opciones" className="grid gap-3 sm:grid-cols-2">
         {options.map((option, index) => {

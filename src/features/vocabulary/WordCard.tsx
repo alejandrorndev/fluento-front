@@ -1,4 +1,5 @@
 import { formatCalendarDate, todayCalendarDate } from '@/shared/lib/dates';
+import { Button } from '@/shared/ui/Button';
 import type { CefrLevel, PartOfSpeech, WordDto, WordProgressDto } from './api';
 import { highlightTerm } from './highlight';
 import { MASTERED_BOX, partOfSpeechLabels } from './labels';
@@ -26,16 +27,22 @@ function partOfSpeechLabel(partOfSpeech: PartOfSpeech): string {
   return partOfSpeechLabels[partOfSpeech];
 }
 
-type WordCardProps = { word: WordDto };
+type WordCardProps = {
+  word: WordDto;
+  /** Acciones de las palabras propias. */
+  onEdit?: (word: WordDto) => void;
+  onDelete?: (word: WordDto) => void;
+};
 
-export function WordCard({ word }: WordCardProps) {
+export function WordCard({ word, onEdit, onDelete }: WordCardProps) {
   const level = levelClasses[word.cefrLevel];
   const pos = partOfSpeechClasses[word.partOfSpeech];
+  const showActions = word.isMine && (onEdit || onDelete);
 
   return (
     <article
       aria-labelledby={`word-${word.id}`}
-      className="relative flex w-full flex-col gap-3 overflow-hidden rounded-3xl border-2 border-border bg-surface p-5 pt-6 shadow-[0_4px_0_0_var(--border)] transition hover:-translate-y-0.5 hover:border-primary"
+      className="relative flex w-full flex-col gap-3 overflow-hidden rounded-3xl border-2 border-border bg-surface p-5 pt-6 shadow-[0_4px_0_0_var(--border)] transition hover:-translate-y-0.5 hover:border-primary motion-reduce:transition-none motion-reduce:hover:translate-y-0"
     >
       <span aria-hidden="true" className={`absolute inset-x-0 top-0 h-1.5 ${level.stripe}`} />
 
@@ -62,27 +69,23 @@ export function WordCard({ word }: WordCardProps) {
           <span aria-hidden="true" className={`size-2 rounded-full ${pos.dot}`} />
           {partOfSpeechLabel(word.partOfSpeech)}
         </span>
+        {word.isMine && (
+          <span className="inline-flex items-center gap-1 rounded-full border-2 border-streak bg-streak/15 px-2.5 py-0.5 text-xs font-extrabold text-foreground">
+            <span aria-hidden="true">✍️</span>
+            Mía
+          </span>
+        )}
       </div>
 
       <p className="text-lg font-semibold text-foreground">{word.meaningEs}</p>
 
-      <blockquote
-        lang="en"
-        className="flex-1 rounded-2xl border-l-4 border-primary/50 bg-background px-3 py-2 text-muted italic"
-      >
-        {highlightTerm(word.exampleEn, word.term).map((segment, index) =>
-          segment.highlighted ? (
-            <mark
-              key={index}
-              className="rounded-md bg-streak/25 px-1 font-bold text-foreground not-italic"
-            >
-              {segment.text}
-            </mark>
-          ) : (
-            <span key={index}>{segment.text}</span>
-          ),
-        )}
-      </blockquote>
+      {word.exampleEn ? (
+        <Example sentence={word.exampleEn} term={word.term} />
+      ) : (
+        <p className="flex-1 rounded-2xl border-2 border-dashed border-border px-3 py-2 text-sm text-muted">
+          Sin frase de ejemplo
+        </p>
+      )}
 
       <div className="mt-auto flex flex-col gap-2">
         <WordProgress progress={word.progress} />
@@ -92,7 +95,51 @@ export function WordCard({ word }: WordCardProps) {
           {word.topic.name}
         </p>
       </div>
+
+      {showActions && (
+        <div className="flex gap-2 border-t-2 border-border pt-3">
+          {onEdit && (
+            <Button variant="secondary" onClick={() => onEdit(word)} className="flex-1">
+              <span aria-hidden="true">✏️</span> Editar
+              <span className="sr-only"> {word.term}</span>
+            </Button>
+          )}
+          {onDelete && (
+            <Button
+              variant="secondary"
+              onClick={() => onDelete(word)}
+              className="flex-1 hover:border-error hover:text-error"
+            >
+              <span aria-hidden="true">🗑️</span> Borrar
+              <span className="sr-only"> {word.term}</span>
+            </Button>
+          )}
+        </div>
+      )}
     </article>
+  );
+}
+
+/** Frase de ejemplo con el término resaltado. */
+function Example({ sentence, term }: { sentence: string; term: string }) {
+  return (
+    <blockquote
+      lang="en"
+      className="flex-1 rounded-2xl border-l-4 border-primary/50 bg-background px-3 py-2 text-muted italic"
+    >
+      {highlightTerm(sentence, term).map((segment, index) =>
+        segment.highlighted ? (
+          <mark
+            key={index}
+            className="rounded-md bg-streak/25 px-1 font-bold text-foreground not-italic"
+          >
+            {segment.text}
+          </mark>
+        ) : (
+          <span key={index}>{segment.text}</span>
+        ),
+      )}
+    </blockquote>
   );
 }
 

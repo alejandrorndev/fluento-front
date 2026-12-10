@@ -49,3 +49,25 @@ export function BoxFilterChips({ selected, onSelect }: BoxFilterProps) {
     </div>
   );
 }
+
+type MineFilterProps = {
+  mine: boolean;
+  onChange: (mine: boolean) => void;
+};
+
+/** "Origen": todas las palabras o solo las propias. */
+export function MineFilterChips({ mine, onChange }: MineFilterProps) {
+  return (
+    <div role="group" aria-labelledby="mine-filter-label" className="flex flex-col gap-2">
+      <ChipGroupLabel id="mine-filter-label">Origen</ChipGroupLabel>
+      <ChipRow>
+        <Chip active={!mine} onClick={() => onChange(false)}>
+          Todas
+        </Chip>
+        <Chip active={mine} onClick={() => onChange(true)}>
+          <span aria-hidden="true">✍️</span> Mis palabras
+        </Chip>
+      </ChipRow>
+    </div>
+  );
+}
