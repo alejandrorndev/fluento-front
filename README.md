@@ -40,17 +40,17 @@ Este repositorio contiene la aplicación React. La API, el contenido y **todos l
 
 ## Hoja de ruta
 
-| Fase | Qué se construye                                                                   | Estado    |
-| ---- | ---------------------------------------------------------------------------------- | --------- |
-| 0    | Cimientos: repositorios, base de datos, migraciones, pruebas, usuario fijo         | ✅ Hecha  |
-| 1    | Núcleo de aprendizaje: vocabulario, repaso espaciado, puntos, nivel, racha, panel  | ✅ Hecha  |
-| 2    | Más asignaturas sin IA: Supervivencia, palabras propias, Gramática, logros         | ✅ Hecha  |
-| 3    | Capa de IA: corrección de redacción, ejercicios según errores, prueba de ubicación | Pendiente |
-| 4    | Diálogos e historias: juego de rol con personajes, historias con decisiones        | Pendiente |
-| 5    | Voz: listening y pronunciación                                                     | Pendiente |
-| 6    | Producto: registro, login, varios usuarios, despliegue                             | Pendiente |
+| Fase | Qué se construye                                                                                                                    | Estado                                                                                                                   |
+| ---- | ----------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| 0    | Cimientos: repositorios, base de datos, migraciones, pruebas, usuario fijo                                                          | ✅ Hecha                                                                                                                 |
+| 1    | Núcleo de aprendizaje: vocabulario, repaso espaciado, puntos, nivel, racha, panel                                                   | ✅ Hecha                                                                                                                 |
+| 2    | Más asignaturas sin IA: Supervivencia, palabras propias, Gramática, logros                                                          | ✅ Hecha                                                                                                                 |
+| 3    | Diálogos e historias guionados: conversaciones con personajes e historias con decisiones, sin IA                                    | 🚧 En curso ([spec](https://github.com/alejandrorndev/fluento-back/blob/develop/docs/specs/2026-12-15-fase-3-design.md)) |
+| 4    | Voz: listening y pronunciación                                                                                                      | Pendiente                                                                                                                |
+| 5    | Producto: registro, login, varios usuarios, despliegue                                                                              | Pendiente                                                                                                                |
+| 6    | Capa de IA: corrección de redacción, ejercicios según errores, prueba de ubicación, modo libre en diálogos, generación de historias | Pendiente                                                                                                                |
 
-Detalle en la [visión general](https://github.com/alejandrorndev/fluento-back/blob/develop/docs/specs/2026-12-10-vision-general.md) del back.
+Detalle en la [visión general](https://github.com/alejandrorndev/fluento-back/blob/develop/docs/specs/2026-12-10-vision-general.md) del back; la IA quedó para la última fase (cambio del 2026-12-15).
 
 ## Stack
 
