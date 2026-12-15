@@ -22,6 +22,10 @@ Este repositorio contiene la aplicación React. La API, el contenido y **todos l
 
 ## Funcionalidades
 
+- **Bienvenida e invitados:** sin sesión, la app muestra la Bienvenida en cualquier URL: "¿Cómo te llamas?" y "Empezar" entran como invitado, y después aparece "Tu código de recuperación" (`palabra-palabra-palabra-NNNN`, con "Copiar"), que solo se muestra esa vez. "Tengo un código" vuelve a un invitado desde otro navegador y "Ya tengo cuenta" lleva al login. En local, si el back tiene usuario fijo, aparece "Continuar como {nombre}".
+- **Cuenta:** `/account/create` convierte al invitado en una cuenta con correo y contraseña (con indicador de fuerza) sin perder el progreso, y da el logro 🔐. `/login` entra con correo y contraseña; si en el navegador había un invitado, avisa antes de que dejará de estar en este navegador. Un aviso en el panel invita a los invitados a crear su cuenta ("Ahora no" lo oculta 7 días).
+- **Ajustes → Cuenta:** cambiar el nombre; para invitados, "Crear cuenta" y generar un código nuevo; para registrados, cambiar el correo y la contraseña (con la contraseña actual). También cerrar sesión, cerrar sesión en todos los dispositivos y borrar la cuenta (con la contraseña o escribiendo `BORRAR`).
+- **Cerrar sesión:** en la hoja "Más", en el pie del menú lateral (desde 1024 px) y en Ajustes; en la barra de íconos (640 a 1023 px), solo en Ajustes. Un invitado ve antes un aviso: sin cuenta necesitará su código para volver. Al salir, o ante cualquier 401 de sesión de la API, se vacía la caché y se vuelve a la Bienvenida.
 - **Vocabulario:** 420 palabras de nivel A1 a B2 en 12 temas (vida cotidiana y trabajo). Cada palabra nueva se presenta con una tarjeta: término, significado, frase de ejemplo y traducción.
 - **Repaso espaciado:** 5 cajas de Leitner; las palabras vuelven cuando toca repasarlas.
 - **Sesión diaria:** hasta 15 ejercicios con repasos y palabras nuevas, con tema opcional, barra de progreso y resumen al terminar. Recargar a mitad de sesión la retoma.
@@ -35,7 +39,7 @@ Este repositorio contiene la aplicación React. La API, el contenido y **todos l
 - **Historias:** `/stories` lista las 6 historias con los finales descubiertos (24 en total). `/stories/:slug` es la lectura: tocar una palabra del glosario muestra su traducción y permite "Agregar a mis palabras"; una pregunta de comprensión desbloquea cada decisión, y al llegar a un final se ven los puntos (5 por acierto y +10 por final nuevo). Recargar a mitad de la lectura la retoma.
 - **Escuchar:** `/listening` arma sesiones de 10 ítems con las palabras ya estudiadas: 6 de elegir lo que se oyó entre 4 opciones (teclas 1–4) y 4 dictados (Enter envía; "No lo entendí" lo deja en blanco). El audio suena al aparecer el ítem y se repite con 🔊 o lento con 🐢. El dictado tolera pequeños errores de ortografía ("Casi: revisa la ortografía."). Al terminar, un resumen con aciertos y puntos: 5 por opción, 8 por dictado y +10 por sesión perfecta. Sin voz en inglés en el navegador, la página lo explica y no crea sesiones.
 - **Pronunciar:** `/pronunciation` arma sesiones de 8 ítems (5 palabras y 3 frases). Se escucha el modelo (🔊 o 🐢), se dice con el 🎤 y el resultado muestra cada palabra marcada como acertada o no (con color e ícono), la calidad ("¡Excelente!", "Bien" o "Intenta de nuevo") y "Lo que entendí: …". Hasta 3 intentos por ítem (cuenta el mejor) y "No puedo hablar ahora" lo salta. Puntos al terminar: 5 por excelente y 2 por bien, con un tope de 100 por día que el resumen avisa.
-- **Ajustes de voz:** `/settings` (Ajustes) tiene el panel Voz: acento (en-US o en-GB), voz concreta o "Automática", velocidad y "Probar". Se guardan en este navegador (`localStorage`, clave `fluento.speech`).
+- **Ajustes de voz:** `/settings` (Ajustes) tiene, después de Cuenta, el panel Voz: acento (en-US o en-GB), voz concreta o "Automática", velocidad y "Probar". Se guardan en este navegador (`localStorage`, clave `fluento.speech`).
 - **🔊 en toda la app:** botón para oír el texto en inglés en Estudiar, Mis palabras, Gramática, Diálogos, Historias y Supervivencia. Nunca aparece donde regalaría la respuesta (por ejemplo, el término de un ejercicio de escritura solo suena después de responder). Se oculta si el navegador no tiene voces en inglés.
 - **🎤 en los diálogos:** "Di tu respuesta" reconoce lo que dices, lo compara en el cliente con las 3 opciones y resalta la más parecida (desde 0.6) para confirmarla con un clic; si ninguna se parece, muestra "No reconocí ninguna opción". No da puntos extra ni cambia la API.
 - **Logros:** `/achievements` muestra el catálogo en cuadrícula; los desbloqueados con su fecha y los bloqueados con barra de avance cuando se miden por cantidad. Al ganar uno aparece el aviso "¡Logro desbloqueado!" y sus tarjetas se ven en el resumen de la sesión, el final de la partida de Supervivencia, el resultado de Gramática, el resumen del diálogo, el final de la historia y los resúmenes de Escuchar y Pronunciar.
@@ -56,11 +60,11 @@ Este repositorio contiene la aplicación React. La API, el contenido y **todos l
 | 2    | Más asignaturas sin IA: Supervivencia, palabras propias, Gramática, logros                                                          | ✅ Hecha                                                                                                              |
 | 3    | Diálogos e historias guionados: conversaciones con personajes e historias con decisiones, sin IA                                    | ✅ Hecha ([spec](https://github.com/alejandrorndev/fluento-back/blob/develop/docs/specs/2026-12-15-fase-3-design.md)) |
 | 4    | Voz: listening y pronunciación                                                                                                      | ✅ Hecha ([spec](https://github.com/alejandrorndev/fluento-back/blob/develop/docs/specs/2026-12-15-fase-4-design.md)) |
-| 5    | Usuarios: registro opcional, invitado con nombre y código de recuperación, cuenta con correo y contraseña                           | En curso ([spec](https://github.com/alejandrorndev/fluento-back/blob/develop/docs/specs/2026-12-15-fase-5-design.md)) |
+| 5    | Usuarios: registro opcional, invitado con nombre y código de recuperación, cuenta con correo y contraseña                           | ✅ Hecha ([spec](https://github.com/alejandrorndev/fluento-back/blob/develop/docs/specs/2026-12-15-fase-5-design.md)) |
 | 6    | Despliegue: Vercel, Render y Neon, restablecer la contraseña por correo, CI                                                         | Pendiente                                                                                                             |
 | 7    | Capa de IA: corrección de redacción, ejercicios según errores, prueba de ubicación, modo libre en diálogos, generación de historias | Pendiente                                                                                                             |
 
-Detalle en la [visión general](https://github.com/alejandrorndev/fluento-back/blob/develop/docs/specs/2026-12-10-vision-general.md) del back; la IA quedó para la última fase, y el antiguo "Producto" se dividió en Usuarios (fase 5) y Despliegue (fase 6) (cambios del 2026-12-15).
+Detalle en la [visión general](https://github.com/alejandrorndev/fluento-back/blob/develop/docs/specs/2026-12-10-vision-general.md) del back; la IA quedó para la última fase, y el antiguo "Producto" se dividió en Usuarios (fase 5) y Despliegue (fase 6) (cambios del 2026-12-15). Lo que sigue es la fase 6, Despliegue, que trae también restablecer la contraseña por correo; después, la 7, IA.
 
 ## Stack
 
@@ -108,6 +112,8 @@ Detalle en la [visión general](https://github.com/alejandrorndev/fluento-back/b
 
    La variable solo se lee en `src/shared/config/env.ts`; las pruebas sustituyen ese módulo.
 
+   La sesión viaja en una cookie `httpOnly` del back (`fluento_session`, `SameSite=Lax`), así que el front no guarda ningún token. El back solo acepta las peticiones con credenciales del origen de su `CORS_ORIGIN` (`http://localhost:5173` en local).
+
 3. Levantar el backend (ver su [README](https://github.com/alejandrorndev/fluento-back#puesta-en-marcha)).
 
 4. Si la API cambió, regenerar sus tipos (con el backend encendido):
@@ -138,7 +144,7 @@ Los tipos de cada funcionalidad (`src/features/*/api.ts`) salen de `components['
 
 Si la API no cambió, `pnpm gen:api` no produce diferencias. El archivo está excluido de Prettier para que quede exactamente como lo genera la herramienta.
 
-El cliente tipado está en `src/shared/api/client.ts` (`openapi-fetch`). Todo fallo se convierte en `ApiError` (`statusCode`, `code`, `message`) en `src/shared/api/api-error.ts`; los fallos de red usan el código `NETWORK_ERROR` y se reintentan solos una vez.
+El cliente tipado está en `src/shared/api/client.ts` (`openapi-fetch`) y envía la cookie de sesión en todas las llamadas (`credentials: 'include'`). Un 429 trae en `retryAfterSeconds` lo que pide el header `Retry-After`. Todo fallo se convierte en `ApiError` (`statusCode`, `code`, `message`) en `src/shared/api/api-error.ts`; los fallos de red usan el código `NETWORK_ERROR` y se reintentan solos una vez.
 
 ## Scripts
 
@@ -159,11 +165,13 @@ El cliente tipado está en `src/shared/api/client.ts` (`openapi-fetch`). Todo fa
 ```
 scripts/           gen-api.mjs: genera los tipos de la API
 src/
-  app/             proveedores, rutas y cliente de TanStack Query
+  app/             proveedores, rutas y cliente de TanStack Query (con el 401 global que cierra la sesión)
     shell/         armazón: barra superior, navegación adaptable, hoja "Más" y lista de secciones
   features/        una carpeta por funcionalidad
+    account/       Cuenta: login, crear cuenta, sección Cuenta de Ajustes y sus diálogos
     achievements/  Logros: cuadrícula, tarjeta del panel, avisos y logros recién ganados
-    dashboard/     panel: el día, progreso del vocabulario y tarjetas de juego
+    auth/          AuthGate, Bienvenida, código de recuperación, "Tengo un código", cerrar sesión y estado de la sesión (session.ts)
+    dashboard/     panel: el día, progreso del vocabulario, tarjetas de juego y aviso para invitados
     dialogues/     Diálogos: lista, chat con opciones, feedback y resumen con estrellas
     gamification/  puntos, nivel y racha de la barra superior y del menú lateral
     grammar/       Gramática: camino de lecciones, explicación, práctica y resultados
@@ -172,7 +180,7 @@ src/
     not-found/     página 404
     profile/       elección y cambio del nivel de inglés
     pronunciation/ Pronunciar: modelo, intento con el micrófono, palabras marcadas y resumen con tope
-    settings/      página Ajustes con el panel de Voz
+    settings/      página Ajustes con las secciones Cuenta y Voz
     stories/       Historias: lista, lectura con glosario, pregunta, decisiones y finales
     study/         sesión de estudio: ejercicios, retroalimentación y resumen
     survival/      Supervivencia: inicio, partida con vidas y final
@@ -190,27 +198,31 @@ src/
     fixtures/      datos de prueba por funcionalidad
 ```
 
-| Ruta                        | Pantalla                                  |
-| --------------------------- | ----------------------------------------- |
-| `/`                         | Panel                                     |
-| `/study`                    | Empezar una sesión                        |
-| `/study/:sessionId`         | Sesión de estudio y resumen               |
-| `/vocabulary`               | Mi vocabulario y palabras propias         |
-| `/survival`                 | Supervivencia: reglas, récord y empezar   |
-| `/survival/:runId`          | Partida de Supervivencia y final          |
-| `/grammar`                  | Camino de lecciones de Gramática          |
-| `/grammar/:slug`            | Lección: explicación, práctica, resultado |
-| `/dialogues`                | Diálogos con sus estrellas                |
-| `/dialogues/:slug`          | Diálogo: chat con opciones y resumen      |
-| `/stories`                  | Historias con sus finales descubiertos    |
-| `/stories/:slug`            | Historia: lectura, decisiones y final     |
-| `/listening`                | Escuchar: en qué consiste y empezar       |
-| `/listening/:sessionId`     | Sesión de Escuchar y resumen              |
-| `/pronunciation`            | Pronunciar: en qué consiste y empezar     |
-| `/pronunciation/:sessionId` | Sesión de Pronunciar y resumen            |
-| `/achievements`             | Logros                                    |
-| `/settings`                 | Ajustes: voz (acento, voz y velocidad)    |
-| `/status`                   | Estado de la API                          |
+| Ruta                        | Pantalla                                        |
+| --------------------------- | ----------------------------------------------- |
+| `/`                         | Panel                                           |
+| `/study`                    | Empezar una sesión                              |
+| `/study/:sessionId`         | Sesión de estudio y resumen                     |
+| `/vocabulary`               | Mi vocabulario y palabras propias               |
+| `/survival`                 | Supervivencia: reglas, récord y empezar         |
+| `/survival/:runId`          | Partida de Supervivencia y final                |
+| `/grammar`                  | Camino de lecciones de Gramática                |
+| `/grammar/:slug`            | Lección: explicación, práctica, resultado       |
+| `/dialogues`                | Diálogos con sus estrellas                      |
+| `/dialogues/:slug`          | Diálogo: chat con opciones y resumen            |
+| `/stories`                  | Historias con sus finales descubiertos          |
+| `/stories/:slug`            | Historia: lectura, decisiones y final           |
+| `/listening`                | Escuchar: en qué consiste y empezar             |
+| `/listening/:sessionId`     | Sesión de Escuchar y resumen                    |
+| `/pronunciation`            | Pronunciar: en qué consiste y empezar           |
+| `/pronunciation/:sessionId` | Sesión de Pronunciar y resumen                  |
+| `/achievements`             | Logros                                          |
+| `/settings`                 | Ajustes: cuenta y voz (acento, voz y velocidad) |
+| `/account/create`           | Crear cuenta (invitados)                        |
+| `/login`                    | Iniciar sesión con correo y contraseña          |
+| `/status`                   | Estado de la API                                |
+
+Sin sesión, cualquier ruta salvo `/login` muestra la Bienvenida (`AuthGate`).
 
 ## Marca
 
