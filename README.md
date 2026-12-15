@@ -31,8 +31,10 @@ Este repositorio contiene la aplicación React. La API, el contenido y **todos l
 - **Supervivencia** (`/survival`): partidas con 5 vidas sobre las palabras ya empezadas; cada error cuesta una vida y cada acierto suma puntos sin tocar los repasos. Guarda el récord, permite continuar una partida abierta o abandonarla y se desbloquea tras aprender un mínimo de palabras (con barra de progreso hasta conseguirlo).
 - **Palabras propias:** en Mi vocabulario se agregan, editan y borran palabras propias (término, significado, tipo de palabra, nivel y ejemplo opcional), marcadas con ✍️ y filtrables con "Origen: Mis palabras".
 - **Gramática:** `/grammar` muestra el camino de lecciones agrupado por nivel, cada una disponible, aprobada o bloqueada hasta aprobar la anterior. `/grammar/:slug` tiene la explicación, la práctica (completar el hueco con opción múltiple, con las teclas 1–4, y ordenar palabras, todo con botones y manejable con teclado) y el resultado: aciertos, puntos, mejor puntaje, lección desbloqueada y el detalle de cada respuesta. Se aprueba con 70 %.
-- **Logros:** `/achievements` muestra el catálogo en cuadrícula; los desbloqueados con su fecha y los bloqueados con barra de avance cuando se miden por cantidad. Al ganar uno aparece el aviso "¡Logro desbloqueado!" y sus tarjetas se ven en el resumen de la sesión, el final de la partida de Supervivencia y el resultado de Gramática.
-- **Panel:** lo que toca hoy, tarjeta de Gramática (próxima lección y cuántas van aprobadas), racha, puntos y nivel, Supervivencia, logros (n/total, barra y últimos desbloqueados) y progreso del vocabulario por caja.
+- **Diálogos:** `/dialogues` lista las 12 conversaciones guionadas con sus estrellas. `/dialogues/:slug` las muestra como un chat: en cada turno se elige entre 3 respuestas (la mejor da 5 puntos, la aceptable 2 y la no adecuada 0), con feedback tras elegir, y al terminar un resumen con puntos (+10 la primera vez) y estrellas.
+- **Historias:** `/stories` lista las 6 historias con los finales descubiertos (24 en total). `/stories/:slug` es la lectura: tocar una palabra del glosario muestra su traducción y permite "Agregar a mis palabras"; una pregunta de comprensión desbloquea cada decisión, y al llegar a un final se ven los puntos (5 por acierto y +10 por final nuevo). Recargar a mitad de la lectura la retoma.
+- **Logros:** `/achievements` muestra el catálogo en cuadrícula; los desbloqueados con su fecha y los bloqueados con barra de avance cuando se miden por cantidad. Al ganar uno aparece el aviso "¡Logro desbloqueado!" y sus tarjetas se ven en el resumen de la sesión, el final de la partida de Supervivencia, el resultado de Gramática, el resumen del diálogo y el final de la historia.
+- **Panel:** lo que toca hoy, tarjeta de Gramática (próxima lección y cuántas van aprobadas), Diálogos (siguiente y completados), Historias (siguiente y finales descubiertos), racha, puntos y nivel, Supervivencia, logros (n/total, barra y últimos desbloqueados) y progreso del vocabulario por caja.
 - **Elegir nivel:** el usuario elige su nivel de inglés (A1–B2) al empezar y puede cambiarlo después.
 - **Mi vocabulario:** listado paginado de palabras con su progreso y filtros por tema, origen, nivel y estado.
 - **Navegación adaptable:** menú lateral completo desde 1024 px, barra lateral de íconos de 640 a 1023 px y, por debajo de 640 px, pestañas fijas abajo más una hoja "Más" (resto de secciones, tema y estado del sistema). Las secciones salen de una única lista, `src/app/shell/nav-items.ts`.
@@ -40,15 +42,15 @@ Este repositorio contiene la aplicación React. La API, el contenido y **todos l
 
 ## Hoja de ruta
 
-| Fase | Qué se construye                                                                                                                    | Estado                                                                                                                   |
-| ---- | ----------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| 0    | Cimientos: repositorios, base de datos, migraciones, pruebas, usuario fijo                                                          | ✅ Hecha                                                                                                                 |
-| 1    | Núcleo de aprendizaje: vocabulario, repaso espaciado, puntos, nivel, racha, panel                                                   | ✅ Hecha                                                                                                                 |
-| 2    | Más asignaturas sin IA: Supervivencia, palabras propias, Gramática, logros                                                          | ✅ Hecha                                                                                                                 |
-| 3    | Diálogos e historias guionados: conversaciones con personajes e historias con decisiones, sin IA                                    | 🚧 En curso ([spec](https://github.com/alejandrorndev/fluento-back/blob/develop/docs/specs/2026-12-15-fase-3-design.md)) |
-| 4    | Voz: listening y pronunciación                                                                                                      | Pendiente                                                                                                                |
-| 5    | Producto: registro, login, varios usuarios, despliegue                                                                              | Pendiente                                                                                                                |
-| 6    | Capa de IA: corrección de redacción, ejercicios según errores, prueba de ubicación, modo libre en diálogos, generación de historias | Pendiente                                                                                                                |
+| Fase | Qué se construye                                                                                                                    | Estado                                                                                                                |
+| ---- | ----------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| 0    | Cimientos: repositorios, base de datos, migraciones, pruebas, usuario fijo                                                          | ✅ Hecha                                                                                                              |
+| 1    | Núcleo de aprendizaje: vocabulario, repaso espaciado, puntos, nivel, racha, panel                                                   | ✅ Hecha                                                                                                              |
+| 2    | Más asignaturas sin IA: Supervivencia, palabras propias, Gramática, logros                                                          | ✅ Hecha                                                                                                              |
+| 3    | Diálogos e historias guionados: conversaciones con personajes e historias con decisiones, sin IA                                    | ✅ Hecha ([spec](https://github.com/alejandrorndev/fluento-back/blob/develop/docs/specs/2026-12-15-fase-3-design.md)) |
+| 4    | Voz: listening y pronunciación                                                                                                      | Pendiente                                                                                                             |
+| 5    | Producto: registro, login, varios usuarios, despliegue                                                                              | Pendiente                                                                                                             |
+| 6    | Capa de IA: corrección de redacción, ejercicios según errores, prueba de ubicación, modo libre en diálogos, generación de historias | Pendiente                                                                                                             |
 
 Detalle en la [visión general](https://github.com/alejandrorndev/fluento-back/blob/develop/docs/specs/2026-12-10-vision-general.md) del back; la IA quedó para la última fase (cambio del 2026-12-15).
 
@@ -154,11 +156,13 @@ src/
   features/        una carpeta por funcionalidad
     achievements/  Logros: cuadrícula, tarjeta del panel, avisos y logros recién ganados
     dashboard/     panel: el día, progreso del vocabulario y tarjetas de juego
+    dialogues/     Diálogos: lista, chat con opciones, feedback y resumen con estrellas
     gamification/  puntos, nivel y racha de la barra superior y del menú lateral
     grammar/       Gramática: camino de lecciones, explicación, práctica y resultados
     health/        página /status con el estado de la API y la base
     not-found/     página 404
     profile/       elección y cambio del nivel de inglés
+    stories/       Historias: lista, lectura con glosario, pregunta, decisiones y finales
     study/         sesión de estudio: ejercicios, retroalimentación y resumen
     survival/      Supervivencia: inicio, partida con vidas y final
     theme/         modo claro y oscuro
@@ -184,6 +188,10 @@ src/
 | `/survival/:runId`  | Partida de Supervivencia y final          |
 | `/grammar`          | Camino de lecciones de Gramática          |
 | `/grammar/:slug`    | Lección: explicación, práctica, resultado |
+| `/dialogues`        | Diálogos con sus estrellas                |
+| `/dialogues/:slug`  | Diálogo: chat con opciones y resumen      |
+| `/stories`          | Historias con sus finales descubiertos    |
+| `/stories/:slug`    | Historia: lectura, decisiones y final     |
 | `/achievements`     | Logros                                    |
 | `/status`           | Estado de la API                          |
 
