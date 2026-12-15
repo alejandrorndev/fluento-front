@@ -439,6 +439,146 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/stories": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Catálogo de historias, con los finales descubiertos
+         * @description Historias ordenadas por `order`. Todas se pueden leer; `recommended` marca las del nivel del usuario.
+         */
+        get: operations["StoriesController_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/stories/{slug}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Una historia, con sus finales descubiertos
+         * @description Los finales que el usuario no ha descubierto solo se cuentan (`endingsTotal`), sin título.
+         */
+        get: operations["StoriesController_detail"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/stories/{slug}/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Empieza una lectura de la historia
+         * @description Crea una lectura en el primer nodo, con las opciones de la pregunta y de la decisión barajadas y con ids opacos, sin la respuesta ni los destinos. Si había una lectura activa de esta historia, se abandona (sin puntos ni progreso).
+         */
+        post: operations["StoriesController_startRun"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/story-runs/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Estado actual de una lectura, para retomarla
+         * @description El nodo actual con sus opciones (los mismos ids que se enviaron antes) y, si la pregunta ya se respondió, su resultado.
+         */
+        get: operations["StoryRunsController_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/story-runs/{id}/answer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Responde la pregunta del nodo actual
+         * @description Devuelve si es correcta, la respuesta correcta y la explicación. 5 puntos por acierto, que se suman al total cuando la lectura llega a un final.
+         */
+        post: operations["StoryRunsController_answer"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/story-runs/{id}/decide": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Toma una decisión del nodo actual
+         * @description Si el nodo tiene pregunta, hay que responderla antes. Avanza al siguiente nodo; si es un final, suma los puntos de las preguntas más 10 si el final es nuevo, y trae `summary` y los logros nuevos.
+         */
+        post: operations["StoryRunsController_decide"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/story-runs/{id}/abandon": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Abandona la lectura
+         * @description Sin puntos ni progreso. Devuelve la lectura abandonada.
+         */
+        post: operations["StoryRunsController_abandon"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/survival": {
         parameters: {
             query?: never;
@@ -746,7 +886,7 @@ export interface components {
              * @example first-session
              * @enum {string}
              */
-            code: "first-session" | "words-10" | "words-50" | "words-100" | "words-250" | "mastered-10" | "mastered-50" | "streak-3" | "streak-7" | "streak-30" | "level-5" | "level-10" | "perfect-session" | "survival-10" | "survival-25" | "own-words-5" | "grammar-first" | "grammar-a1" | "grammar-all" | "topic-complete" | "dialogue-first" | "dialogue-perfect" | "dialogues-all";
+            code: "first-session" | "words-10" | "words-50" | "words-100" | "words-250" | "mastered-10" | "mastered-50" | "streak-3" | "streak-7" | "streak-30" | "level-5" | "level-10" | "perfect-session" | "survival-10" | "survival-25" | "own-words-5" | "grammar-first" | "grammar-a1" | "grammar-all" | "topic-complete" | "dialogue-first" | "dialogue-perfect" | "dialogues-all" | "story-first" | "story-all-endings" | "stories-all";
             /** @example Primer paso */
             name: string;
             /** @example Completa tu primera sesión de estudio. */
@@ -841,7 +981,7 @@ export interface components {
              * @example first-session
              * @enum {string}
              */
-            code: "first-session" | "words-10" | "words-50" | "words-100" | "words-250" | "mastered-10" | "mastered-50" | "streak-3" | "streak-7" | "streak-30" | "level-5" | "level-10" | "perfect-session" | "survival-10" | "survival-25" | "own-words-5" | "grammar-first" | "grammar-a1" | "grammar-all" | "topic-complete" | "dialogue-first" | "dialogue-perfect" | "dialogues-all";
+            code: "first-session" | "words-10" | "words-50" | "words-100" | "words-250" | "mastered-10" | "mastered-50" | "streak-3" | "streak-7" | "streak-30" | "level-5" | "level-10" | "perfect-session" | "survival-10" | "survival-25" | "own-words-5" | "grammar-first" | "grammar-a1" | "grammar-all" | "topic-complete" | "dialogue-first" | "dialogue-perfect" | "dialogues-all" | "story-first" | "story-all-endings" | "stories-all";
             /** @example Primer paso */
             name: string;
             /** @example Completa tu primera sesión de estudio. */
@@ -1380,6 +1520,26 @@ export interface components {
              */
             total: number;
         };
+        DashboardStoryNextDto: {
+            /** @example the-lost-laptop */
+            slug: string;
+            /** @example El portátil perdido */
+            title: string;
+        };
+        DashboardStoriesDto: {
+            /**
+             * @description Finales descubiertos, sumando todas las historias.
+             * @example 3
+             */
+            endingsFound: number;
+            /**
+             * @description Finales que hay, sumando todas las historias.
+             * @example 24
+             */
+            endingsTotal: number;
+            /** @description La primera historia recomendada (del nivel del usuario) sin ningún final, por `order`; si no hay, la que tenga menos finales descubiertos entre las que aún tienen finales por descubrir. null si los descubrió todos o si no hay historias. */
+            next: components["schemas"]["DashboardStoryNextDto"] | null;
+        };
         DashboardAchievementsDto: {
             /** @example 7 */
             unlocked: number;
@@ -1396,6 +1556,8 @@ export interface components {
             grammar: components["schemas"]["DashboardGrammarDto"];
             /** @description Diálogos: el siguiente para jugar y el avance. */
             dialogues: components["schemas"]["DashboardDialoguesDto"];
+            /** @description Historias: finales descubiertos y la siguiente para leer. */
+            stories: components["schemas"]["DashboardStoriesDto"];
             /** @description Logros desbloqueados del catálogo. Solo lee: no evalúa ni desbloquea. */
             achievements: components["schemas"]["DashboardAchievementsDto"];
         };
@@ -1865,6 +2027,278 @@ export interface components {
             /** @description Puntos totales y nivel del usuario tras el turno (con los puntos de la partida sumados si terminó). */
             stats: components["schemas"]["AnswerStatsDto"];
             /** @description Logros que desbloqueó la partida, en el orden del catálogo. Solo en el turno que la termina; vacío en los demás. */
+            newAchievements: components["schemas"]["AchievementDto"][];
+        };
+        StorySummaryDto: {
+            /** @example the-lost-laptop */
+            slug: string;
+            /**
+             * @description Posición en el catálogo.
+             * @example 3
+             */
+            order: number;
+            /** @example El portátil perdido */
+            title: string;
+            /**
+             * @example A2
+             * @enum {string}
+             */
+            cefrLevel: "A1" | "A2" | "B1" | "B2" | "C1" | "C2";
+            /** @example Ana deja su portátil en el tren el día de una presentación importante. */
+            summaryEs: string;
+            /**
+             * @description Emoji de portada.
+             * @example 💻
+             */
+            cover: string;
+            /**
+             * @description Es del nivel del usuario (`cefrLevel` de `/me`). Todas las historias se pueden leer; esto solo las destaca.
+             * @example true
+             */
+            recommended: boolean;
+            /**
+             * @description Finales que el usuario ya descubrió.
+             * @example 1
+             */
+            endingsFound: number;
+            /**
+             * @description Finales que tiene la historia.
+             * @example 4
+             */
+            endingsTotal: number;
+        };
+        StoryEndingDto: {
+            /**
+             * @description Id del final, único en la historia.
+             * @example saved
+             */
+            id: string;
+            /** @example Final feliz */
+            titleEs: string;
+            /**
+             * @description `good`: bueno. `neutral`: neutral. `bad`: malo.
+             * @example good
+             * @enum {string}
+             */
+            type: "good" | "neutral" | "bad";
+        };
+        StoryDetailDto: {
+            /** @example the-lost-laptop */
+            slug: string;
+            /**
+             * @description Posición en el catálogo.
+             * @example 3
+             */
+            order: number;
+            /** @example El portátil perdido */
+            title: string;
+            /**
+             * @example A2
+             * @enum {string}
+             */
+            cefrLevel: "A1" | "A2" | "B1" | "B2" | "C1" | "C2";
+            /** @example Ana deja su portátil en el tren el día de una presentación importante. */
+            summaryEs: string;
+            /**
+             * @description Emoji de portada.
+             * @example 💻
+             */
+            cover: string;
+            /**
+             * @description Es del nivel del usuario (`cefrLevel` de `/me`). Todas las historias se pueden leer; esto solo las destaca.
+             * @example true
+             */
+            recommended: boolean;
+            /**
+             * @description Finales que el usuario ya descubrió.
+             * @example 1
+             */
+            endingsFound: number;
+            /**
+             * @description Finales que tiene la historia.
+             * @example 4
+             */
+            endingsTotal: number;
+            /** @description Solo los finales descubiertos, en el orden en que se descubrieron. Los demás solo se cuentan (`endingsTotal - endingsFound`). */
+            endings: components["schemas"]["StoryEndingDto"][];
+        };
+        StoryQuestionOptionDto: {
+            /**
+             * Format: uuid
+             * @description Id opaco, propio de la lectura y del nodo: es lo que se envía como `optionId` en `answer`.
+             */
+            id: string;
+            /** @example She has a big presentation */
+            text: string;
+        };
+        StoryQuestionDto: {
+            /** @example Why is today important for Ana? */
+            promptEn: string;
+            /** @description Las 4 opciones, barajadas. */
+            options: components["schemas"]["StoryQuestionOptionDto"][];
+        };
+        StoryDecisionOptionDto: {
+            /**
+             * Format: uuid
+             * @description Id opaco, propio de la lectura y del nodo: es lo que se envía como `optionId` en `decide`.
+             */
+            id: string;
+            /** @example Call the train company. */
+            textEn: string;
+        };
+        StoryDecisionDto: {
+            /** @example Ana's laptop is on the train. What should she do? */
+            promptEn: string;
+            /** @description Las 2 o 3 opciones, barajadas. */
+            options: components["schemas"]["StoryDecisionOptionDto"][];
+        };
+        StoryNodeDto: {
+            /**
+             * @description Id del nodo en el guion.
+             * @example s1
+             */
+            nodeId: string;
+            /**
+             * @description De 1 a 3 párrafos, crudos: el vocabulario va marcado como `{{palabra|traducción|tipo}}`, con `tipo` uno de `noun`, `verb`, `adjective`, `adverb` o `phrase`.
+             * @example [
+             *       "Ana {{gets on|sube a|phrase}} the train at 8 a.m. She has a big {{presentation|presentación|noun}} today."
+             *     ]
+             */
+            paragraphsEn: string[];
+            /** @description Pregunta de comprensión; null si el nodo no tiene. */
+            question: components["schemas"]["StoryQuestionDto"] | null;
+            /** @description Decisión; null en un final y en una lectura que ya no está activa. */
+            decision: components["schemas"]["StoryDecisionDto"] | null;
+            /** @description El final, si el nodo lo es; null en los demás. */
+            ending: components["schemas"]["StoryEndingDto"] | null;
+        };
+        StoryRunAnswerDto: {
+            /**
+             * Format: uuid
+             * @description La opción elegida.
+             */
+            optionId: string;
+            /** @example true */
+            correct: boolean;
+            /**
+             * Format: uuid
+             * @description La opción correcta.
+             */
+            correctOptionId: string;
+            /** @example She has a big presentation */
+            correctAnswer: string;
+            /** @example El texto dice: “she has a big presentation today.” */
+            explanationEs: string;
+        };
+        StoryRunDto: {
+            /** Format: uuid */
+            id: string;
+            /** @example the-lost-laptop */
+            storySlug: string;
+            /**
+             * @description `active`: se está leyendo. `completed`: llegó a un final. `abandoned`: se abandonó o se empezó otra de la misma historia.
+             * @example active
+             * @enum {string}
+             */
+            status: "active" | "completed" | "abandoned";
+            /** @description El nodo actual. En una lectura completada es el final; en una abandonada, el nodo en el que se dejó (sin decisión). */
+            node: components["schemas"]["StoryNodeDto"];
+            /** @description Resultado de la pregunta del nodo actual si ya se respondió; null si no tiene pregunta o aún no se responde (entonces `decide` responde `STORY_QUESTION_PENDING`). */
+            answer: components["schemas"]["StoryRunAnswerDto"] | null;
+            /**
+             * @description Preguntas acertadas en la lectura hasta ahora.
+             * @example 1
+             */
+            correctAnswers: number;
+            /**
+             * @description Preguntas respondidas en la lectura hasta ahora.
+             * @example 1
+             */
+            questions: number;
+        };
+        SubmitStoryOptionDto: {
+            /**
+             * Format: uuid
+             * @description El `id` de una de las opciones (de la pregunta o de la decisión) del nodo actual.
+             */
+            optionId: string;
+        };
+        StoryAnswerResultDto: {
+            /** @example true */
+            correct: boolean;
+            /**
+             * Format: uuid
+             * @description La opción correcta.
+             */
+            correctOptionId: string;
+            /**
+             * @description Texto de la opción correcta.
+             * @example She has a big presentation
+             */
+            correctAnswer: string;
+            /** @example El texto dice: “she has a big presentation today.” */
+            explanationEs: string;
+            /**
+             * @description Puntos de la respuesta: 5 si es correcta y 0 si no. Se suman al total del usuario cuando la lectura llega a un final (junto con el bono); si se abandona, no se suman.
+             * @example 5
+             */
+            pointsAwarded: number;
+            /** @description Puntos totales y nivel del usuario (sin cambios hasta llegar a un final). */
+            stats: components["schemas"]["AnswerStatsDto"];
+        };
+        StoryRunSummaryDto: {
+            /** @example saved */
+            endingId: string;
+            /** @example Final feliz */
+            endingTitleEs: string;
+            /**
+             * @example good
+             * @enum {string}
+             */
+            endingType: "good" | "neutral" | "bad";
+            /**
+             * @description Es la primera vez que el usuario llega a este final.
+             * @example true
+             */
+            newEnding: boolean;
+            /**
+             * @description Puntos de las preguntas: 5 por acierto. Sin el bono.
+             * @example 10
+             */
+            points: number;
+            /**
+             * @description Bono de 10 si es un final nuevo; 0 si ya lo había descubierto.
+             * @example 10
+             */
+            bonus: number;
+            /** @example 2 */
+            correctAnswers: number;
+            /**
+             * @description Preguntas respondidas en la lectura.
+             * @example 3
+             */
+            questions: number;
+            /**
+             * @description Finales descubiertos de la historia, contando este.
+             * @example 1
+             */
+            endingsFound: number;
+            /** @example 4 */
+            endingsTotal: number;
+        };
+        StoryDecisionResultDto: {
+            /** @description El siguiente nodo, o el final. */
+            node: components["schemas"]["StoryNodeDto"];
+            /**
+             * @description La lectura terminó (el siguiente nodo es un final).
+             * @example false
+             */
+            finished: boolean;
+            /** @description Cierre de la lectura; null si aún no terminó. */
+            summary: components["schemas"]["StoryRunSummaryDto"] | null;
+            /** @description Puntos totales y nivel del usuario (con los puntos de la lectura sumados si terminó). */
+            stats: components["schemas"]["AnswerStatsDto"];
+            /** @description Logros que desbloqueó la lectura, en el orden del catálogo. Solo en el `decide` que llega a un final; vacío en los demás. */
             newAchievements: components["schemas"]["AchievementDto"][];
         };
         SurvivalStatusDto: {
@@ -3020,6 +3454,294 @@ export interface operations {
                 };
             };
             /** @description DIALOGUE_RUN_FINISHED: la partida ya terminó (completada o abandonada). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    StoriesController_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StorySummaryDto"][];
+                };
+            };
+        };
+    };
+    StoriesController_detail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StoryDetailDto"];
+                };
+            };
+            /** @description VALIDATION_ERROR: `slug` inválido. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description STORY_NOT_FOUND: la historia no existe. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    StoriesController_startRun: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StoryRunDto"];
+                };
+            };
+            /** @description VALIDATION_ERROR: `slug` inválido. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description STORY_NOT_FOUND: la historia no existe. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    StoryRunsController_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StoryRunDto"];
+                };
+            };
+            /** @description VALIDATION_ERROR: `id` inválido. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description STORY_RUN_NOT_FOUND: la lectura no existe o no es del usuario. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    StoryRunsController_answer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SubmitStoryOptionDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StoryAnswerResultDto"];
+                };
+            };
+            /** @description VALIDATION_ERROR: datos inválidos o un `optionId` que no es una opción de la pregunta del nodo actual (o el nodo no tiene pregunta). */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description STORY_RUN_NOT_FOUND: la lectura no existe o no es del usuario. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description STORY_QUESTION_ALREADY_ANSWERED: la pregunta del nodo ya se respondió. STORY_RUN_FINISHED: la lectura ya terminó. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    StoryRunsController_decide: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SubmitStoryOptionDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StoryDecisionResultDto"];
+                };
+            };
+            /** @description STORY_QUESTION_PENDING: falta responder la pregunta del nodo. VALIDATION_ERROR: datos inválidos o un `optionId` que no es una opción de la decisión del nodo actual. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description STORY_RUN_NOT_FOUND: la lectura no existe o no es del usuario. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description STORY_RUN_FINISHED: la lectura ya terminó (completada o abandonada). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    StoryRunsController_abandon: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StoryRunDto"];
+                };
+            };
+            /** @description VALIDATION_ERROR: `id` inválido. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description STORY_RUN_NOT_FOUND: la lectura no existe o no es del usuario. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description STORY_RUN_FINISHED: la lectura ya terminó (completada o abandonada). */
             409: {
                 headers: {
                     [name: string]: unknown;

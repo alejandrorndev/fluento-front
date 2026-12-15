@@ -11,6 +11,7 @@ import { Skeleton } from '@/shared/ui/Skeleton';
 import type { DashboardUserDto } from './api';
 import { GameCards } from './GameCards';
 import { useDashboard } from './queries';
+import { StoriesCard } from './StoriesCard';
 import { TodayCard } from './TodayCard';
 import { VocabularyProgress } from './VocabularyProgress';
 
@@ -20,7 +21,7 @@ import { VocabularyProgress } from './VocabularyProgress';
  *
  * Diseño por ancho del contenido (consultas de contenedor, no de pantalla, porque el menú lateral
  * se come parte del ancho): una columna; con ≥ 672 px, "Hoy" a la izquierda (3/5, y 2/3 desde
- * 1024 px) con "Gramática" y "Diálogos" debajo, y a la derecha racha, puntos, nivel,
+ * 1024 px) con "Gramática", "Diálogos" e "Historias" debajo, y a la derecha racha, puntos, nivel,
  * Supervivencia, logros y vocabulario.
  */
 export function DashboardPage() {
@@ -40,6 +41,7 @@ export function DashboardPage() {
   const { user, stats, today, vocabulary, grammar } = dashboard.data;
   const { achievements } = dashboard.data;
   const { dialogues } = dashboard.data;
+  const { stories } = dashboard.data;
   return (
     <section className="@container flex flex-col gap-6">
       <Greeting user={user} />
@@ -54,6 +56,7 @@ export function DashboardPage() {
             />
             <GrammarCard grammar={grammar} />
             <DialoguesCard dialogues={dialogues} />
+            <StoriesCard stories={stories} />
           </>
         }
         side={

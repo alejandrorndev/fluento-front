@@ -105,6 +105,21 @@ export function ChatIcon(props: IconProps) {
   );
 }
 
+/**
+ * Libro de cuentos abierto: dos páginas curvas con renglones a la izquierda y un marcapáginas a la
+ * derecha (distinto del libro plano de "Estudiar").
+ */
+export function StoryBookIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M12 7C9.5 4.8 6.5 4.3 2.5 5v13.5c4-.7 7 0 9.5 2 2.5-2 5.5-2.7 9.5-2V5c-4-.7-7-.2-9.5 2Z" />
+      <path d="M12 7v13.5" />
+      <path d="M5.5 9.5c1.3-.1 2.5.2 3.5.7M5.5 13c1.3-.1 2.5.2 3.5.7" />
+      <path d="M15.5 5.3V11l1.5-1.2 1.5 1.2V4.9" />
+    </Icon>
+  );
+}
+
 export function MoreIcon(props: IconProps) {
   return (
     <Icon {...props}>

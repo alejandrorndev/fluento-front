@@ -18,6 +18,7 @@ function shellRoutes(navItems?: NavItem[]): RouteObject[] {
         { path: 'survival', element: page('Juego') },
         { path: 'grammar', element: page('Gramática') },
         { path: 'dialogues', element: page('Diálogos') },
+        { path: 'stories', element: page('Historias') },
         { path: 'achievements', element: page('Logros') },
         { path: 'status', element: page('Estado') },
       ],
@@ -73,6 +74,7 @@ describe('AppShell', () => {
       '/survival',
       '/grammar',
       '/dialogues',
+      '/stories',
       '/achievements',
     ]);
     // En el celular se ven "Palabras" y "Jugar", pero el nombre accesible sigue siendo el completo.
@@ -183,14 +185,14 @@ describe('AppShell', () => {
     expect(await screen.findByRole('group', { name: 'Tus estadísticas' })).toBeInTheDocument();
   });
 
-  it('Gramática, Diálogos y Logros (de la quinta en adelante) también están en "Más" y lo marcan activo', async () => {
+  it('Gramática, Diálogos, Historias y Logros (de la quinta en adelante) también están en "Más" y lo marcan activo', async () => {
     const user = userEvent.setup();
     const { router } = renderShell('/achievements');
     const nav = screen.getByRole('navigation', { name: 'Principal' });
 
-    // El menú lateral las muestra todas; en el celular las tres últimas se ocultan con CSS.
-    expect(within(nav).getAllByRole('link')).toHaveLength(7);
-    for (const name of ['Gramática', 'Diálogos', 'Logros']) {
+    // El menú lateral las muestra todas; en el celular las cuatro últimas se ocultan con CSS.
+    expect(within(nav).getAllByRole('link')).toHaveLength(8);
+    for (const name of ['Gramática', 'Diálogos', 'Historias', 'Logros']) {
       expect(within(nav).getByRole('link', { name }).closest('li')).toHaveClass('max-sm:hidden');
     }
     expect(within(nav).getByRole('link', { name: 'Inicio' }).closest('li')).not.toHaveClass(
@@ -210,9 +212,14 @@ describe('AppShell', () => {
       '/grammar',
     );
 
-    await user.click(within(sections).getByRole('link', { name: 'Diálogos' }));
+    expect(within(sections).getByRole('link', { name: 'Diálogos' })).toHaveAttribute(
+      'href',
+      '/dialogues',
+    );
 
-    expect(router.state.location.pathname).toBe('/dialogues');
+    await user.click(within(sections).getByRole('link', { name: 'Historias' }));
+
+    expect(router.state.location.pathname).toBe('/stories');
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(await screen.findByRole('group', { name: 'Tus estadísticas' })).toBeInTheDocument();
   });

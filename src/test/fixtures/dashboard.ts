@@ -8,6 +8,7 @@ import type {
 import type { DashboardAchievementsDto } from '@/features/achievements/api';
 import type { DashboardDialoguesDto } from '@/features/dialogues/api';
 import type { DashboardGrammarDto } from '@/features/grammar/api';
+import type { DashboardStoriesDto } from '@/features/stories/api';
 import { defaultGameState, toStats, type UserGameState } from './gamification';
 
 export const defaultToday: DashboardTodayDto = {
@@ -40,6 +41,16 @@ export const defaultDashboardDialogues: DashboardDialoguesDto = {
   total: 12,
 };
 
+/**
+ * Bloque `stories` del panel por defecto (corte 11), el de `createStoriesApi`: 1 de 18 finales y la
+ * primera recomendada sin finales.
+ */
+export const defaultDashboardStories: DashboardStoriesDto = {
+  endingsFound: 1,
+  endingsTotal: 18,
+  next: { slug: 'the-mountain-trip', title: 'La excursión a la montaña' },
+};
+
 /** Bloque `achievements` del panel por defecto (el de `fixtureAchievements`: 7 de 20). */
 export const defaultDashboardAchievements: DashboardAchievementsDto = { unlocked: 7, total: 20 };
 
@@ -47,6 +58,7 @@ export type DashboardOverrides = {
   achievements?: DashboardAchievementsDto;
   grammar?: DashboardGrammarDto;
   dialogues?: DashboardDialoguesDto;
+  stories?: DashboardStoriesDto;
   user?: Partial<DashboardUserDto>;
   game?: Partial<UserGameState>;
   today?: Partial<DashboardTodayDto>;
@@ -56,6 +68,7 @@ export type DashboardOverrides = {
 /** Panel con los valores por defecto (plan del corte 5, P1) y los cambios dados. */
 export function toDashboard(overrides: DashboardOverrides = {}): DashboardDto {
   return {
+    stories: overrides.stories ?? defaultDashboardStories,
     dialogues: overrides.dialogues ?? defaultDashboardDialogues,
     achievements: overrides.achievements ?? defaultDashboardAchievements,
     grammar: overrides.grammar ?? defaultDashboardGrammar,
