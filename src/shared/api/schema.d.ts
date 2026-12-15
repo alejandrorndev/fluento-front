@@ -322,6 +322,123 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/dialogues": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Catálogo de diálogos, con el progreso del usuario
+         * @description Diálogos ordenados por `order`. Todos se pueden jugar; `recommended` marca los del nivel del usuario.
+         */
+        get: operations["DialoguesController_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/dialogues/{slug}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Un diálogo, con su objetivo */
+        get: operations["DialoguesController_detail"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/dialogues/{slug}/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Empieza una partida del diálogo
+         * @description Crea una partida en el primer nodo, con las 3 opciones barajadas y con ids opacos, sin calidad ni feedback. Si había una partida activa de este diálogo, se abandona (sin puntos ni progreso).
+         */
+        post: operations["DialoguesController_startRun"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/dialogue-runs/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Estado actual de una partida, para retomarla
+         * @description El nodo actual con sus opciones (mismos ids que se enviaron antes) mientras la partida está activa.
+         */
+        get: operations["DialogueRunsController_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/dialogue-runs/{id}/choices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Elige una opción del nodo actual
+         * @description Devuelve la calidad y el feedback de la opción, la mejor opción del turno y el siguiente nodo. Puntos por turno: 5 por `best`, 2 por `ok` y 0 por `wrong`; se suman al total cuando la partida se completa, más 10 la primera vez que se completa el diálogo. En el turno que llega al final trae `summary` y los logros nuevos.
+         */
+        post: operations["DialogueRunsController_choose"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/dialogue-runs/{id}/abandon": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Abandona la partida
+         * @description Sin puntos ni progreso. Devuelve la partida abandonada.
+         */
+        post: operations["DialogueRunsController_abandon"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/survival": {
         parameters: {
             query?: never;
@@ -629,7 +746,7 @@ export interface components {
              * @example first-session
              * @enum {string}
              */
-            code: "first-session" | "words-10" | "words-50" | "words-100" | "words-250" | "mastered-10" | "mastered-50" | "streak-3" | "streak-7" | "streak-30" | "level-5" | "level-10" | "perfect-session" | "survival-10" | "survival-25" | "own-words-5" | "grammar-first" | "grammar-a1" | "grammar-all" | "topic-complete";
+            code: "first-session" | "words-10" | "words-50" | "words-100" | "words-250" | "mastered-10" | "mastered-50" | "streak-3" | "streak-7" | "streak-30" | "level-5" | "level-10" | "perfect-session" | "survival-10" | "survival-25" | "own-words-5" | "grammar-first" | "grammar-a1" | "grammar-all" | "topic-complete" | "dialogue-first" | "dialogue-perfect" | "dialogues-all";
             /** @example Primer paso */
             name: string;
             /** @example Completa tu primera sesión de estudio. */
@@ -724,7 +841,7 @@ export interface components {
              * @example first-session
              * @enum {string}
              */
-            code: "first-session" | "words-10" | "words-50" | "words-100" | "words-250" | "mastered-10" | "mastered-50" | "streak-3" | "streak-7" | "streak-30" | "level-5" | "level-10" | "perfect-session" | "survival-10" | "survival-25" | "own-words-5" | "grammar-first" | "grammar-a1" | "grammar-all" | "topic-complete";
+            code: "first-session" | "words-10" | "words-50" | "words-100" | "words-250" | "mastered-10" | "mastered-50" | "streak-3" | "streak-7" | "streak-30" | "level-5" | "level-10" | "perfect-session" | "survival-10" | "survival-25" | "own-words-5" | "grammar-first" | "grammar-a1" | "grammar-all" | "topic-complete" | "dialogue-first" | "dialogue-perfect" | "dialogues-all";
             /** @example Primer paso */
             name: string;
             /** @example Completa tu primera sesión de estudio. */
@@ -1238,6 +1355,31 @@ export interface components {
              */
             total: number;
         };
+        DashboardDialogueNextDto: {
+            /** @example coffee-order */
+            slug: string;
+            /** @example Pide un café */
+            title: string;
+            /**
+             * @example A1
+             * @enum {string}
+             */
+            cefrLevel: "A1" | "A2" | "B1" | "B2" | "C1" | "C2";
+        };
+        DashboardDialoguesDto: {
+            /** @description El primer diálogo recomendado (del nivel del usuario) sin completar, por `order`; si no hay, el primero sin completar. null si los completó todos o si no hay diálogos. */
+            next: components["schemas"]["DashboardDialogueNextDto"] | null;
+            /**
+             * @description Diálogos completados al menos una vez.
+             * @example 1
+             */
+            completed: number;
+            /**
+             * @description Diálogos en total.
+             * @example 12
+             */
+            total: number;
+        };
         DashboardAchievementsDto: {
             /** @example 7 */
             unlocked: number;
@@ -1252,6 +1394,8 @@ export interface components {
             vocabulary: components["schemas"]["DashboardVocabularyDto"];
             /** @description Gramática: próxima lección para practicar y avance. */
             grammar: components["schemas"]["DashboardGrammarDto"];
+            /** @description Diálogos: el siguiente para jugar y el avance. */
+            dialogues: components["schemas"]["DashboardDialoguesDto"];
             /** @description Logros desbloqueados del catálogo. Solo lee: no evalúa ni desbloquea. */
             achievements: components["schemas"]["DashboardAchievementsDto"];
         };
@@ -1490,6 +1634,237 @@ export interface components {
             /** @description Puntos totales y nivel del usuario tras sumar los puntos. */
             stats: components["schemas"]["AnswerStatsDto"];
             /** @description Logros que desbloqueó esta acción, en el orden del catálogo. Vacío si ninguno. */
+            newAchievements: components["schemas"]["AchievementDto"][];
+        };
+        DialogueCharacterDto: {
+            /** @example Sarah */
+            name: string;
+            /** @example Reclutadora */
+            roleEs: string;
+            /**
+             * @description Emoji del personaje.
+             * @example 👩‍💼
+             */
+            avatar: string;
+        };
+        DialogueSummaryDto: {
+            /** @example job-interview-intro */
+            slug: string;
+            /**
+             * @description Posición en el catálogo.
+             * @example 7
+             */
+            order: number;
+            /** @example Entrevista: preséntate */
+            title: string;
+            /**
+             * @example B1
+             * @enum {string}
+             */
+            cefrLevel: "A1" | "A2" | "B1" | "B2" | "C1" | "C2";
+            /**
+             * @description `work`: trabajo en tecnología. `daily`: vida diaria.
+             * @example work
+             * @enum {string}
+             */
+            category: "work" | "daily";
+            /** @example Una reclutadora te pide que hables de ti y de tu experiencia. */
+            summaryEs: string;
+            character: components["schemas"]["DialogueCharacterDto"];
+            /**
+             * @description Es del nivel del usuario (`cefrLevel` de `/me`). Todos los diálogos se pueden jugar; esto solo los destaca.
+             * @example true
+             */
+            recommended: boolean;
+            /**
+             * @description Mejores estrellas en una partida completada; null si nunca lo completó.
+             * @example null
+             */
+            bestStars: number | null;
+            /**
+             * @description Veces que el usuario lo completó.
+             * @example 0
+             */
+            completions: number;
+        };
+        DialogueDetailDto: {
+            /** @example job-interview-intro */
+            slug: string;
+            /**
+             * @description Posición en el catálogo.
+             * @example 7
+             */
+            order: number;
+            /** @example Entrevista: preséntate */
+            title: string;
+            /**
+             * @example B1
+             * @enum {string}
+             */
+            cefrLevel: "A1" | "A2" | "B1" | "B2" | "C1" | "C2";
+            /**
+             * @description `work`: trabajo en tecnología. `daily`: vida diaria.
+             * @example work
+             * @enum {string}
+             */
+            category: "work" | "daily";
+            /** @example Una reclutadora te pide que hables de ti y de tu experiencia. */
+            summaryEs: string;
+            character: components["schemas"]["DialogueCharacterDto"];
+            /**
+             * @description Es del nivel del usuario (`cefrLevel` de `/me`). Todos los diálogos se pueden jugar; esto solo los destaca.
+             * @example true
+             */
+            recommended: boolean;
+            /**
+             * @description Mejores estrellas en una partida completada; null si nunca lo completó.
+             * @example null
+             */
+            bestStars: number | null;
+            /**
+             * @description Veces que el usuario lo completó.
+             * @example 0
+             */
+            completions: number;
+            /**
+             * @description Objetivo de la conversación, para mostrarlo durante la partida.
+             * @example Preséntate y explica tu experiencia con seguridad.
+             */
+            goalEs: string;
+        };
+        DialogueChoiceDto: {
+            /**
+             * Format: uuid
+             * @description Id opaco, propio de la partida y del turno: es lo que se envía como `choiceId`.
+             */
+            id: string;
+            /** @example Sure! I'm a QA engineer with five years of experience. */
+            textEn: string;
+        };
+        DialogueNodeDto: {
+            /**
+             * @description Id del nodo en el guion.
+             * @example n1
+             */
+            nodeId: string;
+            /** @example Hi! Thanks for coming in. Could you tell me a bit about yourself? */
+            textEn: string;
+            /**
+             * @description Traducción, para el botón "Traducir".
+             * @example ¡Hola! Gracias por venir. ¿Podrías contarme un poco sobre ti?
+             */
+            textEs: string;
+            /**
+             * @description Es el nodo final: la conversación terminó.
+             * @example false
+             */
+            end: boolean;
+            /** @description Las 3 opciones barajadas, sin calidad ni feedback. Vacía en un nodo final y en una partida que ya no está activa. */
+            choices: components["schemas"]["DialogueChoiceDto"][];
+        };
+        DialogueRunDto: {
+            /** Format: uuid */
+            id: string;
+            /** @example job-interview-intro */
+            dialogueSlug: string;
+            /**
+             * @description `active`: se está jugando. `completed`: llegó a un final. `abandoned`: se abandonó o se empezó otra del mismo diálogo.
+             * @example active
+             * @enum {string}
+             */
+            status: "active" | "completed" | "abandoned";
+            character: components["schemas"]["DialogueCharacterDto"];
+            /**
+             * @description Turnos ya jugados (opciones elegidas).
+             * @example 0
+             */
+            turnCount: number;
+            /** @description El nodo actual. En una partida completada es el final; en una abandonada, el nodo en el que se dejó (sin opciones). */
+            node: components["schemas"]["DialogueNodeDto"];
+        };
+        SubmitDialogueChoiceDto: {
+            /**
+             * Format: uuid
+             * @description El `id` de una de las opciones del nodo actual.
+             */
+            choiceId: string;
+        };
+        DialogueRunSummaryDto: {
+            /**
+             * @description Puntos de los turnos, sin el bono.
+             * @example 25
+             */
+            points: number;
+            /**
+             * @description Bono de 10 la primera vez que se completa el diálogo; 0 en las demás.
+             * @example 10
+             */
+            bonus: number;
+            /**
+             * @description Estrellas de la partida según `points / (5 × turns)`: 3 con 0.9 o más, 2 con 0.6 o más y 1 en otro caso.
+             * @example 3
+             */
+            stars: number;
+            /**
+             * @description Mejores estrellas del diálogo, contando esta partida.
+             * @example 3
+             */
+            bestStars: number;
+            /**
+             * @description Turnos jugados.
+             * @example 5
+             */
+            turns: number;
+            /** @example 5 */
+            bestCount: number;
+            /** @example 0 */
+            okCount: number;
+            /** @example 0 */
+            wrongCount: number;
+            /**
+             * @description Es la primera vez que el usuario completa este diálogo (lleva el bono).
+             * @example true
+             */
+            firstCompletion: boolean;
+        };
+        DialogueTurnResultDto: {
+            /**
+             * @example best
+             * @enum {string}
+             */
+            quality: "best" | "ok" | "wrong";
+            /**
+             * @description Por qué la opción elegida es (o no) adecuada.
+             * @example Natural y claro: saludas, dices tu rol y tu experiencia.
+             */
+            feedbackEs: string;
+            /**
+             * @description Texto de la opción elegida.
+             * @example Sure! I'm a QA engineer with five years of experience.
+             */
+            chosenTextEn: string;
+            /**
+             * @description Texto de la mejor opción del turno, para comparar cuando no se eligió (igual a `chosenTextEn` si se eligió).
+             * @example Sure! I'm a QA engineer with five years of experience.
+             */
+            bestTextEn: string;
+            /**
+             * @description Puntos del turno: 5 por `best`, 2 por `ok` y 0 por `wrong`. Se suman al total del usuario cuando la partida se completa (junto con el bono); si se abandona, no se suman.
+             * @example 5
+             */
+            pointsAwarded: number;
+            /** @description El siguiente nodo: la reacción del personaje y las nuevas opciones, o el final. */
+            node: components["schemas"]["DialogueNodeDto"];
+            /**
+             * @description La partida terminó (el siguiente nodo es un final).
+             * @example false
+             */
+            finished: boolean;
+            /** @description Cierre de la partida; null si aún no terminó. */
+            summary: components["schemas"]["DialogueRunSummaryDto"] | null;
+            /** @description Puntos totales y nivel del usuario tras el turno (con los puntos de la partida sumados si terminó). */
+            stats: components["schemas"]["AnswerStatsDto"];
+            /** @description Logros que desbloqueó la partida, en el orden del catálogo. Solo en el turno que la termina; vacío en los demás. */
             newAchievements: components["schemas"]["AchievementDto"][];
         };
         SurvivalStatusDto: {
@@ -2409,6 +2784,242 @@ export interface operations {
                 };
             };
             /** @description GRAMMAR_ATTEMPT_SUBMITTED: el intento ya se envió. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    DialoguesController_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DialogueSummaryDto"][];
+                };
+            };
+        };
+    };
+    DialoguesController_detail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DialogueDetailDto"];
+                };
+            };
+            /** @description VALIDATION_ERROR: `slug` inválido. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description DIALOGUE_NOT_FOUND: el diálogo no existe. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    DialoguesController_startRun: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DialogueRunDto"];
+                };
+            };
+            /** @description VALIDATION_ERROR: `slug` inválido. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description DIALOGUE_NOT_FOUND: el diálogo no existe. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    DialogueRunsController_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DialogueRunDto"];
+                };
+            };
+            /** @description VALIDATION_ERROR: `id` inválido. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description DIALOGUE_RUN_NOT_FOUND: la partida no existe o no es del usuario. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    DialogueRunsController_choose: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SubmitDialogueChoiceDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DialogueTurnResultDto"];
+                };
+            };
+            /** @description VALIDATION_ERROR: datos inválidos o un `choiceId` que no es una opción del nodo actual. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description DIALOGUE_RUN_NOT_FOUND: la partida no existe o no es del usuario. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description DIALOGUE_RUN_FINISHED: la partida ya terminó (completada o abandonada). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    DialogueRunsController_abandon: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DialogueRunDto"];
+                };
+            };
+            /** @description VALIDATION_ERROR: `id` inválido. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description DIALOGUE_RUN_NOT_FOUND: la partida no existe o no es del usuario. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description DIALOGUE_RUN_FINISHED: la partida ya terminó (completada o abandonada). */
             409: {
                 headers: {
                     [name: string]: unknown;

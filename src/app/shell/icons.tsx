@@ -92,6 +92,19 @@ export function MedalIcon(props: IconProps) {
   );
 }
 
+/** Dos burbujas de chat: la de delante con tres puntos, la de atrás asomando. */
+export function ChatIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M16.5 8.5V6A2.5 2.5 0 0 0 14 3.5H5A2.5 2.5 0 0 0 2.5 6v5A2.5 2.5 0 0 0 5 13.5h.5V16l2.8-2.5" />
+      <path d="M10 8.5h9a2.5 2.5 0 0 1 2.5 2.5v5a2.5 2.5 0 0 1-2.5 2.5h-.5V21l-3.2-2.5H10A2.5 2.5 0 0 1 7.5 16v-5A2.5 2.5 0 0 1 10 8.5Z" />
+      <circle cx="11.75" cy="13.5" r="0.4" fill="currentColor" />
+      <circle cx="14.5" cy="13.5" r="0.4" fill="currentColor" />
+      <circle cx="17.25" cy="13.5" r="0.4" fill="currentColor" />
+    </Icon>
+  );
+}
+
 export function MoreIcon(props: IconProps) {
   return (
     <Icon {...props}>
