@@ -8,7 +8,7 @@ type Schemas = components['schemas'];
 export type MeDto = Schemas['MeDto'];
 export type UpdateMeDto = Schemas['UpdateMeDto'];
 /** Niveles que se pueden elegir (los que tienen contenido). */
-export type ChoosableLevel = UpdateMeDto['cefrLevel'];
+export type ChoosableLevel = NonNullable<UpdateMeDto['cefrLevel']>;
 
 /** Guarda el nivel elegido por el usuario. Aplica desde la siguiente sesión. */
 export function updateLevel(cefrLevel: ChoosableLevel): Promise<MeDto> {

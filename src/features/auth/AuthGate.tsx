@@ -1,0 +1,88 @@
+import { useQueryClient } from '@tanstack/react-query';
+import { useState, type ReactNode } from 'react';
+import { useNavigate } from 'react-router';
+import { ErrorState } from '@/shared/ui/ErrorState';
+import type { GuestCreatedDto } from './api-types';
+import { AuthScreen } from './AuthScreen';
+import { useSession } from './queries';
+import { RecoverScreen } from './RecoverScreen';
+import { RecoveryCodeScreen } from './RecoveryCodeScreen';
+import { startSession } from './session';
+import { WelcomeScreen } from './WelcomeScreen';
+
+/**
+ * Puerta de la app: con sesión muestra `children` (el armazón); sin sesión, la Bienvenida a
+ * pantalla completa ("Tengo un código" es un paso interno, sin ruta). Tras crear un invitado
+ * muestra su código y luego lleva al panel, donde sigue la elección de nivel.
+ */
+export function AuthGate({ children }: { children: ReactNode }) {
+  const session = useSession();
+  const queryClient = useQueryClient();
+  const navigate = useNavigate();
+  const [step, setStep] = useState<'welcome' | 'recover'>('welcome');
+  const [created, setCreated] = useState<GuestCreatedDto | null>(null);
+
+  // Al perder la sesión se vuelve siempre al primer paso de la Bienvenida.
+  const [lastStatus, setLastStatus] = useState(session.status);
+  if (session.status !== lastStatus) {
+    setLastStatus(session.status);
+    if (session.status === 'anonymous') setStep('welcome');
+  }
+
+  if (created) {
+    return (
+      <RecoveryCodeScreen
+        name={created.user.name}
+        code={created.recoveryCode}
+        onDone={() => {
+          setCreated(null);
+          void navigate('/');
+        }}
+      />
+    );
+  }
+
+  switch (session.status) {
+    case 'authenticated':
+      return children;
+    case 'loading':
+      return <GateLoading />;
+    case 'error':
+      return (
+        <AuthScreen title="No pudimos conectar con Fluento.">
+          <ErrorState
+            message={session.error?.message ?? 'Revisa tu conexión e inténtalo de nuevo.'}
+            onRetry={() => void session.refetch()}
+          />
+        </AuthScreen>
+      );
+    case 'anonymous':
+      return step === 'recover' ? (
+        <RecoverScreen onBack={() => setStep('welcome')} />
+      ) : (
+        <WelcomeScreen
+          onHaveCode={() => setStep('recover')}
+          onGuestCreated={(result) => {
+            // Primero el código: la sesión ya existe, pero el armazón espera a "Listo".
+            setCreated(result);
+            startSession(queryClient, result.user);
+          }}
+        />
+      );
+  }
+}
+
+function GateLoading() {
+  return (
+    <div role="status" className="flex min-h-svh items-center justify-center bg-background">
+      <img
+        src="/favicon.svg"
+        alt=""
+        width={64}
+        height={64}
+        className="size-16 motion-safe:animate-pulse"
+      />
+      <span className="sr-only">Cargando…</span>
+    </div>
+  );
+}

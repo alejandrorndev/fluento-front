@@ -10,7 +10,7 @@ type AppProvidersProps = {
 };
 
 export function AppProviders({ children, queryClient }: AppProvidersProps) {
-  const [defaultClient] = useState(createQueryClient);
+  const [defaultClient] = useState(() => createQueryClient());
   return (
     <QueryClientProvider client={queryClient ?? defaultClient}>
       <ToastProvider>{children}</ToastProvider>
