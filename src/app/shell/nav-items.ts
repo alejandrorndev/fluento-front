@@ -2,10 +2,12 @@ import type { ComponentType } from 'react';
 import {
   BookIcon,
   CardsIcon,
+  ChatIcon,
   GrammarIcon,
   HeartIcon,
   HomeIcon,
   MedalIcon,
+  StoryBookIcon,
   type IconProps,
 } from './icons';
 
@@ -33,6 +35,8 @@ export const NAV_ITEMS: NavItem[] = [
   { to: '/survival', label: 'Supervivencia', shortLabel: 'Jugar', icon: HeartIcon },
   // Desde la quinta, en el celular van a "Más" (las cuatro pestañas fijas son las de uso diario).
   { to: '/grammar', label: 'Gramática', shortLabel: 'Gramática', icon: GrammarIcon },
+  { to: '/dialogues', label: 'Diálogos', shortLabel: 'Diálogos', icon: ChatIcon },
+  { to: '/stories', label: 'Historias', shortLabel: 'Historias', icon: StoryBookIcon },
   { to: '/achievements', label: 'Logros', shortLabel: 'Logros', icon: MedalIcon },
 ];
 

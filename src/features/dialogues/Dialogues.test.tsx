@@ -1,0 +1,257 @@
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { routes } from '@/app/routes';
+import { createDialoguesApi, dialogueAchievement, midRun, RUN_ID } from '@/test/fixtures/dialogues';
+import { renderWithProviders } from '@/test/render';
+import { server } from '@/test/server';
+
+const renderAt = (route: string) => renderWithProviders(null, { route, routes });
+
+function setupApi(options: Parameters<typeof createDialoguesApi>[0] = {}) {
+  const api = createDialoguesApi(options);
+  server.use(...api.handlers);
+  return api;
+}
+
+type User = ReturnType<typeof userEvent.setup>;
+
+const SLUG = 'job-interview-intro';
+const choices = () => screen.findByRole('group', { name: 'Elige tu respuesta' });
+const turnLabel = () => screen.getByText(/^Turno/, { selector: 'p' });
+const feedback = () => screen.findByRole('status', { name: 'Corrección' });
+const conversation = () => screen.getByRole('list', { name: 'Conversación' });
+
+/** Abre el diálogo y pulsa "Empezar". */
+async function startDialogue(user: User) {
+  await user.click(await screen.findByRole('button', { name: 'Empezar' }));
+  return choices();
+}
+
+describe('diálogos: conversación', () => {
+  it('presenta el diálogo con el objetivo y empieza una partida que queda en la URL', async () => {
+    const api = setupApi();
+    const user = userEvent.setup();
+    const { router } = renderAt(`/dialogues/${SLUG}`);
+
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Entrevista: preséntate' }),
+    ).toBeInTheDocument();
+    expect(screen.getByText('Preséntate y explica tu experiencia con seguridad.')).toBeVisible();
+    await startDialogue(user);
+
+    expect(api.created()).toBe(1);
+    expect(router.state.location.search).toBe('?run=run-1');
+    expect(conversation()).toHaveTextContent('Could you tell me a bit about yourself?');
+    expect(screen.getByText('Sarah', { exact: false, selector: 'p' })).toBeInTheDocument();
+    expect(turnLabel()).toHaveTextContent('Turno 1');
+  });
+
+  it('las opciones tienen nombre accesible y se eligen con las teclas 1–3; la mejor da ✅', async () => {
+    const api = setupApi();
+    const user = userEvent.setup();
+    renderAt(`/dialogues/${SLUG}`);
+    const group = await startDialogue(user);
+
+    const options = within(group).getAllByRole('button');
+    expect(options.map((option) => option.textContent)).toEqual([
+      '1Opción 1: Yes. I am engineer, five years.',
+      "2Opción 2: Sure! I'm a QA engineer with five years of experience.",
+      '3Opción 3: No, thank you.',
+    ]);
+    expect(within(group).getByRole('button', { name: /^Opción 2: Sure!/ })).toHaveAttribute(
+      'aria-keyshortcuts',
+      '2',
+    );
+
+    await user.keyboard('2');
+
+    const status = await feedback();
+    expect(status).toHaveTextContent('¡La mejor respuesta!');
+    expect(status).toHaveTextContent('+5 puntos');
+    expect(status).toHaveTextContent('Natural y claro');
+    expect(status).not.toHaveTextContent('Mejor respuesta:');
+    expect(api.choicesSent).toEqual([{ choiceId: 'c1-best' }]);
+    // Tu respuesta queda como burbuja y ya no hay opciones; el foco va a "Continuar".
+    expect(conversation()).toHaveTextContent("Sure! I'm a QA engineer");
+    expect(screen.queryByRole('group', { name: 'Elige tu respuesta' })).not.toBeInTheDocument();
+    const next = screen.getByRole('button', { name: 'Continuar' });
+    await waitFor(() => expect(next).toHaveFocus());
+
+    // Más teclas no envían nada mientras se ve la corrección.
+    await user.keyboard('1');
+    expect(api.choicesSent).toHaveLength(1);
+
+    await user.keyboard('{Enter}');
+    const nextGroup = await choices();
+    await waitFor(() => expect(nextGroup).toHaveFocus());
+    expect(conversation()).toHaveTextContent('Why do you want to work with us?');
+    expect(screen.getByText('Sarah dice: Great. Why do you want to work with us?')).toHaveAttribute(
+      'aria-live',
+      'polite',
+    );
+    expect(turnLabel()).toHaveTextContent('Turno 2');
+    expect(screen.getByRole('list', { name: 'Turnos respondidos' })).toHaveTextContent(
+      'Turno 1: Mejor',
+    );
+  });
+
+  it('una respuesta aceptable da 👍 y enseña la mejor', async () => {
+    setupApi();
+    const user = userEvent.setup();
+    renderAt(`/dialogues/${SLUG}`);
+    await startDialogue(user);
+
+    await user.keyboard('1');
+
+    const status = await feedback();
+    expect(status).toHaveTextContent('👍 Aceptable');
+    expect(status).toHaveTextContent('+2 puntos');
+    expect(status).toHaveTextContent('falta el artículo');
+    expect(status).toHaveTextContent(
+      "Mejor respuesta: Sure! I'm a QA engineer with five years of experience.",
+    );
+  });
+
+  it('una respuesta no adecuada da ❌, 0 puntos y la mejor', async () => {
+    setupApi();
+    const user = userEvent.setup();
+    renderAt(`/dialogues/${SLUG}`);
+    const group = await startDialogue(user);
+
+    await user.click(within(group).getByRole('button', { name: /No, thank you/ }));
+
+    const status = await feedback();
+    expect(status).toHaveTextContent('❌ No adecuada');
+    expect(status).toHaveTextContent('+0 puntos');
+    expect(status).toHaveTextContent('Suena a que rechazas la pregunta.');
+    expect(status).toHaveTextContent("Mejor respuesta: Sure! I'm a QA engineer");
+  });
+
+  it('"Traducir" muestra y oculta el texto en español de la burbuja', async () => {
+    setupApi();
+    const user = userEvent.setup();
+    renderAt(`/dialogues/${SLUG}`);
+    await startDialogue(user);
+
+    const translate = within(conversation()).getByRole('button', { name: 'Traducir' });
+    expect(translate).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.queryByText(/Gracias por venir/)).not.toBeInTheDocument();
+
+    await user.click(translate);
+    expect(translate).toHaveAttribute('aria-pressed', 'true');
+    const spanish = screen.getByText(
+      '¡Hola! Gracias por venir. ¿Podrías contarme un poco sobre ti?',
+    );
+    expect(spanish).toHaveAttribute('lang', 'es');
+    expect(translate).toHaveAttribute('aria-controls', spanish.id);
+
+    await user.click(translate);
+    expect(screen.queryByText(/Gracias por venir/)).not.toBeInTheDocument();
+  });
+
+  it('al terminar muestra el resumen con estrellas, puntos, bono, conteos y logros; "Repetir" empieza otra', async () => {
+    const api = setupApi({ newAchievements: [dialogueAchievement('dialogue-first')] });
+    const user = userEvent.setup();
+    const { router } = renderAt(`/dialogues/${SLUG}`);
+    await startDialogue(user);
+
+    await user.keyboard('2'); // mejor
+    await user.click(await screen.findByRole('button', { name: 'Continuar' }));
+    await choices();
+    await user.keyboard('2'); // no adecuada
+    expect(await feedback()).toHaveTextContent('No adecuada');
+    await user.click(screen.getByRole('button', { name: 'Continuar' }));
+
+    const heading = await screen.findByRole('heading', { name: '¡Diálogo completado!' });
+    await waitFor(() => expect(heading).toHaveFocus());
+    expect(conversation()).toHaveTextContent("Great talking to you! We'll be in touch soon.");
+    expect(screen.queryByRole('group', { name: 'Elige tu respuesta' })).not.toBeInTheDocument();
+
+    // 5 de 10 → 1 estrella; 5 puntos de turnos + 10 de bono.
+    const summary = heading.closest('section')!;
+    expect(within(summary).getByRole('img', { name: 'Ganaste 1 de 3 estrellas' })).toBeVisible();
+    expect(summary).toHaveTextContent('¡Primera vez que lo completas!');
+    expect(within(summary).getByText('Puntos ganados').nextElementSibling).toHaveTextContent('15');
+    expect(summary).toHaveTextContent('+10 de bono por la primera vez');
+    const count = (label: string) => within(summary).getByText(label).closest('div')!;
+    expect(count('Mejor')).toHaveTextContent('1');
+    expect(count('Aceptable')).toHaveTextContent('0');
+    expect(count('No adecuada')).toHaveTextContent('1');
+
+    // Logros: tarjeta en el resumen y aviso emergente.
+    const unlocked = within(summary).getByRole('region', { name: /¡Logro desbloqueado!/ });
+    expect(unlocked).toHaveTextContent('Rompehielos');
+    expect(
+      await within(screen.getByRole('region', { name: 'Avisos' })).findByText('Rompehielos'),
+    ).toBeInTheDocument();
+
+    expect(within(summary).getByRole('link', { name: 'Más diálogos' })).toHaveAttribute(
+      'href',
+      '/dialogues',
+    );
+    await user.click(within(summary).getByRole('button', { name: 'Repetir' }));
+    expect(await choices()).toBeInTheDocument();
+    expect(api.created()).toBe(2);
+    expect(router.state.location.search).toBe('?run=run-2');
+    expect(screen.queryByRole('heading', { name: '¡Diálogo completado!' })).not.toBeInTheDocument();
+    expect(turnLabel()).toHaveTextContent('Turno 1');
+  });
+
+  it('al recargar a mitad de partida la retoma desde el turno actual', async () => {
+    const api = setupApi({ runs: [midRun] });
+    const user = userEvent.setup();
+    renderAt(`/dialogues/${SLUG}?run=${RUN_ID}`);
+
+    const group = await choices();
+    expect(screen.queryByRole('button', { name: 'Empezar' })).not.toBeInTheDocument();
+    expect(conversation()).toHaveTextContent('Why do you want to work with us?');
+    expect(conversation()).not.toHaveTextContent('Could you tell me');
+    expect(turnLabel()).toHaveTextContent('Turno 2');
+
+    await user.click(within(group).getByRole('button', { name: /I love your product/ }));
+    expect(await feedback()).toHaveTextContent('¡La mejor respuesta!');
+    await user.click(screen.getByRole('button', { name: 'Continuar' }));
+    // Dos turnos de 5 puntos: 3 estrellas.
+    expect(await screen.findByRole('heading', { name: '¡Perfecto!' })).toBeInTheDocument();
+    expect(api.created()).toBe(0);
+  });
+
+  it('una partida ya terminada al recargar ofrece repetir', async () => {
+    setupApi({ runs: [{ ...midRun, status: 'completed', nodeId: 'end' }] });
+    renderAt(`/dialogues/${SLUG}?run=${RUN_ID}`);
+
+    expect(await screen.findByText('Esta partida ya terminó.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Repetir' })).toBeInTheDocument();
+    expect(screen.queryByRole('group', { name: 'Elige tu respuesta' })).not.toBeInTheDocument();
+  });
+
+  it('una partida que no existe vuelve a la presentación con un aviso', async () => {
+    setupApi();
+    renderAt(`/dialogues/${SLUG}?run=no-existe`);
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('No encontramos esa partida');
+    expect(screen.getByRole('button', { name: 'Empezar' })).toBeInTheDocument();
+  });
+
+  it('409: si la partida terminó en otra pestaña lo avisa y deja empezar otra', async () => {
+    const api = setupApi({ runs: [midRun], finishedElsewhere: true });
+    const user = userEvent.setup();
+    renderAt(`/dialogues/${SLUG}?run=${RUN_ID}`);
+
+    await choices();
+    await user.keyboard('1');
+
+    expect(await screen.findByText('Esta partida ya terminó.')).toBeInTheDocument();
+    expect(screen.queryByRole('status', { name: 'Corrección' })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Repetir' }));
+    await waitFor(() => expect(api.created()).toBe(1));
+  });
+
+  it('un diálogo que no existe muestra el aviso', async () => {
+    setupApi();
+    renderAt('/dialogues/no-existe');
+    expect(
+      await screen.findByRole('heading', { name: 'No encontramos este diálogo' }),
+    ).toBeInTheDocument();
+  });
+});
