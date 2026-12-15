@@ -1,5 +1,7 @@
 import type { RouteObject } from 'react-router';
 import { DashboardPage } from '@/features/dashboard/DashboardPage';
+import { GrammarLessonPage } from '@/features/grammar/GrammarLessonPage';
+import { GrammarPathPage } from '@/features/grammar/GrammarPathPage';
 import { HealthPage } from '@/features/health/HealthPage';
 import { NotFoundPage } from '@/features/not-found/NotFoundPage';
 import { StudySessionPage } from '@/features/study/StudySessionPage';
@@ -20,6 +22,8 @@ export const routes: RouteObject[] = [
       { path: 'vocabulary', element: <VocabularyPage /> },
       { path: 'survival', element: <SurvivalStartPage /> },
       { path: 'survival/:runId', element: <SurvivalRunPage /> },
+      { path: 'grammar', element: <GrammarPathPage /> },
+      { path: 'grammar/:slug', element: <GrammarLessonPage /> },
       { path: '*', element: <NotFoundPage /> },
     ],
   },

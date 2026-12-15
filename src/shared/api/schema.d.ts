@@ -225,6 +225,83 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/grammar/lessons": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Camino de lecciones de gramática, con su estado
+         * @description Lecciones ordenadas por `order`. La primera está abierta; cada una se abre al aprobar la anterior (70 % de aciertos o más).
+         */
+        get: operations["GrammarController_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/grammar/lessons/{slug}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Una lección: explicación, tabla y ejemplos */
+        get: operations["GrammarController_detail"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/grammar/lessons/{slug}/attempts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Empieza un intento de la lección
+         * @description Devuelve los ejercicios sin respuestas: las opciones de `choice` y las palabras de `order` van barajadas y con ids opacos propios del intento. Cada llamada crea un intento nuevo.
+         */
+        post: operations["GrammarController_startAttempt"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/grammar/attempts/{id}/submit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Envía las respuestas del intento y lo corrige
+         * @description Una respuesta por ejercicio: `optionId` en `choice`; `wordIds` en `order`, con todas las palabras en el orden armado. Un `order` es correcto si la frase (en minúsculas, con espacios simples y sin puntuación final) es la esperada u otro orden aceptado. Se aprueba con 70 % o más. Puntos: 5 por acierto, más 20 la primera vez que se aprueba la lección.
+         */
+        post: operations["GrammarController_submit"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/survival": {
         parameters: {
             query?: never;
@@ -1011,12 +1088,276 @@ export interface components {
              */
             mastered: number;
         };
+        DashboardGrammarNextLessonDto: {
+            /** @example articles */
+            slug: string;
+            /** @example Artículos a / an / the */
+            title: string;
+            /**
+             * @example A1
+             * @enum {string}
+             */
+            cefrLevel: "A1" | "A2" | "B1" | "B2" | "C1" | "C2";
+            /** @example 2 */
+            order: number;
+        };
+        DashboardGrammarDto: {
+            /** @description La primera lección disponible sin aprobar (por `order`); null si las aprobó todas o si no hay lecciones. */
+            nextLesson: components["schemas"]["DashboardGrammarNextLessonDto"] | null;
+            /**
+             * @description Lecciones aprobadas.
+             * @example 1
+             */
+            passed: number;
+            /**
+             * @description Lecciones en total.
+             * @example 12
+             */
+            total: number;
+        };
         DashboardDto: {
             user: components["schemas"]["DashboardUserDto"];
             /** @description Lo mismo que `GET /me/stats`. */
             stats: components["schemas"]["MeStatsDto"];
             today: components["schemas"]["DashboardTodayDto"];
             vocabulary: components["schemas"]["DashboardVocabularyDto"];
+            /** @description Gramática: próxima lección para practicar y avance. */
+            grammar: components["schemas"]["DashboardGrammarDto"];
+        };
+        GrammarLessonSummaryDto: {
+            /** @example verb-to-be */
+            slug: string;
+            /**
+             * @description Posición en el camino (1..N). La N se abre al aprobar la N−1.
+             * @example 1
+             */
+            order: number;
+            /** @example El verbo to be */
+            title: string;
+            /**
+             * @example A1
+             * @enum {string}
+             */
+            cefrLevel: "A1" | "A2" | "B1" | "B2" | "C1" | "C2";
+            /** @example Úsalo para decir quién eres, cómo estás y dónde estás. */
+            summaryEs: string;
+            /**
+             * @description `passed`: el usuario ya la aprobó. `available`: es la primera o la anterior está aprobada. `locked`: aún no se aprobó la anterior.
+             * @example available
+             * @enum {string}
+             */
+            status: "locked" | "available" | "passed";
+            /**
+             * @description Mejor puntaje (aciertos) de los intentos enviados; null si nunca envió uno.
+             * @example null
+             */
+            bestScore: number | null;
+            /**
+             * @description Ejercicios de la lección (10 en el contenido real).
+             * @example 10
+             */
+            total: number;
+        };
+        GrammarTableDto: {
+            /**
+             * @example [
+             *       "Sujeto",
+             *       "Afirmativo"
+             *     ]
+             */
+            headers: string[];
+            /**
+             * @example [
+             *       [
+             *         "I",
+             *         "am"
+             *       ]
+             *     ]
+             */
+            rows: string[][];
+        };
+        GrammarExampleDto: {
+            /**
+             * @description Frase en inglés con la parte clave entre `{{` y `}}`.
+             * @example She {{is}} a developer.
+             */
+            en: string;
+            /** @example Ella es desarrolladora. */
+            es: string;
+        };
+        GrammarLessonDto: {
+            /** @example verb-to-be */
+            slug: string;
+            /**
+             * @description Posición en el camino (1..N). La N se abre al aprobar la N−1.
+             * @example 1
+             */
+            order: number;
+            /** @example El verbo to be */
+            title: string;
+            /**
+             * @example A1
+             * @enum {string}
+             */
+            cefrLevel: "A1" | "A2" | "B1" | "B2" | "C1" | "C2";
+            /** @example Úsalo para decir quién eres, cómo estás y dónde estás. */
+            summaryEs: string;
+            /**
+             * @description `passed`: el usuario ya la aprobó. `available`: es la primera o la anterior está aprobada. `locked`: aún no se aprobó la anterior.
+             * @example available
+             * @enum {string}
+             */
+            status: "locked" | "available" | "passed";
+            /**
+             * @description Mejor puntaje (aciertos) de los intentos enviados; null si nunca envió uno.
+             * @example null
+             */
+            bestScore: number | null;
+            /**
+             * @description Ejercicios de la lección (10 en el contenido real).
+             * @example 10
+             */
+            total: number;
+            /** @description Párrafos de la explicación, en español. */
+            explanationEs: string[];
+            /** @description Tabla de la lección; null si no tiene. */
+            table: components["schemas"]["GrammarTableDto"] | null;
+            examples: components["schemas"]["GrammarExampleDto"][];
+        };
+        GrammarTokenDto: {
+            /**
+             * Format: uuid
+             * @description Id opaco, propio del intento: es lo que se envía como `optionId` o en `wordIds`.
+             */
+            id: string;
+            /** @example are */
+            text: string;
+        };
+        GrammarChoiceExerciseDto: {
+            /** Format: uuid */
+            exerciseId: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "choice";
+            /**
+             * @description Frase con un único hueco `___`.
+             * @example They ___ at the office.
+             */
+            promptEn: string;
+            /** @description Cuatro opciones, barajadas en cada intento. */
+            options: components["schemas"]["GrammarTokenDto"][];
+        };
+        GrammarOrderExerciseDto: {
+            /** Format: uuid */
+            exerciseId: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "order";
+            /** @example Ordena: Ella está cansada. */
+            promptEs: string;
+            /** @description Palabras barajadas (de 3 a 8). Pueden repetirse textos: cada ficha tiene su id. */
+            words: components["schemas"]["GrammarTokenDto"][];
+        };
+        GrammarAttemptDto: {
+            /** Format: uuid */
+            id: string;
+            /** @example verb-to-be */
+            lessonSlug: string;
+            /**
+             * @description Ejercicios del intento (10 en el contenido real).
+             * @example 10
+             */
+            total: number;
+            /** @description Ejercicios en el orden de la lección, sin respuestas. Hay que responderlos todos en un solo envío. */
+            exercises: (components["schemas"]["GrammarChoiceExerciseDto"] | components["schemas"]["GrammarOrderExerciseDto"])[];
+        };
+        GrammarAnswerDto: {
+            /**
+             * Format: uuid
+             * @description Ejercicio del intento.
+             */
+            exerciseId: string;
+            /**
+             * Format: uuid
+             * @description Solo en `choice` (y obligatorio ahí): el `id` de la opción elegida.
+             */
+            optionId?: string;
+            /** @description Solo en `order` (y obligatorio ahí): los `id` de las palabras en el orden armado, usando cada palabra exactamente una vez. */
+            wordIds?: string[];
+        };
+        SubmitGrammarAttemptDto: {
+            /** @description Exactamente una respuesta por cada ejercicio del intento. */
+            answers: components["schemas"]["GrammarAnswerDto"][];
+        };
+        GrammarUnlockedLessonDto: {
+            /** @example articles */
+            slug: string;
+            /** @example Artículos a / an / the */
+            title: string;
+        };
+        GrammarExerciseResultDto: {
+            /** Format: uuid */
+            exerciseId: string;
+            /**
+             * @example choice
+             * @enum {string}
+             */
+            type: "choice" | "order";
+            correct: boolean;
+            /**
+             * @description Lo que respondió el usuario, como texto: la opción elegida o la frase armada con las palabras.
+             * @example is
+             */
+            answerGiven: string;
+            /**
+             * @description En `choice`, la opción correcta; en `order`, la frase esperada (`answer` del contenido).
+             * @example are
+             */
+            correctAnswer: string;
+            /**
+             * @description Por qué es así. Siempre presente en `choice`; en `order` puede ser null.
+             * @example Con they se usa are.
+             */
+            explanationEs: string | null;
+        };
+        GrammarAttemptResultDto: {
+            /**
+             * @description Aciertos del intento.
+             * @example 8
+             */
+            score: number;
+            /** @example 10 */
+            total: number;
+            /**
+             * @description Aprobado: 70 % de aciertos o más.
+             * @example true
+             */
+            passed: boolean;
+            /**
+             * @description Puntos sumados al total del usuario: 5 por acierto, más 20 si es la primera vez que aprueba la lección.
+             * @example 60
+             */
+            pointsAwarded: number;
+            /**
+             * @description Es la primera vez que el usuario aprueba esta lección (lleva el bono).
+             * @example true
+             */
+            firstPass: boolean;
+            /**
+             * @description Mejor puntaje de la lección, contando este intento.
+             * @example 8
+             */
+            bestScore: number;
+            /** @description Lección siguiente, que se abrió con esta aprobación. null si no se aprobó por primera vez o si era la última. */
+            unlockedLesson: components["schemas"]["GrammarUnlockedLessonDto"] | null;
+            /** @description Un resultado por ejercicio, en el orden del intento. */
+            results: components["schemas"]["GrammarExerciseResultDto"][];
+            /** @description Puntos totales y nivel del usuario tras sumar los puntos. */
+            stats: components["schemas"]["AnswerStatsDto"];
         };
         SurvivalStatusDto: {
             /**
@@ -1704,6 +2045,173 @@ export interface operations {
             };
             /** @description INTERNAL_ERROR: falta el usuario predeterminado o su fila de estadísticas (ejecuta `pnpm seed`). */
             500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    GrammarController_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GrammarLessonSummaryDto"][];
+                };
+            };
+        };
+    };
+    GrammarController_detail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GrammarLessonDto"];
+                };
+            };
+            /** @description VALIDATION_ERROR: `slug` inválido. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description GRAMMAR_LESSON_LOCKED: la lección está bloqueada (aún no se aprobó la anterior). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description GRAMMAR_LESSON_NOT_FOUND: la lección no existe. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    GrammarController_startAttempt: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GrammarAttemptDto"];
+                };
+            };
+            /** @description VALIDATION_ERROR: `slug` inválido. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description GRAMMAR_LESSON_LOCKED: la lección está bloqueada (aún no se aprobó la anterior). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description GRAMMAR_LESSON_NOT_FOUND: la lección no existe. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    GrammarController_submit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SubmitGrammarAttemptDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GrammarAttemptResultDto"];
+                };
+            };
+            /** @description VALIDATION_ERROR: datos inválidos, falta o sobra una respuesta, un id que no es del intento, o un `order` que no usa cada palabra exactamente una vez. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description GRAMMAR_ATTEMPT_NOT_FOUND: el intento no existe o no es del usuario. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description GRAMMAR_ATTEMPT_SUBMITTED: el intento ya se envió. */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

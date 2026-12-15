@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import type { RouteObject } from 'react-router';
 import { renderWithProviders } from '@/test/render';
 import { AppShell } from './AppShell';
-import { BookIcon, HomeIcon } from './icons';
+import { HomeIcon } from './icons';
 import { NAV_ITEMS, type NavItem } from './nav-items';
 
 /** Páginas mínimas: las pruebas de la navegación no dependen de la API de cada pantalla. */
@@ -49,9 +49,11 @@ function mockViewport(width: number) {
   });
 }
 
+/** Solo las cuatro pestañas fijas: "Más" no lleva lista de secciones. */
+const fourSections = NAV_ITEMS.slice(0, 4);
+
 const sixSections: NavItem[] = [
   ...NAV_ITEMS,
-  { to: '/grammar', label: 'Gramática', shortLabel: 'Gramática', icon: BookIcon },
   { to: '/achievements', label: 'Logros', shortLabel: 'Logros', icon: HomeIcon },
 ];
 
@@ -74,6 +76,7 @@ describe('AppShell', () => {
       '/study',
       '/vocabulary',
       '/survival',
+      '/grammar',
     ]);
     // En el celular se ven "Palabras" y "Jugar", pero el nombre accesible sigue siendo el completo.
     expect(within(nav).getByRole('link', { name: 'Mi vocabulario' })).toHaveTextContent('Palabras');
@@ -122,7 +125,7 @@ describe('AppShell', () => {
 
   it('"Más" abre una hoja con el tema y el estado; Escape la cierra y el foco vuelve al botón', async () => {
     const user = userEvent.setup();
-    renderShell('/');
+    renderShell('/', fourSections);
     const more = screen.getByRole('button', { name: 'Más' });
     expect(more).toHaveAttribute('aria-expanded', 'false');
 
@@ -147,7 +150,7 @@ describe('AppShell', () => {
 
   it('el foco queda atrapado dentro de la hoja "Más"', async () => {
     const user = userEvent.setup();
-    renderShell('/');
+    renderShell('/', fourSections);
 
     await user.click(screen.getByRole('button', { name: 'Más' }));
     const sheet = screen.getByRole('dialog', { name: 'Más' });

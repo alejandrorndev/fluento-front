@@ -63,6 +63,18 @@ export function HeartIcon(props: IconProps) {
   );
 }
 
+/** "Aa": una A mayúscula y una a minúscula. */
+export function GrammarIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M2.5 19 7.5 5l5 14" />
+      <path d="M4.3 14h6.4" />
+      <circle cx="17.75" cy="15.75" r="3.25" />
+      <path d="M21 12.5V19" />
+    </Icon>
+  );
+}
+
 export function MoreIcon(props: IconProps) {
   return (
     <Icon {...props}>

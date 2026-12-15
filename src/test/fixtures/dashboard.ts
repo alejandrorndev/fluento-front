@@ -5,6 +5,7 @@ import type {
   DashboardUserDto,
   DashboardVocabularyDto,
 } from '@/features/dashboard/api';
+import type { DashboardGrammarDto } from '@/features/grammar/api';
 import { defaultGameState, toStats, type UserGameState } from './gamification';
 
 export const defaultToday: DashboardTodayDto = {
@@ -23,7 +24,15 @@ export const defaultUser: DashboardUserDto = {
   levelChosen: true,
 };
 
+/** Bloque `grammar` del panel por defecto en las pruebas. */
+export const defaultDashboardGrammar: DashboardGrammarDto = {
+  nextLesson: { slug: 'articles', title: 'Artículos a / an / the', cefrLevel: 'A1', order: 2 },
+  passed: 1,
+  total: 12,
+};
+
 export type DashboardOverrides = {
+  grammar?: DashboardGrammarDto;
   user?: Partial<DashboardUserDto>;
   game?: Partial<UserGameState>;
   today?: Partial<DashboardTodayDto>;
@@ -33,6 +42,7 @@ export type DashboardOverrides = {
 /** Panel con los valores por defecto (plan del corte 5, P1) y los cambios dados. */
 export function toDashboard(overrides: DashboardOverrides = {}): DashboardDto {
   return {
+    grammar: overrides.grammar ?? defaultDashboardGrammar,
     user: { ...defaultUser, ...overrides.user },
     stats: toStats({ ...defaultGameState, ...overrides.game }),
     today: { ...defaultToday, ...overrides.today },
