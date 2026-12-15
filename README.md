@@ -33,12 +33,19 @@ Este repositorio contiene la aplicación React. La API, el contenido y **todos l
 - **Gramática:** `/grammar` muestra el camino de lecciones agrupado por nivel, cada una disponible, aprobada o bloqueada hasta aprobar la anterior. `/grammar/:slug` tiene la explicación, la práctica (completar el hueco con opción múltiple, con las teclas 1–4, y ordenar palabras, todo con botones y manejable con teclado) y el resultado: aciertos, puntos, mejor puntaje, lección desbloqueada y el detalle de cada respuesta. Se aprueba con 70 %.
 - **Diálogos:** `/dialogues` lista las 12 conversaciones guionadas con sus estrellas. `/dialogues/:slug` las muestra como un chat: en cada turno se elige entre 3 respuestas (la mejor da 5 puntos, la aceptable 2 y la no adecuada 0), con feedback tras elegir, y al terminar un resumen con puntos (+10 la primera vez) y estrellas.
 - **Historias:** `/stories` lista las 6 historias con los finales descubiertos (24 en total). `/stories/:slug` es la lectura: tocar una palabra del glosario muestra su traducción y permite "Agregar a mis palabras"; una pregunta de comprensión desbloquea cada decisión, y al llegar a un final se ven los puntos (5 por acierto y +10 por final nuevo). Recargar a mitad de la lectura la retoma.
-- **Logros:** `/achievements` muestra el catálogo en cuadrícula; los desbloqueados con su fecha y los bloqueados con barra de avance cuando se miden por cantidad. Al ganar uno aparece el aviso "¡Logro desbloqueado!" y sus tarjetas se ven en el resumen de la sesión, el final de la partida de Supervivencia, el resultado de Gramática, el resumen del diálogo y el final de la historia.
-- **Panel:** lo que toca hoy, tarjeta de Gramática (próxima lección y cuántas van aprobadas), Diálogos (siguiente y completados), Historias (siguiente y finales descubiertos), racha, puntos y nivel, Supervivencia, logros (n/total, barra y últimos desbloqueados) y progreso del vocabulario por caja.
+- **Escuchar:** `/listening` arma sesiones de 10 ítems con las palabras ya estudiadas: 6 de elegir lo que se oyó entre 4 opciones (teclas 1–4) y 4 dictados (Enter envía; "No lo entendí" lo deja en blanco). El audio suena al aparecer el ítem y se repite con 🔊 o lento con 🐢. El dictado tolera pequeños errores de ortografía ("Casi: revisa la ortografía."). Al terminar, un resumen con aciertos y puntos: 5 por opción, 8 por dictado y +10 por sesión perfecta. Sin voz en inglés en el navegador, la página lo explica y no crea sesiones.
+- **Pronunciar:** `/pronunciation` arma sesiones de 8 ítems (5 palabras y 3 frases). Se escucha el modelo (🔊 o 🐢), se dice con el 🎤 y el resultado muestra cada palabra marcada como acertada o no (con color e ícono), la calidad ("¡Excelente!", "Bien" o "Intenta de nuevo") y "Lo que entendí: …". Hasta 3 intentos por ítem (cuenta el mejor) y "No puedo hablar ahora" lo salta. Puntos al terminar: 5 por excelente y 2 por bien, con un tope de 100 por día que el resumen avisa.
+- **Ajustes de voz:** `/settings` (Ajustes) tiene el panel Voz: acento (en-US o en-GB), voz concreta o "Automática", velocidad y "Probar". Se guardan en este navegador (`localStorage`, clave `fluento.speech`).
+- **🔊 en toda la app:** botón para oír el texto en inglés en Estudiar, Mis palabras, Gramática, Diálogos, Historias y Supervivencia. Nunca aparece donde regalaría la respuesta (por ejemplo, el término de un ejercicio de escritura solo suena después de responder). Se oculta si el navegador no tiene voces en inglés.
+- **🎤 en los diálogos:** "Di tu respuesta" reconoce lo que dices, lo compara en el cliente con las 3 opciones y resalta la más parecida (desde 0.6) para confirmarla con un clic; si ninguna se parece, muestra "No reconocí ninguna opción". No da puntos extra ni cambia la API.
+- **Logros:** `/achievements` muestra el catálogo en cuadrícula; los desbloqueados con su fecha y los bloqueados con barra de avance cuando se miden por cantidad. Al ganar uno aparece el aviso "¡Logro desbloqueado!" y sus tarjetas se ven en el resumen de la sesión, el final de la partida de Supervivencia, el resultado de Gramática, el resumen del diálogo, el final de la historia y los resúmenes de Escuchar y Pronunciar.
+- **Panel:** lo que toca hoy, tarjeta de Gramática (próxima lección y cuántas van aprobadas), Diálogos (siguiente y completados), Historias (siguiente y finales descubiertos), Escuchar (sesiones y mejor resultado n/10), Pronunciar (sesiones e ítems excelentes), racha, puntos y nivel, Supervivencia, logros (n/total, barra y últimos desbloqueados) y progreso del vocabulario por caja.
 - **Elegir nivel:** el usuario elige su nivel de inglés (A1–B2) al empezar y puede cambiarlo después.
 - **Mi vocabulario:** listado paginado de palabras con su progreso y filtros por tema, origen, nivel y estado.
 - **Navegación adaptable:** menú lateral completo desde 1024 px, barra lateral de íconos de 640 a 1023 px y, por debajo de 640 px, pestañas fijas abajo más una hoja "Más" (resto de secciones, tema y estado del sistema). Las secciones salen de una única lista, `src/app/shell/nav-items.ts`.
 - **Modo claro y oscuro** (sigue al sistema, con interruptor manual) y diseño adaptable desde 360 px.
+
+**Navegadores y privacidad:** la voz usa la Web Speech API del navegador, sin servicios externos propios. La lectura en voz alta (🔊 y Escuchar) funciona en Chrome, Edge, Safari y Firefox. El reconocimiento (Pronunciar y el 🎤 de los diálogos) solo funciona en Chrome y Edge, que envían el audio a los servidores de Google o de Microsoft para reconocerlo; Fluento no lo recibe ni lo guarda, y lo avisa una vez antes del primer uso. En otros navegadores, Pronunciar muestra "Tu navegador no reconoce voz. Usa Chrome o Edge." y el 🎤 de los diálogos no aparece. El micrófono exige HTTPS o `localhost`: abriendo la app por la IP de la red local, el reconocimiento falla.
 
 ## Hoja de ruta
 
@@ -48,7 +55,7 @@ Este repositorio contiene la aplicación React. La API, el contenido y **todos l
 | 1    | Núcleo de aprendizaje: vocabulario, repaso espaciado, puntos, nivel, racha, panel                                                   | ✅ Hecha                                                                                                              |
 | 2    | Más asignaturas sin IA: Supervivencia, palabras propias, Gramática, logros                                                          | ✅ Hecha                                                                                                              |
 | 3    | Diálogos e historias guionados: conversaciones con personajes e historias con decisiones, sin IA                                    | ✅ Hecha ([spec](https://github.com/alejandrorndev/fluento-back/blob/develop/docs/specs/2026-12-15-fase-3-design.md)) |
-| 4    | Voz: listening y pronunciación                                                                                                      | Pendiente                                                                                                             |
+| 4    | Voz: listening y pronunciación                                                                                                      | ✅ Hecha ([spec](https://github.com/alejandrorndev/fluento-back/blob/develop/docs/specs/2026-12-15-fase-4-design.md)) |
 | 5    | Producto: registro, login, varios usuarios, despliegue                                                                              | Pendiente                                                                                                             |
 | 6    | Capa de IA: corrección de redacción, ejercicios según errores, prueba de ubicación, modo libre en diálogos, generación de historias | Pendiente                                                                                                             |
 
@@ -160,8 +167,11 @@ src/
     gamification/  puntos, nivel y racha de la barra superior y del menú lateral
     grammar/       Gramática: camino de lecciones, explicación, práctica y resultados
     health/        página /status con el estado de la API y la base
+    listening/     Escuchar: elegir lo que se oyó, dictado, feedback y resumen
     not-found/     página 404
     profile/       elección y cambio del nivel de inglés
+    pronunciation/ Pronunciar: modelo, intento con el micrófono, palabras marcadas y resumen con tope
+    settings/      página Ajustes con el panel de Voz
     stories/       Historias: lista, lectura con glosario, pregunta, decisiones y finales
     study/         sesión de estudio: ejercicios, retroalimentación y resumen
     survival/      Supervivencia: inicio, partida con vidas y final
@@ -171,29 +181,35 @@ src/
     api/           cliente, tipos generados y ApiError
     config/        acceso a variables de entorno
     lib/           utilidades sin interfaz (fechas)
+    speech/        voz: síntesis, preferencias (fluento.speech), SpeakButton, reconocimiento, MicButton y puntaje (score.ts, copia del back)
     ui/            componentes reutilizables (botones, tarjetas, diálogos…)
       toast/       avisos emergentes globales (ToastProvider y useToast)
   styles/          tema de Tailwind
-  test/            configuración de Jest, servidor de MSW, helper de render
+  test/            configuración de Jest, servidor de MSW, helper de render y mocks de voz (speech-mocks.ts)
     fixtures/      datos de prueba por funcionalidad
 ```
 
-| Ruta                | Pantalla                                  |
-| ------------------- | ----------------------------------------- |
-| `/`                 | Panel                                     |
-| `/study`            | Empezar una sesión                        |
-| `/study/:sessionId` | Sesión de estudio y resumen               |
-| `/vocabulary`       | Mi vocabulario y palabras propias         |
-| `/survival`         | Supervivencia: reglas, récord y empezar   |
-| `/survival/:runId`  | Partida de Supervivencia y final          |
-| `/grammar`          | Camino de lecciones de Gramática          |
-| `/grammar/:slug`    | Lección: explicación, práctica, resultado |
-| `/dialogues`        | Diálogos con sus estrellas                |
-| `/dialogues/:slug`  | Diálogo: chat con opciones y resumen      |
-| `/stories`          | Historias con sus finales descubiertos    |
-| `/stories/:slug`    | Historia: lectura, decisiones y final     |
-| `/achievements`     | Logros                                    |
-| `/status`           | Estado de la API                          |
+| Ruta                        | Pantalla                                  |
+| --------------------------- | ----------------------------------------- |
+| `/`                         | Panel                                     |
+| `/study`                    | Empezar una sesión                        |
+| `/study/:sessionId`         | Sesión de estudio y resumen               |
+| `/vocabulary`               | Mi vocabulario y palabras propias         |
+| `/survival`                 | Supervivencia: reglas, récord y empezar   |
+| `/survival/:runId`          | Partida de Supervivencia y final          |
+| `/grammar`                  | Camino de lecciones de Gramática          |
+| `/grammar/:slug`            | Lección: explicación, práctica, resultado |
+| `/dialogues`                | Diálogos con sus estrellas                |
+| `/dialogues/:slug`          | Diálogo: chat con opciones y resumen      |
+| `/stories`                  | Historias con sus finales descubiertos    |
+| `/stories/:slug`            | Historia: lectura, decisiones y final     |
+| `/listening`                | Escuchar: en qué consiste y empezar       |
+| `/listening/:sessionId`     | Sesión de Escuchar y resumen              |
+| `/pronunciation`            | Pronunciar: en qué consiste y empezar     |
+| `/pronunciation/:sessionId` | Sesión de Pronunciar y resumen            |
+| `/achievements`             | Logros                                    |
+| `/settings`                 | Ajustes: voz (acento, voz y velocidad)    |
+| `/status`                   | Estado de la API                          |
 
 ## Marca
 
