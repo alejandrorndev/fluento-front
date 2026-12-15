@@ -11,6 +11,8 @@ export class ApiError extends Error {
   readonly statusCode: number;
   readonly code: string;
   readonly details?: ApiErrorDetail[];
+  /** Con un 429: segundos que pide esperar el header `Retry-After`, si vino. */
+  retryAfterSeconds?: number | null;
 
   constructor(statusCode: number, code: string, message: string, details?: ApiErrorDetail[]) {
     super(message);
@@ -58,6 +60,13 @@ export function apiErrorFromResponse(statusCode: number, body: unknown): ApiErro
     return new ApiError(body.statusCode, body.code, body.message, body.details);
   }
   return genericErrorFor(statusCode);
+}
+
+/** Lee `Retry-After` en segundos (el back no usa el formato de fecha). */
+export function parseRetryAfter(header: string | null): number | undefined {
+  if (!header) return undefined;
+  const seconds = Number(header);
+  return Number.isFinite(seconds) && seconds >= 0 ? seconds : undefined;
 }
 
 /** Convierte una excepción lanzada al hacer la petición (sin respuesta) en `ApiError`. */

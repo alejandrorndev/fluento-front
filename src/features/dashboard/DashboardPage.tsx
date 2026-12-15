@@ -11,6 +11,7 @@ import { ErrorState } from '@/shared/ui/ErrorState';
 import { Skeleton } from '@/shared/ui/Skeleton';
 import type { DashboardUserDto } from './api';
 import { GameCards } from './GameCards';
+import { GuestBanner } from './GuestBanner';
 import { ListeningCard } from './ListeningCard';
 import { useDashboard } from './queries';
 import { StoriesCard } from './StoriesCard';
@@ -51,6 +52,7 @@ export function DashboardPage() {
       <DashboardColumns
         main={
           <>
+            <GuestBanner />
             <TodayCard
               today={today}
               studiedToday={stats.studiedToday}

@@ -1,4 +1,5 @@
 import { NavLink } from 'react-router';
+import { LogoutButton } from '@/features/auth/LogoutButton';
 import { HeaderStats } from '@/features/gamification/HeaderStats';
 import { ThemeToggle } from '@/features/theme/ThemeToggle';
 import { PulseIcon } from './icons';
@@ -6,7 +7,8 @@ import { RailTooltip } from './RailTooltip';
 
 /**
  * Pie del menú lateral (desde 640 px). En la barra de íconos solo lleva "Estado del sistema"
- * como ícono; en el menú completo (≥ 1024 px) suma racha, puntos/nivel y el cambio de tema.
+ * como ícono; en el menú completo (≥ 1024 px) suma racha, puntos/nivel, el cambio de tema y
+ * "Cerrar sesión" (en la barra de íconos está en Ajustes).
  * En el celular no se ve: todo eso está en la barra superior y en "Más".
  */
 export function SideFooter({ expanded }: { expanded: boolean }) {
@@ -30,6 +32,7 @@ export function SideFooter({ expanded }: { expanded: boolean }) {
         </NavLink>
         {expanded && <ThemeToggle />}
       </div>
+      {expanded && <LogoutButton className="w-full" />}
     </div>
   );
 }

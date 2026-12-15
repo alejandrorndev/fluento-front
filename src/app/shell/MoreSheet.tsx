@@ -1,5 +1,6 @@
 import { useId, type ComponentType } from 'react';
 import { NavLink } from 'react-router';
+import { LogoutButton } from '@/features/auth/LogoutButton';
 import { ThemeToggle } from '@/features/theme/ThemeToggle';
 import { Dialog } from '@/shared/ui/Dialog';
 import { ChevronRightIcon, PulseIcon, type IconProps } from './icons';
@@ -14,7 +15,7 @@ type MoreSheetProps = {
 
 /**
  * Hoja "Más" del celular: un diálogo accesible (foco atrapado, Escape, el foco vuelve al botón)
- * con las secciones que no caben abajo, el cambio de tema y "Estado del sistema".
+ * con las secciones que no caben abajo, el cambio de tema, "Estado del sistema" y "Cerrar sesión".
  */
 export function MoreSheet({ open, onClose, overflow }: MoreSheetProps) {
   const sectionsId = useId();
@@ -44,6 +45,7 @@ export function MoreSheet({ open, onClose, overflow }: MoreSheetProps) {
       <SheetLink to="/status" icon={PulseIcon} onClick={onClose}>
         Estado del sistema
       </SheetLink>
+      <LogoutButton className="w-full" onNavigate={onClose} />
     </Dialog>
   );
 }

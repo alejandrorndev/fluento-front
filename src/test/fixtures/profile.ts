@@ -22,8 +22,16 @@ export function createProfileApi(
     http.patch(apiUrl('/me'), async ({ request }) => {
       const body = (await request.json()) as UpdateMeDto;
       requests.push(body);
-      current = { ...current, cefrLevel: body.cefrLevel, levelChosen: true };
-      const me: MeDto = { name: 'Estudiante', cefrLevel: body.cefrLevel, levelChosen: true };
+      const cefrLevel = body.cefrLevel ?? current.cefrLevel ?? 'A1';
+      current = { ...current, cefrLevel, levelChosen: true };
+      const me: MeDto = {
+        name: 'Estudiante',
+        cefrLevel,
+        levelChosen: true,
+        kind: 'registered',
+        email: 'estudiante@example.com',
+        hasRecoveryCode: false,
+      };
       return HttpResponse.json(me);
     }),
   ];

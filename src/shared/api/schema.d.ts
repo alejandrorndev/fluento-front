@@ -28,6 +28,214 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /**
+         * El usuario de la sesión actual
+         * @description Perfil con el tipo de cuenta (`kind`), el correo y si el invitado tiene código de recuperación.
+         */
+        get: operations["MeController_me"];
+        put?: never;
+        post?: never;
+        /**
+         * Borra la cuenta y todo su progreso
+         * @description Un registrado confirma con `password`; un invitado, con `confirm: "BORRAR"`. Borra el usuario (el progreso y las sesiones se van en cascada) y limpia la cookie.
+         */
+        delete: operations["MeAccountController_deleteAccount"];
+        options?: never;
+        head?: never;
+        /**
+         * Cambia el nombre o el nivel de inglés del usuario actual
+         * @description Guarda el nombre y/o el nivel; el nivel queda marcado como elegido. Una sesión abierta no cambia; el nivel aplica desde la siguiente.
+         */
+        patch: operations["MeController_update"];
+        trace?: never;
+    };
+    "/api/v1/auth/guest": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Crea un invitado y entra con él
+         * @description Crea el usuario invitado, su código de recuperación (se muestra solo aquí) y la sesión (cookie `fluento_session`). Si la cookie traía otra sesión, la cierra.
+         */
+        post: operations["AuthController_createGuest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/recover": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Entra como invitado con su código de recuperación
+         * @description Crea una sesión (cookie `fluento_session`). Si la cookie traía otra sesión, la cierra.
+         */
+        post: operations["AuthController_recover"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/default-user": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Si se puede "Continuar como …" el usuario fijo
+         * @description `available` es true solo si `DEFAULT_USER_ID` está configurado, el usuario existe y es invitado.
+         */
+        get: operations["AuthController_defaultUser"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/default-user/claim": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Entra como el usuario fijo
+         * @description Crea una sesión para el usuario de `DEFAULT_USER_ID` (cookie `fluento_session`). Si la cookie traía otra sesión, la cierra.
+         */
+        post: operations["AuthController_claimDefaultUser"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/logout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cierra la sesión actual
+         * @description Borra la sesión de la cookie (si hay) y limpia la cookie. Es idempotente: sin sesión también responde 204.
+         */
+        post: operations["AuthController_logout"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/recovery-code": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Genera un nuevo código de recuperación (solo invitados)
+         * @description El código anterior deja de servir y se cierran las demás sesiones del usuario (la actual sigue). El nuevo código solo se muestra en esta respuesta.
+         */
+        post: operations["MeRecoveryCodeController_regenerate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/register": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Convierte al invitado actual en una cuenta registrada
+         * @description Mismo usuario y mismo progreso. Anula el código de recuperación y cambia la sesión de invitado por una de registrado (30 días, nueva cookie `fluento_session`). Desbloquea `account-created`.
+         */
+        post: operations["AccountController_register"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/login": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Inicia sesión con correo y contraseña
+         * @description Crea una sesión de registrado (cookie `fluento_session`). Si la cookie traía otra sesión, la cierra; un invitado no se borra (sigue disponible con su código).
+         */
+        post: operations["AccountController_login"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/logout-all": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cierra la sesión en todos los dispositivos
+         * @description Borra todas las sesiones del usuario, incluida la actual, y limpia la cookie.
+         */
+        post: operations["AccountController_logoutAll"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/email": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
         get?: never;
         put?: never;
         post?: never;
@@ -35,10 +243,50 @@ export interface paths {
         options?: never;
         head?: never;
         /**
-         * Cambia el nivel de inglés del usuario actual
-         * @description Guarda el nivel y lo marca como elegido. Una sesión abierta no cambia; el nivel aplica desde la siguiente.
+         * Cambia el correo de la cuenta
+         * @description Solo para registrados; pide la contraseña actual.
          */
-        patch: operations["MeController_update"];
+        patch: operations["MeAccountController_changeEmail"];
+        trace?: never;
+    };
+    "/api/v1/me/password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Cambia la contraseña de la cuenta
+         * @description Solo para registrados; pide la contraseña actual. Cierra las demás sesiones; la actual sigue abierta.
+         */
+        patch: operations["MeAccountController_changePassword"];
+        trace?: never;
+    };
+    "/api/v1/achievements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Catálogo de logros con el estado y el avance del usuario
+         * @description Evalúa primero: desbloquea los logros que el usuario ya merecía (retroactivos). Los logros no dan puntos.
+         */
+        get: operations["AchievementsController_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/v1/topics": {
@@ -121,26 +369,6 @@ export interface paths {
          * @description Solo cambian los campos enviados. El progreso de la palabra se conserva.
          */
         patch: operations["MyWordsController_update"];
-        trace?: never;
-    };
-    "/api/v1/achievements": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Catálogo de logros con el estado y el avance del usuario
-         * @description Evalúa primero: desbloquea los logros que el usuario ya merecía (retroactivos). Los logros no dan puntos.
-         */
-        get: operations["AchievementsController_list"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
         trace?: never;
     };
     "/api/v1/me/stats": {
@@ -866,14 +1094,11 @@ export interface components {
              */
             database: "up" | "down";
         };
-        UpdateMeDto: {
-            /**
-             * @description Nivel de inglés elegido por el usuario. Aplica desde la siguiente sesión.
-             * @example A1
-             * @enum {string}
-             */
-            cefrLevel: "A1" | "A2" | "B1" | "B2";
-        };
+        /**
+         * @description Invitado (sin cuenta) o registrado.
+         * @enum {string}
+         */
+        UserKind: "guest" | "registered";
         MeDto: {
             /** @example Estudiante */
             name: string;
@@ -887,6 +1112,21 @@ export interface components {
              * @example true
              */
             levelChosen: boolean;
+            /**
+             * @description Invitado (sin cuenta) o registrado.
+             * @example guest
+             */
+            kind: components["schemas"]["UserKind"];
+            /**
+             * @description Correo del usuario registrado; null si es invitado.
+             * @example null
+             */
+            email: string | null;
+            /**
+             * @description El invitado tiene un código de recuperación vigente. El código solo se muestra al crearlo.
+             * @example true
+             */
+            hasRecoveryCode: boolean;
         };
         ErrorDetailDto: {
             /**
@@ -919,6 +1159,169 @@ export interface components {
             message: string;
             /** @description Errores por campo; solo en VALIDATION_ERROR. */
             details?: components["schemas"]["ErrorDetailDto"][];
+        };
+        UpdateMeDto: {
+            /**
+             * @description Nombre que muestra la app. Se recorta.
+             * @example Ana
+             */
+            name?: string;
+            /**
+             * @description Nivel de inglés elegido por el usuario. Aplica desde la siguiente sesión. Obligatorio si no se envía `name`.
+             * @example A1
+             * @enum {string}
+             */
+            cefrLevel?: "A1" | "A2" | "B1" | "B2";
+        };
+        CreateGuestDto: {
+            /**
+             * @description Nombre del invitado. Se recortan los espacios de los lados.
+             * @example Ana
+             */
+            name: string;
+        };
+        GuestCreatedDto: {
+            user: components["schemas"]["MeDto"];
+            /**
+             * @description Código para volver a entrar sin cuenta. Solo se muestra esta vez.
+             * @example luna-tigre-47
+             */
+            recoveryCode: string;
+        };
+        RecoverDto: {
+            /**
+             * @description Código de recuperación. Se normaliza: minúsculas y guiones entre las partes.
+             * @example luna-tigre-47
+             */
+            code: string;
+        };
+        AuthUserDto: {
+            user: components["schemas"]["MeDto"];
+        };
+        DefaultUserDto: {
+            /**
+             * @description Hay un usuario fijo (`DEFAULT_USER_ID`) invitado al que se puede entrar con "Continuar como …".
+             * @example true
+             */
+            available: boolean;
+            /** @example Estudiante */
+            name: string | null;
+        };
+        RecoveryCodeDto: {
+            /**
+             * @description Código nuevo; el anterior deja de servir. Solo se muestra esta vez.
+             * @example luna-tigre-47
+             */
+            recoveryCode: string;
+        };
+        RegisterDto: {
+            /**
+             * @description Se recorta y se guarda en minúsculas.
+             * @example ana@example.com
+             */
+            email: string;
+            /** @example una-clave-larga */
+            password: string;
+        };
+        AchievementDto: {
+            /**
+             * @example first-session
+             * @enum {string}
+             */
+            code: "first-session" | "words-10" | "words-50" | "words-100" | "words-250" | "mastered-10" | "mastered-50" | "streak-3" | "streak-7" | "streak-30" | "level-5" | "level-10" | "perfect-session" | "survival-10" | "survival-25" | "own-words-5" | "grammar-first" | "grammar-a1" | "grammar-all" | "topic-complete" | "dialogue-first" | "dialogue-perfect" | "dialogues-all" | "story-first" | "story-all-endings" | "stories-all" | "listening-first" | "listening-perfect" | "dictation-50" | "pronunciation-first" | "pronunciation-excellent-50" | "pronunciation-sessions-10" | "account-created";
+            /** @example Primer paso */
+            name: string;
+            /** @example Completa tu primera sesión de estudio. */
+            description: string;
+            /**
+             * @description Emoji del logro.
+             * @example 👣
+             */
+            icon: string;
+        };
+        RegisterResponseDto: {
+            user: components["schemas"]["MeDto"];
+            /** @description Logros recién desbloqueados; incluye `account-created`. */
+            newAchievements: components["schemas"]["AchievementDto"][];
+        };
+        LoginDto: {
+            /**
+             * @description Se recorta y se guarda en minúsculas.
+             * @example ana@example.com
+             */
+            email: string;
+            /** @example una-clave-larga */
+            password: string;
+        };
+        ChangeEmailDto: {
+            /**
+             * @description Se recorta y se guarda en minúsculas.
+             * @example ana@example.com
+             */
+            email: string;
+            /** @description Contraseña actual. */
+            currentPassword: string;
+        };
+        ChangePasswordDto: {
+            currentPassword: string;
+            /** @example una-clave-larga */
+            newPassword: string;
+        };
+        DeleteMeDto: {
+            /** @description Contraseña actual. Obligatoria si la cuenta está registrada. */
+            password?: string;
+            /**
+             * @description Obligatorio si el usuario es invitado.
+             * @enum {string}
+             */
+            confirm?: "BORRAR";
+        };
+        AchievementProgressDto: {
+            /**
+             * @description Lo logrado, sin pasar de `target`.
+             * @example 7
+             */
+            current: number;
+            /** @example 10 */
+            target: number;
+        };
+        AchievementItemDto: {
+            /**
+             * @example first-session
+             * @enum {string}
+             */
+            code: "first-session" | "words-10" | "words-50" | "words-100" | "words-250" | "mastered-10" | "mastered-50" | "streak-3" | "streak-7" | "streak-30" | "level-5" | "level-10" | "perfect-session" | "survival-10" | "survival-25" | "own-words-5" | "grammar-first" | "grammar-a1" | "grammar-all" | "topic-complete" | "dialogue-first" | "dialogue-perfect" | "dialogues-all" | "story-first" | "story-all-endings" | "stories-all" | "listening-first" | "listening-perfect" | "dictation-50" | "pronunciation-first" | "pronunciation-excellent-50" | "pronunciation-sessions-10" | "account-created";
+            /** @example Primer paso */
+            name: string;
+            /** @example Completa tu primera sesión de estudio. */
+            description: string;
+            /**
+             * @description Emoji del logro.
+             * @example 👣
+             */
+            icon: string;
+            /**
+             * Format: date-time
+             * @description Cuándo se desbloqueó; null si aún no.
+             * @example null
+             */
+            unlockedAt: string | null;
+            /** @description Avance en los logros de umbral (palabras, racha, nivel, lecciones…). null en los binarios (primera sesión, sesión sin errores, primera lección). */
+            progress: components["schemas"]["AchievementProgressDto"] | null;
+        };
+        AchievementsDto: {
+            /**
+             * @description Logros desbloqueados.
+             * @example 7
+             */
+            unlocked: number;
+            /**
+             * @description Logros del catálogo.
+             * @example 20
+             */
+            total: number;
+            /** @description Todo el catálogo, en su orden. */
+            items: components["schemas"]["AchievementItemDto"][];
         };
         TopicDto: {
             /** Format: uuid */
@@ -1058,22 +1461,6 @@ export interface components {
              */
             exampleEs?: string | null;
         };
-        AchievementDto: {
-            /**
-             * @example first-session
-             * @enum {string}
-             */
-            code: "first-session" | "words-10" | "words-50" | "words-100" | "words-250" | "mastered-10" | "mastered-50" | "streak-3" | "streak-7" | "streak-30" | "level-5" | "level-10" | "perfect-session" | "survival-10" | "survival-25" | "own-words-5" | "grammar-first" | "grammar-a1" | "grammar-all" | "topic-complete" | "dialogue-first" | "dialogue-perfect" | "dialogues-all" | "story-first" | "story-all-endings" | "stories-all" | "listening-first" | "listening-perfect" | "dictation-50" | "pronunciation-first" | "pronunciation-excellent-50" | "pronunciation-sessions-10";
-            /** @example Primer paso */
-            name: string;
-            /** @example Completa tu primera sesión de estudio. */
-            description: string;
-            /**
-             * @description Emoji del logro.
-             * @example 👣
-             */
-            icon: string;
-        };
         CreatedMyWordDto: {
             /** Format: uuid */
             id: string;
@@ -1143,53 +1530,6 @@ export interface components {
              * @example Pon la tetera, por favor.
              */
             exampleEs?: string | null;
-        };
-        AchievementProgressDto: {
-            /**
-             * @description Lo logrado, sin pasar de `target`.
-             * @example 7
-             */
-            current: number;
-            /** @example 10 */
-            target: number;
-        };
-        AchievementItemDto: {
-            /**
-             * @example first-session
-             * @enum {string}
-             */
-            code: "first-session" | "words-10" | "words-50" | "words-100" | "words-250" | "mastered-10" | "mastered-50" | "streak-3" | "streak-7" | "streak-30" | "level-5" | "level-10" | "perfect-session" | "survival-10" | "survival-25" | "own-words-5" | "grammar-first" | "grammar-a1" | "grammar-all" | "topic-complete" | "dialogue-first" | "dialogue-perfect" | "dialogues-all" | "story-first" | "story-all-endings" | "stories-all" | "listening-first" | "listening-perfect" | "dictation-50" | "pronunciation-first" | "pronunciation-excellent-50" | "pronunciation-sessions-10";
-            /** @example Primer paso */
-            name: string;
-            /** @example Completa tu primera sesión de estudio. */
-            description: string;
-            /**
-             * @description Emoji del logro.
-             * @example 👣
-             */
-            icon: string;
-            /**
-             * Format: date-time
-             * @description Cuándo se desbloqueó; null si aún no.
-             * @example null
-             */
-            unlockedAt: string | null;
-            /** @description Avance en los logros de umbral (palabras, racha, nivel, lecciones…). null en los binarios (primera sesión, sesión sin errores, primera lección). */
-            progress: components["schemas"]["AchievementProgressDto"] | null;
-        };
-        AchievementsDto: {
-            /**
-             * @description Logros desbloqueados.
-             * @example 7
-             */
-            unlocked: number;
-            /**
-             * @description Logros del catálogo.
-             * @example 20
-             */
-            total: number;
-            /** @description Todo el catálogo, en su orden. */
-            items: components["schemas"]["AchievementItemDto"][];
         };
         MeStatsDto: {
             /** @example 420 */
@@ -3030,6 +3370,92 @@ export interface operations {
             };
         };
     };
+    MeController_me: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MeDto"];
+                };
+            };
+            /** @description UNAUTHENTICATED: no hay una sesión vigente. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    MeAccountController_deleteAccount: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeleteMeDto"];
+            };
+        };
+        responses: {
+            /** @description Cuenta borrada. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description VALIDATION_ERROR: un registrado no envió `password`, o un invitado no envió `confirm: "BORRAR"`. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description UNAUTHENTICATED: no hay sesión. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description WRONG_PASSWORD: la contraseña actual no es correcta. FORBIDDEN_ORIGIN: el header `Origin` no es el de la app. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description TOO_MANY_ATTEMPTS: demasiados intentos; el header `Retry-After` dice cuántos segundos esperar. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
     MeController_update: {
         parameters: {
             query?: never;
@@ -3051,7 +3477,7 @@ export interface operations {
                     "application/json": components["schemas"]["MeDto"];
                 };
             };
-            /** @description VALIDATION_ERROR: `cefrLevel` falta o no es A1, A2, B1 ni B2, o hay propiedades no admitidas. */
+            /** @description VALIDATION_ERROR: no se envía ni `name` ni `cefrLevel`, `cefrLevel` no es A1, A2, B1 ni B2, `name` no tiene de 2 a 30 caracteres, o hay propiedades no admitidas. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -3067,6 +3493,543 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    AuthController_createGuest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateGuestDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GuestCreatedDto"];
+                };
+            };
+            /** @description VALIDATION_ERROR: el nombre recortado no tiene de 2 a 30 caracteres. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description FORBIDDEN_ORIGIN: el header `Origin` no es el de la app. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description TOO_MANY_ATTEMPTS: demasiados intentos desde esta IP; el header `Retry-After` dice cuántos segundos esperar. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    AuthController_recover: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecoverDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuthUserDto"];
+                };
+            };
+            /** @description VALIDATION_ERROR: falta `code` o no es texto. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description INVALID_RECOVERY_CODE: el código no corresponde a ningún invitado. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description FORBIDDEN_ORIGIN: el header `Origin` no es el de la app. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description TOO_MANY_ATTEMPTS: demasiados intentos desde esta IP; el header `Retry-After` dice cuántos segundos esperar. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    AuthController_defaultUser: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DefaultUserDto"];
+                };
+            };
+        };
+    };
+    AuthController_claimDefaultUser: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuthUserDto"];
+                };
+            };
+            /** @description FORBIDDEN_ORIGIN: el header `Origin` no es el de la app. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description DEFAULT_USER_NOT_AVAILABLE: no hay usuario fijo disponible. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description TOO_MANY_ATTEMPTS: demasiados intentos desde esta IP; el header `Retry-After` dice cuántos segundos esperar. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    AuthController_logout: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Sesión cerrada. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN_ORIGIN: el header `Origin` no es el de la app. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    MeRecoveryCodeController_regenerate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecoveryCodeDto"];
+                };
+            };
+            /** @description UNAUTHENTICATED: no hay sesión. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description ALREADY_REGISTERED: el usuario ya tiene cuenta. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    AccountController_register: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RegisterDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RegisterResponseDto"];
+                };
+            };
+            /** @description VALIDATION_ERROR: el correo no es válido o la contraseña no tiene de 8 a 128 caracteres. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description UNAUTHENTICATED: no hay sesión. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description ALREADY_REGISTERED: el usuario ya tiene cuenta. EMAIL_TAKEN: otra cuenta usa ese correo (sin distinguir mayúsculas). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description TOO_MANY_ATTEMPTS: demasiados intentos; el header `Retry-After` dice cuántos segundos esperar. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    AccountController_login: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LoginDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuthUserDto"];
+                };
+            };
+            /** @description VALIDATION_ERROR: falta el correo o la contraseña. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description INVALID_CREDENTIALS: el correo o la contraseña no son correctos (mismo mensaje en ambos casos). */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description FORBIDDEN_ORIGIN: el header `Origin` no es el de la app. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description TOO_MANY_ATTEMPTS: demasiados intentos desde esta IP; el header `Retry-After` dice cuántos segundos esperar. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    AccountController_logoutAll: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Sesiones cerradas. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description UNAUTHENTICATED: no hay sesión. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    MeAccountController_changeEmail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChangeEmailDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MeDto"];
+                };
+            };
+            /** @description VALIDATION_ERROR: el correo no es válido o falta `currentPassword`. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description UNAUTHENTICATED: no hay sesión. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description WRONG_PASSWORD: la contraseña actual no es correcta. FORBIDDEN_ORIGIN: el header `Origin` no es el de la app. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description NOT_REGISTERED: el usuario es invitado; primero debe crear su cuenta. EMAIL_TAKEN: otra cuenta usa ese correo. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description TOO_MANY_ATTEMPTS: demasiados intentos; el header `Retry-After` dice cuántos segundos esperar. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    MeAccountController_changePassword: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChangePasswordDto"];
+            };
+        };
+        responses: {
+            /** @description Contraseña cambiada. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description VALIDATION_ERROR: falta `currentPassword` o la nueva no tiene de 8 a 128 caracteres. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description UNAUTHENTICATED: no hay sesión. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description WRONG_PASSWORD: la contraseña actual no es correcta. FORBIDDEN_ORIGIN: el header `Origin` no es el de la app. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description NOT_REGISTERED: el usuario es invitado; primero debe crear su cuenta. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description TOO_MANY_ATTEMPTS: demasiados intentos; el header `Retry-After` dice cuántos segundos esperar. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    AchievementsController_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AchievementsDto"];
                 };
             };
         };
@@ -3311,25 +4274,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ErrorResponseDto"];
-                };
-            };
-        };
-    };
-    AchievementsController_list: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AchievementsDto"];
                 };
             };
         };

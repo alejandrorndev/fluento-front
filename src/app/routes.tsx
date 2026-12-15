@@ -1,5 +1,8 @@
 import type { RouteObject } from 'react-router';
+import { CreateAccountPage } from '@/features/account/CreateAccountPage';
+import { LoginPage } from '@/features/account/LoginPage';
 import { AchievementsPage } from '@/features/achievements/AchievementsPage';
+import { AuthGate } from '@/features/auth/AuthGate';
 import { DashboardPage } from '@/features/dashboard/DashboardPage';
 import { DialoguePage } from '@/features/dialogues/DialoguePage';
 import { DialoguesPage } from '@/features/dialogues/DialoguesPage';
@@ -22,8 +25,15 @@ import { VocabularyPage } from '@/features/vocabulary/VocabularyPage';
 import { AppShell } from './shell/AppShell';
 
 export const routes: RouteObject[] = [
+  // Login (corte 15): pantalla completa, fuera del armazón y de la sesión.
+  { path: 'login', element: <LoginPage /> },
   {
-    element: <AppShell />,
+    // Sin sesión, el `AuthGate` muestra la Bienvenida en lugar del armazón (corte 14).
+    element: (
+      <AuthGate>
+        <AppShell />
+      </AuthGate>
+    ),
     children: [
       { index: true, element: <DashboardPage /> },
       { path: 'status', element: <HealthPage /> },
@@ -44,6 +54,7 @@ export const routes: RouteObject[] = [
       { path: 'pronunciation/:sessionId', element: <PronunciationSessionPage /> },
       { path: 'achievements', element: <AchievementsPage /> },
       { path: 'settings', element: <SettingsPage /> },
+      { path: 'account/create', element: <CreateAccountPage /> },
       { path: '*', element: <NotFoundPage /> },
     ],
   },

@@ -168,9 +168,12 @@ describe('AppShell', () => {
     await user.tab();
     expect(status).toHaveFocus();
     await user.tab();
+    const logout = within(sheet).getByRole('button', { name: 'Cerrar sesión' });
+    expect(logout).toHaveFocus();
+    await user.tab();
     expect(close).toHaveFocus();
     await user.tab({ shift: true });
-    expect(status).toHaveFocus();
+    expect(logout).toHaveFocus();
     expect(await screen.findByRole('group', { name: 'Tus estadísticas' })).toBeInTheDocument();
   });
 
