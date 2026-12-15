@@ -7,6 +7,7 @@ import { Chip, ChipGroupLabel, ChipRow } from '@/shared/ui/Chip';
 import { ErrorState } from '@/shared/ui/ErrorState';
 import { Skeleton } from '@/shared/ui/Skeleton';
 import type { DialogueCategory, DialogueSummaryDto } from './api';
+import { ContinueLink, ContinueSlot } from './ContinueLink';
 import { categoryIcons, categoryLabels, dialogueLevelNames } from './labels';
 import { useDialogues } from './queries';
 import { Stars } from './Stars';
@@ -137,8 +138,14 @@ function DialogueGroups({ dialogues }: { dialogues: DialogueSummaryDto[] }) {
           </h2>
           <ul className="grid gap-4 @xl:grid-cols-2 @5xl:grid-cols-3">
             {group.map((dialogue) => (
-              <li key={dialogue.slug} className="flex min-w-0">
+              <li key={dialogue.slug} className="relative flex min-w-0">
                 <DialogueCard dialogue={dialogue} />
+                {dialogue.activeRunId && (
+                  <ContinueLink
+                    to={`/dialogues/${dialogue.slug}?run=${dialogue.activeRunId}`}
+                    title={dialogue.title}
+                  />
+                )}
               </li>
             ))}
           </ul>
@@ -148,16 +155,20 @@ function DialogueGroups({ dialogues }: { dialogues: DialogueSummaryDto[] }) {
   );
 }
 
-/** "Pide un café, A1, Vida diaria, recomendado, 2 de 3 estrellas" (o "nuevo" si nunca se completó). */
+/**
+ * "Pide un café, A1, Vida diaria, recomendado, 2 de 3 estrellas" (o "nuevo" si nunca se completó),
+ * con ", partida en curso" si hay una que se puede continuar.
+ */
 function dialogueCardLabel(dialogue: DialogueSummaryDto) {
   const parts = [dialogue.title, dialogue.cefrLevel, categoryLabels[dialogue.category]];
   if (dialogue.recommended) parts.push('recomendado');
   parts.push(dialogue.bestStars === null ? 'nuevo' : `${dialogue.bestStars} de 3 estrellas`);
+  if (dialogue.activeRunId) parts.push('partida en curso');
   return parts.join(', ');
 }
 
 function DialogueCard({ dialogue }: { dialogue: DialogueSummaryDto }) {
-  const { character, recommended, bestStars, completions } = dialogue;
+  const { character, recommended, bestStars, completions, activeRunId } = dialogue;
   return (
     <Link
       to={`/dialogues/${dialogue.slug}`}
@@ -208,6 +219,7 @@ function DialogueCard({ dialogue }: { dialogue: DialogueSummaryDto }) {
             {completions === 1 ? 'Completado 1 vez' : `Completado ${completions} veces`}
           </span>
         )}
+        {activeRunId && <ContinueSlot />}
       </span>
     </Link>
   );

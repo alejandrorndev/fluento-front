@@ -1,23 +1,43 @@
-import type { GrammarExerciseDto, SubmitGrammarAttemptBody } from './api';
+import type { GrammarAnswerDto, GrammarExerciseDto, GrammarExerciseResultDto } from './api';
 
-/** Respuesta guardada en el navegador hasta enviar el intento. */
+/** Respuesta en curso del ejercicio en pantalla, antes de comprobarla. */
 export type LocalAnswer = { optionId: string } | { wordIds: string[] };
-export type LocalAnswers = Record<string, LocalAnswer>;
 
 /** Porcentaje para aprobar (`gameConfig.grammar.passPercent` del back). Solo se usa en textos. */
 export const PASS_PERCENT = 70;
 
-/** Cuerpo del envío, en el orden de los ejercicios; los que falten no se envían. */
-export function toSubmitBody(
+/** La respuesta está lista para comprobar: opción elegida, o todas las fichas puestas. */
+export function isAnswerComplete(
+  exercise: GrammarExerciseDto,
+  answer: LocalAnswer | undefined,
+): boolean {
+  if (!answer) return false;
+  if (exercise.type === 'choice') return 'optionId' in answer;
+  return 'wordIds' in answer && answer.wordIds.length === exercise.words.length;
+}
+
+/** Cuerpo de `POST /grammar/attempts/:id/answers`. */
+export function toAnswerBody(exerciseId: string, answer: LocalAnswer): GrammarAnswerDto {
+  return { exerciseId, ...answer };
+}
+
+/** Respuestas guardadas por ejercicio. */
+export function resultsById(
+  results: GrammarExerciseResultDto[],
+): Record<string, GrammarExerciseResultDto> {
+  return Object.fromEntries(results.map((result) => [result.exerciseId, result]));
+}
+
+/**
+ * Dónde retomar: el primer ejercicio sin respuesta guardada. Si ya están todos, el último (que
+ * muestra su corrección y "Ver resultado").
+ */
+export function resumeIndex(
   exercises: GrammarExerciseDto[],
-  answers: LocalAnswers,
-): SubmitGrammarAttemptBody {
-  return {
-    answers: exercises.flatMap((exercise) => {
-      const answer = answers[exercise.exerciseId];
-      return answer ? [{ exerciseId: exercise.exerciseId, ...answer }] : [];
-    }),
-  };
+  answered: Record<string, unknown>,
+): number {
+  const index = exercises.findIndex((exercise) => !(exercise.exerciseId in answered));
+  return index === -1 ? Math.max(0, exercises.length - 1) : index;
 }
 
 /** Frase con las palabras en el orden de `ids`. */

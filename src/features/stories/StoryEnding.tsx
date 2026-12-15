@@ -103,15 +103,12 @@ export function StoryEnding({ ending, result, story, rereading, onReread }: Stor
             </dt>
             <dd className="text-4xl font-extrabold">{questionPoints + summary.bonus}</dd>
             <dd className="text-sm font-semibold text-muted">
-              {pointsLabel(questionPoints)} de las preguntas
-              {summary.bonus > 0 && (
-                <>
-                  {' '}
-                  ·{' '}
-                  <span className="font-extrabold text-gold">+{summary.bonus} por final nuevo</span>
-                </>
-              )}
+              {pointsLabel(questionPoints)} {questionPoints === 1 ? 'ganado' : 'ganados'} en las
+              preguntas
             </dd>
+            {summary.bonus > 0 && (
+              <dd className="text-sm font-extrabold text-gold">+{summary.bonus} por final nuevo</dd>
+            )}
           </div>
           <div className="flex flex-col items-center gap-1 rounded-3xl border-2 border-border bg-success/10 p-4 text-center">
             <dt className="text-sm font-bold text-muted">

@@ -74,9 +74,14 @@ describe('sesión de estudio', () => {
     expect(progress()).toHaveTextContent('1 / 3 respondidos');
     expect(progress()).toHaveTextContent('Puntos: 10');
     expect(progress()).toHaveTextContent('Racha: 1');
-    // Totales del usuario tras la respuesta (420 de partida + 10).
+    // Totales del usuario tras la respuesta (420 de partida + 10 + 30 de bono diario).
     expect(within(result).getByText(/Tu total/)).toHaveTextContent(
-      'Tu total: 430 ⭐puntos · Nivel 3',
+      'Tu total: 460 ⭐puntos · Nivel 3',
+    );
+    // Primera respuesta del día (corte 5.1): la racha y el bono se avisan ya, no al terminar.
+    const toasts = screen.getByRole('region', { name: 'Avisos' });
+    expect(within(toasts).getByRole('status')).toHaveTextContent(
+      '¡Racha de 5 días! +30 bono diario',
     );
     expect(screen.getByRole('button', { name: 'Continuar' })).toHaveFocus();
     await user.keyboard('{Enter}');
@@ -119,9 +124,10 @@ describe('sesión de estudio', () => {
     await user.click(screen.getByRole('button', { name: 'Terminar sesión' }));
 
     expect(await screen.findByRole('heading', { name: '¡Sesión completada!' })).toBeInTheDocument();
-    // 20 de las respuestas + 30 de la primera sesión del día.
-    expect(screen.getByText('Puntos').nextSibling).toHaveTextContent('50');
-    expect(screen.getByText(/primera sesión del día/)).toHaveTextContent('+30');
+    // Solo los 20 de las respuestas: el bono diario ya llegó con la primera respuesta.
+    expect(screen.getByText('Puntos ganados').nextSibling).toHaveTextContent('20');
+    expect(screen.queryByText(/primera sesión del día/)).not.toBeInTheDocument();
+    expect(screen.getByText('5 días seguidos')).toBeInTheDocument();
     expect(screen.getByText('Aciertos').nextSibling).toHaveTextContent('2');
     expect(screen.getByText('Fallos').nextSibling).toHaveTextContent('1');
     expect(screen.getByText('Palabras nuevas').nextSibling).toHaveTextContent('1');
@@ -271,7 +277,7 @@ describe('sesión de estudio', () => {
     renderAt(`/study/${SESSION_ID}`);
 
     expect(await screen.findByRole('heading', { name: '¡Sesión completada!' })).toBeInTheDocument();
-    expect(screen.getByText('Puntos').nextSibling).toHaveTextContent('55');
+    expect(screen.getByText('Puntos ganados').nextSibling).toHaveTextContent('25');
     expect(
       within(screen.getByRole('list', { name: 'Palabras falladas' })).getByText('agenda'),
     ).toBeInTheDocument();

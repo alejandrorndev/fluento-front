@@ -3,10 +3,13 @@ import { Button } from '@/shared/ui/Button';
 import { ButtonLink } from '@/shared/ui/ButtonLink';
 import { Card } from '@/shared/ui/Card';
 import { ListeningErrorCode } from './api';
-import { useStartListeningSession } from './queries';
+import { useActiveListeningSessionId, useStartListeningSession } from './queries';
 import { VoiceGate } from './VoiceGate';
 
-/** `/listening`: cómo funciona Escuchar y "Empezar". Sin voz en inglés, explica qué hacer. */
+/**
+ * `/listening`: cómo funciona Escuchar y "Empezar". Con una sesión a medias, "Continuar" (y
+ * "Empezar otra", que la abandona). Sin voz en inglés, explica qué hacer.
+ */
 export function ListeningStartPage() {
   return (
     <section className="mx-auto flex w-full max-w-180 flex-col gap-6">
@@ -25,6 +28,7 @@ export function ListeningStartPage() {
 
 function StartCard() {
   const start = useStartListeningSession();
+  const activeSessionId = useActiveListeningSessionId();
   const begin = () => start.mutate();
   const notEnoughWords = start.error?.code === ListeningErrorCode.NotEnoughWords;
 
@@ -63,9 +67,26 @@ function StartCard() {
       ) : (
         <>
           {start.error && <AnswerErrorAlert error={start.error} onRetry={begin} />}
-          <Button onClick={begin} disabled={start.isPending} className="w-full text-lg sm:w-auto">
-            {start.isPending ? 'Preparando…' : 'Empezar'}
-          </Button>
+          {activeSessionId ? (
+            <>
+              <p className="font-bold text-primary">
+                <span aria-hidden="true">⏸️ </span>Tienes una sesión a medias: lo que ganaste ya es
+                tuyo.
+              </p>
+              <div className="flex w-full flex-col gap-3 sm:w-auto sm:flex-row-reverse">
+                <ButtonLink to={`/listening/${activeSessionId}`} className="text-lg">
+                  Continuar <span aria-hidden="true">→</span>
+                </ButtonLink>
+                <Button variant="secondary" onClick={begin} disabled={start.isPending}>
+                  {start.isPending ? 'Preparando…' : 'Empezar otra'}
+                </Button>
+              </div>
+            </>
+          ) : (
+            <Button onClick={begin} disabled={start.isPending} className="w-full text-lg sm:w-auto">
+              {start.isPending ? 'Preparando…' : 'Empezar'}
+            </Button>
+          )}
         </>
       )}
     </Card>

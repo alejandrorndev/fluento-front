@@ -49,3 +49,10 @@ export const qualityInfo: Record<
 
 /** "1 punto", "5 puntos". */
 export const pointsLabel = (points: number) => `${points} ${points === 1 ? 'punto' : 'puntos'}`;
+
+/**
+ * Puntos de una respuesta durante la partida. Ya están sumados a tu total (corte 5.1), así que se
+ * dicen ganados: "+5 puntos ganados", "+1 punto ganado"; sin puntos, "Sin puntos".
+ */
+export const earnedLabel = (points: number) =>
+  points > 0 ? `+${pointsLabel(points)} ${points === 1 ? 'ganado' : 'ganados'}` : 'Sin puntos';

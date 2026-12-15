@@ -27,13 +27,17 @@ describe('tarjeta "Pronunciar" del panel', () => {
   });
 
   it('usa el singular con una sesión y un ítem excelente', async () => {
-    renderDashboard({ pronunciation: { sessionsCompleted: 1, excellentTotal: 1 } });
+    renderDashboard({
+      pronunciation: { sessionsCompleted: 1, excellentTotal: 1, activeSessionId: null },
+    });
 
     expect(await card()).toHaveTextContent('1 sesión · 1 ítem excelente');
   });
 
   it('sin sesiones invita a practicar', async () => {
-    renderDashboard({ pronunciation: { sessionsCompleted: 0, excellentTotal: 0 } });
+    renderDashboard({
+      pronunciation: { sessionsCompleted: 0, excellentTotal: 0, activeSessionId: null },
+    });
 
     const region = await card();
     expect(region).toHaveTextContent('Escucha el modelo y dilo en voz alta.');

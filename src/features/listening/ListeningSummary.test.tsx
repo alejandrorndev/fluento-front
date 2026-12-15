@@ -112,6 +112,8 @@ describe('ListeningSummary', () => {
     expect(breakdown).toHaveTextContent('Dictados: 4/4');
     expect(screen.getByText('Aciertos').nextElementSibling).toHaveTextContent('10/10');
     expect(screen.getByText('Puntos ganados').nextElementSibling).toHaveTextContent('72');
+    // Los de los ítems ya se sumaron al responder; el bono va aparte.
+    expect(screen.getByText('62 puntos ganados en los ítems')).toBeInTheDocument();
     expect(screen.getByText('+10 por sesión perfecta')).toBeInTheDocument();
     expect(screen.getByRole('region', { name: /¡Logro desbloqueado!/ })).toHaveTextContent(
       'Oído fino',
@@ -126,6 +128,7 @@ describe('ListeningSummary', () => {
     expect(screen.getByRole('heading', { level: 1, name: '¡Sesión terminada!' })).toBeVisible();
     expect(screen.queryByText(/sesión perfecta/i)).toBeNull();
     expect(screen.getByText('Puntos ganados').nextElementSibling).toHaveTextContent('13');
+    expect(screen.getByText('13 puntos ganados en los ítems')).toBeInTheDocument();
     const breakdown = screen.getByRole('list', { name: 'Aciertos por tipo' });
     expect(breakdown).toHaveTextContent('Elegir lo que oíste: 1/3');
     expect(breakdown).toHaveTextContent('Dictados: 1/2');

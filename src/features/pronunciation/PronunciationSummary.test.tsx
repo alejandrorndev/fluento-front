@@ -99,6 +99,7 @@ describe('PronunciationSummary', () => {
 
     const total = screen.getByText('Puntos ganados').parentElement as HTMLElement;
     expect(total).toHaveTextContent('7');
+    expect(total).toHaveTextContent('Sumados en cada intento.');
     expect(screen.queryByRole('note')).not.toBeInTheDocument();
     expect(screen.queryByText(/Logro desbloqueado/)).not.toBeInTheDocument();
   });

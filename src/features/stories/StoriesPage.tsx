@@ -1,4 +1,5 @@
 import { Link } from 'react-router';
+import { ContinueLink, ContinueSlot } from '@/features/dialogues/ContinueLink';
 import { dialogueLevelNames } from '@/features/dialogues/labels';
 import { levelColorClasses } from '@/features/vocabulary/labels';
 import type { CefrLevel } from '@/features/vocabulary/api';
@@ -96,8 +97,14 @@ function StoryGroups({ stories }: { stories: StorySummaryDto[] }) {
           </h2>
           <ul className="grid gap-4 @xl:grid-cols-2 @5xl:grid-cols-3">
             {group.map((story) => (
-              <li key={story.slug} className="flex min-w-0">
+              <li key={story.slug} className="relative flex min-w-0">
                 <StoryCard story={story} />
+                {story.activeRunId && (
+                  <ContinueLink
+                    to={`/stories/${story.slug}?run=${story.activeRunId}`}
+                    title={story.title}
+                  />
+                )}
               </li>
             ))}
           </ul>
@@ -110,12 +117,16 @@ function StoryGroups({ stories }: { stories: StorySummaryDto[] }) {
 const allEndingsFound = (story: StorySummaryDto) =>
   story.endingsTotal > 0 && story.endingsFound >= story.endingsTotal;
 
-/** "El portátil perdido, A2, recomendada, 1 de 4 finales" (y "todos descubiertos" al completarla). */
+/**
+ * "El portátil perdido, A2, recomendada, 1 de 4 finales" (y "todos descubiertos" al completarla,
+ * "lectura en curso" si hay una que se puede continuar).
+ */
 function storyCardLabel(story: StorySummaryDto) {
   const parts = [story.title, story.cefrLevel];
   if (story.recommended) parts.push('recomendada');
   parts.push(`${story.endingsFound} de ${story.endingsTotal} finales`);
   if (allEndingsFound(story)) parts.push('todos descubiertos');
+  if (story.activeRunId) parts.push('lectura en curso');
   return parts.join(', ');
 }
 
@@ -170,12 +181,14 @@ function StoryCard({ story }: { story: StorySummaryDto }) {
             <span aria-hidden="true">🗝️ </span>¡Todos!
           </span>
         ) : (
-          endingsFound === 0 && (
+          endingsFound === 0 &&
+          !story.activeRunId && (
             <span className="rounded-full bg-primary/10 px-2.5 py-0.5 text-sm font-extrabold text-primary">
               Nueva
             </span>
           )
         )}
+        {story.activeRunId && <ContinueSlot />}
       </span>
     </Link>
   );

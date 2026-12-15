@@ -8,6 +8,7 @@ import type {
   SurvivalStatusDto,
 } from '@/features/survival/api';
 import { apiUrl } from '@/test/server';
+import { progressFixture } from './progress';
 import { defaultSurvivalStatus } from './survival-status';
 
 export { defaultSurvivalStatus, survivalStatusResolver } from './survival-status';
@@ -93,6 +94,8 @@ type SurvivalApiOptions = Partial<Omit<SurvivalStatusDto, 'openRunId'>> & {
   words?: PoolWord[];
   /** Logros que desbloquea terminar la partida (`newAchievements`, corte 9). */
   newAchievements?: AchievementDto[];
+  /** Racha que avanza con la primera respuesta (corte 5.1): `progress.streakExtended` y el bono diario. */
+  streakOnFirstAnswer?: { currentStreak: number; dailyBonus: number };
 };
 
 /**
@@ -104,12 +107,15 @@ export function createSurvivalApi({
   openRun = false,
   words = survivalWords,
   newAchievements = [],
+  streakOnFirstAnswer,
   ...statusOverrides
 }: SurvivalApiOptions = {}) {
   const status: SurvivalStatusDto = { ...defaultSurvivalStatus, ...statusOverrides };
   let run: SurvivalRunDto | null = null;
   let used = 0;
   const answerBodies: SurvivalAnswerBody[] = [];
+  let totalPoints = 400;
+  let answersScored = 0;
 
   function newRun(id: string): SurvivalRunDto {
     used = 1;
@@ -160,10 +166,15 @@ export function createSurvivalApi({
       exercise.type === 'choice'
         ? body.answer === `${exercise.exerciseId}-ok`
         : body.answer.trim().toLowerCase() === word.term;
+    // Corte 5.1: cada acierto acredita sus puntos al momento; `pointsAwarded` es lo de la partida.
+    const credited = correct ? POINTS_PER_CORRECT : 0;
+    totalPoints += credited;
+    answersScored += 1;
     run = {
       ...run,
       lives: correct ? run.lives : run.lives - 1,
       score: correct ? run.score + 1 : run.score,
+      pointsAwarded: run.pointsAwarded + credited,
     };
     let isNewRecord = false;
     if (run.lives === 0) isNewRecord = finish('lost');
@@ -172,6 +183,16 @@ export function createSurvivalApi({
       run = { ...run, exercise: exerciseFor(words, used) };
       used += 1;
     }
+    const streak = streakOnFirstAnswer && answersScored === 1 ? streakOnFirstAnswer : null;
+    const progress = progressFixture({
+      pointsAwarded: credited,
+      dailyBonus: streak?.dailyBonus ?? 0,
+      totalPoints,
+      gameLevel: 3,
+      currentStreak: streak?.currentStreak ?? 3,
+      streakExtended: streak !== null,
+      newAchievements: run.status === 'finished' ? newAchievements : [],
+    });
     return {
       correct,
       correctAnswer: {
@@ -186,7 +207,8 @@ export function createSurvivalApi({
       pointsAwarded: run.pointsAwarded,
       isNewRecord,
       nextExercise: run.exercise,
-      newAchievements: run.status === 'finished' ? newAchievements : [],
+      newAchievements: progress.newAchievements,
+      progress,
     };
   }
 
@@ -225,7 +247,14 @@ export function createSurvivalApi({
         return errorBody(409, 'SURVIVAL_RUN_FINISHED', 'La partida ya terminó.');
       }
       finish('abandoned');
-      return HttpResponse.json({ ...run, newAchievements });
+      // Corte 5.1: los puntos ya se acreditaron; terminar solo registra el récord y los logros.
+      const progress = progressFixture({
+        pointsAwarded: 0,
+        totalPoints,
+        gameLevel: 3,
+        newAchievements,
+      });
+      return HttpResponse.json({ ...run, newAchievements, progress });
     }),
   ];
 

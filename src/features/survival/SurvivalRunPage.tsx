@@ -166,6 +166,7 @@ function RunView({ run, reload }: RunViewProps) {
         maxLives={run.maxLives}
         score={run.score}
         bestScore={run.bestScore}
+        points={run.pointsAwarded}
         onEnd={run.status === 'open' ? () => setConfirming(true) : null}
       />
       {content}

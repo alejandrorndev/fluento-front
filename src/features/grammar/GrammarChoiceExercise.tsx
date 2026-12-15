@@ -21,7 +21,7 @@ function isTypingTarget(target: EventTarget | null): boolean {
 
 /**
  * Completar el hueco: frase con el hueco (que muestra la opción elegida) y 4 botones grandes.
- * Las teclas 1–4 eligen; elegir no corrige: la corrección llega al final.
+ * Las teclas 1–4 eligen; "Comprobar" (o Enter) corrige y guarda la respuesta.
  */
 export function GrammarChoiceExercise({
   exercise,

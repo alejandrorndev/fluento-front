@@ -1,9 +1,7 @@
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router';
-import { useAchievementsReceived } from '@/features/achievements/queries';
-import { invalidateDashboard } from '@/features/dashboard/queries';
-import { invalidateStats } from '@/features/gamification/queries';
 import type { ApiError } from '@/shared/api/api-error';
+import { useProgressUpdate } from '@/shared/progress/use-progress-update';
 import {
   abandonSurvivalRun,
   fetchSurvivalRun,
@@ -17,23 +15,13 @@ import {
   type SurvivalRunDto,
   type SurvivalStatusDto,
 } from './api';
-import { applySurvivalAnswer } from './survival-state';
+import { applySurvivalAnswer, runOf } from './survival-state';
 
 export const survivalStatusQueryKey = ['survival'] as const;
 export const survivalRunQueryKey = (id: string) => ['survival-run', id] as const;
 
 function invalidateSurvivalStatus(queryClient: QueryClient): Promise<void> {
   return queryClient.invalidateQueries({ queryKey: survivalStatusQueryKey });
-}
-
-/**
- * Al terminar una partida el back suma los puntos y quizá cambia el récord:
- * cambian los totales, el panel y el estado de Supervivencia (récord y partida abierta).
- */
-function invalidateAfterRun(queryClient: QueryClient) {
-  void invalidateStats(queryClient);
-  void invalidateDashboard(queryClient);
-  void invalidateSurvivalStatus(queryClient);
 }
 
 /** Desbloqueo, récord y partida abierta. */
@@ -75,32 +63,39 @@ export function useStartSurvivalRun() {
   });
 }
 
-/** La respuesta que termina la partida puede traer logros (`newAchievements`): se avisan con un toast. */
+/**
+ * Cada respuesta acredita sus puntos al momento (corte 5.1): `progress` pone al día los totales y el
+ * panel y avisa la racha y los logros, que pueden llegar en cualquier respuesta. Al terminar la
+ * partida cambia además el estado de Supervivencia (récord y partida abierta).
+ */
 export function useSubmitSurvivalAnswer(runId: string) {
   const queryClient = useQueryClient();
-  const achievementsReceived = useAchievementsReceived();
+  const progressUpdate = useProgressUpdate();
   return useMutation<SurvivalAnswerResultDto, ApiError, SurvivalAnswerBody>({
     mutationFn: (body) => submitSurvivalAnswer(runId, body),
     onSuccess: (result) => {
       queryClient.setQueryData<SurvivalRunDto>(survivalRunQueryKey(runId), (run) =>
         run ? applySurvivalAnswer(run, result) : run,
       );
-      if (result.finished) invalidateAfterRun(queryClient);
-      achievementsReceived(result.newAchievements ?? []);
+      progressUpdate(result.progress);
+      if (result.finished) void invalidateSurvivalStatus(queryClient);
     },
   });
 }
 
-/** Terminar la partida a mano también evalúa logros: se avisan con un toast. */
+/**
+ * Terminar la partida a mano no suma puntos (ya se sumaron), pero registra el récord y evalúa
+ * logros: `progress` los avisa con un toast y cambia el estado de Supervivencia.
+ */
 export function useAbandonSurvivalRun(runId: string) {
   const queryClient = useQueryClient();
-  const achievementsReceived = useAchievementsReceived();
+  const progressUpdate = useProgressUpdate();
   return useMutation<SurvivalAbandonResultDto, ApiError, void>({
     mutationFn: () => abandonSurvivalRun(runId),
-    onSuccess: ({ newAchievements = [], ...run }) => {
-      queryClient.setQueryData<SurvivalRunDto>(survivalRunQueryKey(runId), run);
-      invalidateAfterRun(queryClient);
-      achievementsReceived(newAchievements);
+    onSuccess: (result) => {
+      queryClient.setQueryData<SurvivalRunDto>(survivalRunQueryKey(runId), runOf(result));
+      progressUpdate(result.progress);
+      void invalidateSurvivalStatus(queryClient);
     },
   });
 }

@@ -1,11 +1,13 @@
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { http } from 'msw';
 import { routes } from '@/app/routes';
 import { PRIVACY_NOTICE_KEY } from '@/shared/speech/MicButton';
 import { achievement } from '@/test/fixtures/achievements';
+import { dashboardResolver, defaultDashboardPronunciation } from '@/test/fixtures/dashboard';
 import { createPronunciationApi, PRONUNCIATION_SESSION_ID } from '@/test/fixtures/pronunciation';
 import { renderWithProviders } from '@/test/render';
-import { server } from '@/test/server';
+import { apiUrl, server } from '@/test/server';
 import {
   installSpeechRecognition,
   installSpeechSynthesisMock,
@@ -91,6 +93,30 @@ describe('Pronunciar: práctica', () => {
     expect(screen.getByText('Ítem 2 de 3')).toBeInTheDocument();
     expect(screen.queryByRole('region', { name: '¡Excelente!' })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Dilo' })).toBeInTheDocument();
+  });
+
+  it('cada intento suma sus puntos al momento, solo lo que mejora, y avisa la racha', async () => {
+    setupApi({ streakOnFirstAttempt: { currentStreak: 5, dailyBonus: 5 } });
+    const user = userEvent.setup();
+    const { queryClient } = renderAt('/pronunciation');
+    await user.click(await screen.findByRole('button', { name: 'Empezar' }));
+    await screen.findByRole('heading', { name: 'schedule' }, slow);
+    const invalidate = jest.spyOn(queryClient, 'invalidateQueries');
+
+    // 0 de 1 palabras: "retry", sin puntos.
+    await say(user, 'Dilo', ['nothing']);
+    expect(await result()).not.toHaveTextContent('ganado');
+    const toasts = within(screen.getByRole('region', { name: 'Avisos' }));
+    expect(await toasts.findByText('¡Racha de 5 días!')).toBeInTheDocument();
+    expect(toasts.getByText('+5 bono diario')).toBeInTheDocument();
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ['me', 'stats'] });
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ['dashboard'] });
+
+    // Mejora a "excelente": gana sus 5 puntos.
+    await user.click(screen.getByRole('button', { name: 'Intentar de nuevo (quedan 2)' }));
+    recognition.last().say(['schedule']);
+    const region = await screen.findByRole('region', { name: /Excelente/ });
+    expect(region).toHaveTextContent('+5 puntos ganados');
   });
 
   it('un resultado "bien" colorea las palabras con su equivalente de texto y "retry" pide repetir', async () => {
@@ -183,6 +209,41 @@ describe('Pronunciar: práctica', () => {
     expect(screen.getByRole('button', { name: 'Otra práctica' })).toBeVisible();
     expect(screen.getByRole('link', { name: 'Volver al panel' })).toHaveAttribute('href', '/');
     expect(screen.getByRole('heading', { name: '¡Logro desbloqueado!' })).toBeInTheDocument();
+  });
+
+  it('con una sesión a medias, la página de inicio ofrece "Continuar" sin crear otra', async () => {
+    server.use(
+      http.get(
+        apiUrl('/dashboard'),
+        dashboardResolver({
+          pronunciation: {
+            ...defaultDashboardPronunciation,
+            activeSessionId: PRONUNCIATION_SESSION_ID,
+          },
+        }),
+      ),
+    );
+    const api = setupApi({ existingSession: true });
+    api.attempt({ itemId: 'pi-1', alternatives: ['schedule'] });
+    const user = userEvent.setup();
+    const { router } = renderAt('/pronunciation');
+
+    expect(await screen.findByText(/Tienes una sesión a medias/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Empezar' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Empezar otra' })).toBeInTheDocument();
+    await user.click(screen.getByRole('link', { name: 'Continuar' }));
+
+    expect(router.state.location.pathname).toBe(`/pronunciation/${PRONUNCIATION_SESSION_ID}`);
+    expect(await screen.findByRole('heading', { name: 'meeting' })).toBeInTheDocument();
+    expect(api.attemptBodies).toHaveLength(0);
+  });
+
+  it('sin sesión a medias la página de inicio solo ofrece "Empezar"', async () => {
+    setupApi();
+    renderAt('/pronunciation');
+
+    expect(await screen.findByRole('button', { name: 'Empezar' })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Continuar' })).not.toBeInTheDocument();
   });
 
   it('retoma la sesión en el primer ítem sin trabajar', async () => {

@@ -1,5 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { http } from 'msw';
 import { routes } from '@/app/routes';
 import { MOBILE_TAB_COUNT, NAV_ITEMS } from '@/app/shell/nav-items';
 import {
@@ -9,8 +10,9 @@ import {
   listeningAchievement,
   serverSession,
 } from '@/test/fixtures/listening';
+import { dashboardResolver, defaultDashboardListening } from '@/test/fixtures/dashboard';
 import { renderWithProviders } from '@/test/render';
-import { server } from '@/test/server';
+import { apiUrl, server } from '@/test/server';
 import {
   fakeVoice,
   installSpeechSynthesisMock,
@@ -89,7 +91,7 @@ describe('escuchar: elegir lo que se oyó', () => {
 
     const status = await feedback();
     expect(status).toHaveTextContent('¡Correcto!');
-    expect(status).toHaveTextContent('+5 puntos');
+    expect(status).toHaveTextContent('+5 puntos ganados');
     expect(status).toHaveTextContent('Sonó: apple');
     expect(api.answersSent).toEqual([{ itemId: 'item-1', optionId: 'opt-c' }]);
     expect(screen.getByRole('progressbar', { name: 'Ítems respondidos' })).toHaveAttribute(
@@ -159,8 +161,9 @@ describe('escuchar: dictado', () => {
       '1 de 2',
     );
     expect(
-      within(screen.getByRole('region', { name: 'Progreso de la sesión' })).getByText('Puntos:')
-        .parentElement,
+      within(screen.getByRole('region', { name: 'Progreso de la sesión' })).getByText(
+        'Puntos ganados:',
+      ).parentElement,
     ).toHaveTextContent('5');
     await waitFor(() => expect(spoken(tts)).toEqual(['thank you']));
   });
@@ -176,7 +179,7 @@ describe('escuchar: dictado', () => {
 
     const status = await feedback();
     expect(status).toHaveTextContent('¡Correcto!');
-    expect(status).toHaveTextContent('+8 puntos');
+    expect(status).toHaveTextContent('+8 puntos ganados');
     expect(status).toHaveTextContent('Sonó: thank you');
     expect(status).not.toHaveTextContent('Escribiste');
     expect(api.answersSent).toEqual([{ itemId: 'item-2', text: 'Thank you' }]);
@@ -192,7 +195,7 @@ describe('escuchar: dictado', () => {
 
     const status = await feedback();
     expect(status).toHaveTextContent('¡Casi perfecto!');
-    expect(status).toHaveTextContent('+8 puntos');
+    expect(status).toHaveTextContent('+8 puntos ganados');
     expect(status).toHaveTextContent('Casi: revisa la ortografía.');
     expect(status).toHaveTextContent('Escribiste: thank yo');
   });
@@ -307,6 +310,77 @@ describe('escuchar: errores y estados', () => {
     expect(screen.getByText(/ninguna voz en inglés/)).toBeInTheDocument();
     expect(screen.queryByRole('region', { name: 'Elige lo que oíste' })).not.toBeInTheDocument();
     expect(tts.speak).not.toHaveBeenCalled();
+  });
+});
+
+describe('escuchar: progreso continuo (corte 5.1)', () => {
+  /** El panel dice que hay una sesión a medias. */
+  const withActiveSession = (activeSessionId: string | null) =>
+    server.use(
+      http.get(
+        apiUrl('/dashboard'),
+        dashboardResolver({ listening: { ...defaultDashboardListening, activeSessionId } }),
+      ),
+    );
+
+  it('cada respuesta suma sus puntos al momento: pone al día los totales y avisa la racha', async () => {
+    setupApi({ streakOnFirstAnswer: { currentStreak: 6, dailyBonus: 5 } });
+    const user = userEvent.setup();
+    const { queryClient } = renderAt('/listening');
+    await startSession(user);
+    const invalidate = jest.spyOn(queryClient, 'invalidateQueries');
+
+    await user.keyboard('3');
+
+    expect(await feedback()).toHaveTextContent('+5 puntos ganados');
+    const toasts = within(screen.getByRole('region', { name: 'Avisos' }));
+    expect(await toasts.findByText('¡Racha de 6 días!')).toBeInTheDocument();
+    expect(toasts.getByText('+5 bono diario')).toBeInTheDocument();
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ['me', 'stats'] });
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ['dashboard'] });
+    expect(
+      within(screen.getByRole('region', { name: 'Progreso de la sesión' })).getByText(
+        'Puntos ganados:',
+      ).parentElement,
+    ).toHaveTextContent('5');
+  });
+
+  it('con una sesión a medias, "Continuar" la retoma sin crear otra', async () => {
+    withActiveSession(LISTENING_SESSION_ID);
+    const api = setupApi({ sessions: [chooseAnswered()] });
+    const user = userEvent.setup();
+    const { router } = renderAt('/listening');
+
+    expect(await screen.findByText(/Tienes una sesión a medias/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Empezar' })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('link', { name: 'Continuar' }));
+
+    expect(router.state.location.pathname).toBe(`/listening/${LISTENING_SESSION_ID}`);
+    expect(await dictationInput()).toBeInTheDocument();
+    expect(api.created()).toBe(0);
+  });
+
+  it('"Empezar otra" abandona la sesión a medias y crea una nueva', async () => {
+    withActiveSession(LISTENING_SESSION_ID);
+    const api = setupApi({ sessions: [chooseAnswered()] });
+    const user = userEvent.setup();
+    const { router } = renderAt('/listening');
+
+    await user.click(await screen.findByRole('button', { name: 'Empezar otra' }));
+
+    expect(await chooseRegion()).toBeInTheDocument();
+    expect(api.created()).toBe(1);
+    expect(router.state.location.pathname).toBe('/listening/listening-new-1');
+  });
+
+  it('sin sesión a medias solo ofrece "Empezar"', async () => {
+    withActiveSession(null);
+    setupApi();
+    renderAt('/listening');
+
+    expect(await screen.findByRole('button', { name: 'Empezar' })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Continuar' })).not.toBeInTheDocument();
+    expect(screen.queryByText(/sesión a medias/)).not.toBeInTheDocument();
   });
 });
 

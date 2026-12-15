@@ -1,9 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router';
-import { useAchievementsReceived } from '@/features/achievements/queries';
-import { invalidateDashboard } from '@/features/dashboard/queries';
-import { invalidateStats } from '@/features/gamification/queries';
+import { invalidateDashboard, useDashboard } from '@/features/dashboard/queries';
 import type { ApiError } from '@/shared/api/api-error';
+import { useProgressUpdate } from '@/shared/progress/use-progress-update';
 import {
   completePronunciationSession,
   fetchPronunciationSession,
@@ -33,7 +32,16 @@ export function usePronunciationSession(id: string) {
   });
 }
 
-/** Crea una sesión y navega a ella. */
+/**
+ * Sesión a medias del usuario, para "Continuar" en `/pronunciation` (corte 5.1). Sale del panel
+ * (`dashboard.pronunciation.activeSessionId`); `null` si no hay o mientras carga.
+ */
+export function useActivePronunciationSessionId(): string | null {
+  const dashboard = useDashboard();
+  return dashboard.data?.pronunciation.activeSessionId ?? null;
+}
+
+/** Crea una sesión (la activa anterior queda abandonada) y navega a ella. El panel cambia de sesión a medias. */
 export function useStartPronunciationSession() {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
@@ -41,13 +49,19 @@ export function useStartPronunciationSession() {
     mutationFn: startPronunciationSession,
     onSuccess: (session) => {
       queryClient.setQueryData(pronunciationSessionQueryKey(session.id), session);
+      void invalidateDashboard(queryClient);
       void navigate(`/pronunciation/${session.id}`);
     },
   });
 }
 
+/**
+ * Envía un intento. Sus puntos (los del ítem la primera vez o lo que mejoró) se suman al total al
+ * momento (corte 5.1): `progress` pone al día los totales y el panel y avisa la racha y los logros.
+ */
 export function useSubmitPronunciationAttempt(sessionId: string) {
   const queryClient = useQueryClient();
+  const progressUpdate = useProgressUpdate();
   return useMutation<PronunciationAttemptResultDto, ApiError, CreatePronunciationAttemptDto>({
     mutationFn: (body) => submitPronunciationAttempt(sessionId, body),
     onSuccess: (result) => {
@@ -55,6 +69,7 @@ export function useSubmitPronunciationAttempt(sessionId: string) {
         pronunciationSessionQueryKey(sessionId),
         (session) => (session ? applyAttempt(session, result) : session),
       );
+      progressUpdate(result.progress);
     },
   });
 }
@@ -74,22 +89,20 @@ export function useSkipPronunciationItem(sessionId: string) {
 
 /**
  * Termina la sesión y devuelve el resumen (el back no lo guarda en la sesión: quien llama lo
- * conserva para mostrarlo). El back suma los puntos (con el tope diario), así que cambian los totales y
- * el panel; los logros ganados se avisan con un toast.
+ * conserva para mostrarlo). Los puntos ya se sumaron en cada intento y Pronunciar no tiene bono
+ * (corte 5.1); `progress` pone al día los totales y el panel y avisa los logros.
  */
 export function useCompletePronunciationSession(sessionId: string) {
   const queryClient = useQueryClient();
-  const achievementsReceived = useAchievementsReceived();
+  const progressUpdate = useProgressUpdate();
   return useMutation<PronunciationCompleteResultDto, ApiError, void>({
     mutationFn: () => completePronunciationSession(sessionId),
-    onSuccess: ({ newAchievements = [] }) => {
+    onSuccess: (result) => {
       queryClient.setQueryData<PronunciationSessionDto>(
         pronunciationSessionQueryKey(sessionId),
         (session) => (session ? { ...session, status: 'completed' } : session),
       );
-      void invalidateStats(queryClient);
-      void invalidateDashboard(queryClient);
-      achievementsReceived(newAchievements);
+      progressUpdate(result.progress);
     },
   });
 }

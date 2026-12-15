@@ -17,7 +17,8 @@ type DialogueSummaryProps = {
 const titles = ['¡Diálogo completado!', '¡Diálogo completado!', '¡Muy bien!', '¡Perfecto!'];
 
 /**
- * Resumen al terminar: estrellas (aparecen una a una si se permiten animaciones), puntos y bono,
+ * Resumen al terminar: estrellas (aparecen una a una si se permiten animaciones), puntos (los de
+ * los turnos, ya sumados en cada turno, y aparte el bono de completarlo),
  * cuántas respuestas fueron mejores, aceptables o no adecuadas, logros ganados y qué hacer ahora.
  */
 export function DialogueSummary({
@@ -71,17 +72,14 @@ export function DialogueSummary({
           </dt>
           <dd className="text-4xl font-extrabold">{total}</dd>
           <dd className="text-sm font-semibold text-muted">
-            {pointsLabel(summary.points)} de los turnos
-            {summary.bonus > 0 && (
-              <>
-                {' '}
-                ·{' '}
-                <span className="font-extrabold text-gold">
-                  +{summary.bonus} de bono por la primera vez
-                </span>
-              </>
-            )}
+            {pointsLabel(summary.points)} {summary.points === 1 ? 'ganado' : 'ganados'} en los
+            turnos
           </dd>
+          {summary.bonus > 0 && (
+            <dd className="text-sm font-extrabold text-gold">
+              +{summary.bonus} de bono por completarlo la primera vez
+            </dd>
+          )}
         </div>
         {counts.map(({ quality, value }) => (
           <div

@@ -25,20 +25,23 @@ async function renderCompleted(game: Partial<UserGameState>) {
   return api;
 }
 
-const points = () => screen.getByText('Puntos').nextSibling;
+const points = () => screen.getByText('Puntos ganados').nextSibling;
 const levelProgress = () => screen.findByRole('region', { name: 'Progreso de nivel' });
 
 describe('resumen de sesión: juego', () => {
-  it('primera sesión del día: bono aparte, racha que sube y barra de nivel', async () => {
+  it('muestra los puntos ganados al responder, la racha actual y la barra de nivel', async () => {
+    // Primera actividad del día: la racha (4 → 5) y el bono (+30) llegaron con la primera respuesta.
     await renderCompleted({ totalPoints: 420, currentStreak: 4, longestStreak: 9 });
 
-    expect(points()).toHaveTextContent('65');
-    expect(screen.getByText(/primera sesión del día/)).toHaveTextContent('+30 ⭐puntos');
+    expect(points()).toHaveTextContent('35');
+    expect(screen.queryByText(/primera sesión del día/)).not.toBeInTheDocument();
     expect(screen.getByText('5 días seguidos')).toBeInTheDocument();
-    expect(screen.getByText('¡Tu racha sigue creciendo! Vuelve mañana.')).toBeInTheDocument();
+    expect(
+      screen.getByText('Tu racha cuenta con tu primera respuesta de cada día. ¡Vuelve mañana!'),
+    ).toBeInTheDocument();
     expect(screen.queryByText(/Subiste al nivel/)).not.toBeInTheDocument();
 
-    // 420 + 65 = 485: nivel 3 (400–900).
+    // 420 + 35 + 30 = 485: nivel 3 (400–900).
     const level = await levelProgress();
     expect(within(level).getByText('Nivel 3')).toBeInTheDocument();
     const bar = within(level).getByRole('progressbar', { name: 'Puntos para el nivel 4' });
@@ -50,18 +53,16 @@ describe('resumen de sesión: juego', () => {
     );
   });
 
-  it('otra sesión el mismo día: sin bono y la racha se mantiene', async () => {
+  it('otra sesión el mismo día: los mismos puntos y la racha igual', async () => {
     await renderCompleted({ totalPoints: 420, currentStreak: 4, studiedToday: true });
 
     expect(points()).toHaveTextContent('35');
-    expect(screen.queryByText(/primera sesión del día/)).not.toBeInTheDocument();
     expect(screen.getByText('4 días seguidos')).toBeInTheDocument();
-    expect(screen.getByText('Ya estudiaste hoy: tu racha está a salvo.')).toBeInTheDocument();
   });
 
-  it('al cruzar el umbral muestra "¡Subiste al nivel N!"', async () => {
-    // 80 + 35 + 30 = 145: del nivel 1 al 2.
-    await renderCompleted({ totalPoints: 80, currentStreak: 1, longestStreak: 3 });
+  it('al cruzar el umbral con los puntos de la sesión muestra "¡Subiste al nivel N!"', async () => {
+    // 80 + 35 = 115: del nivel 1 al 2.
+    await renderCompleted({ totalPoints: 80, currentStreak: 1, studiedToday: true });
 
     expect(screen.getByRole('heading', { name: '¡Subiste al nivel 2!' })).toBeInTheDocument();
     expect(within(await levelProgress()).getByText('Nivel 2')).toBeInTheDocument();
@@ -73,40 +74,13 @@ describe('resumen de sesión: juego', () => {
     expect(screen.queryByRole('heading', { name: /Subiste al nivel/ })).not.toBeInTheDocument();
   });
 
-  it('con la racha rota empieza una racha nueva', async () => {
+  it('la racha de un día va en singular', async () => {
     await renderCompleted({ currentStreak: 0, longestStreak: 6 });
 
     expect(screen.getByText('1 día seguido')).toBeInTheDocument();
-    expect(
-      screen.getByText('¡Empezaste una racha nueva! Vuelve mañana para mantenerla.'),
-    ).toBeInTheDocument();
   });
 
-  it('al superar el récord lo celebra (isNewStreakRecord)', async () => {
-    await renderCompleted({ currentStreak: 9, longestStreak: 9 });
-
-    expect(screen.getByText('10 días seguidos')).toBeInTheDocument();
-    expect(screen.getByText('¡Nuevo récord de racha!')).toBeInTheDocument();
-  });
-
-  it('empatar el récord no es un récord nuevo', async () => {
-    await renderCompleted({ currentStreak: 8, longestStreak: 9 });
-
-    expect(screen.getByText('9 días seguidos')).toBeInTheDocument();
-    expect(screen.getByText('¡Tu racha sigue creciendo! Vuelve mañana.')).toBeInTheDocument();
-    expect(screen.queryByText('¡Nuevo récord de racha!')).not.toBeInTheDocument();
-  });
-
-  it('la primera racha de todas lo dice', async () => {
-    await renderCompleted({ currentStreak: 0, longestStreak: 0 });
-
-    expect(screen.getByText('1 día seguido')).toBeInTheDocument();
-    expect(
-      screen.getByText('¡Empezaste tu primera racha! Vuelve mañana para mantenerla.'),
-    ).toBeInTheDocument();
-  });
-
-  it('al completar desde la sesión la barra muestra los totales con el bono', async () => {
+  it('al completar desde la sesión la barra muestra los totales al día', async () => {
     const api = createStudyApi({ totalPoints: 420 });
     server.use(...api.handlers);
     api.answerInOrder([true, true, true]);

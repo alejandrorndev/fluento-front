@@ -7,6 +7,7 @@ import { Button } from '@/shared/ui/Button';
 import { ButtonLink } from '@/shared/ui/ButtonLink';
 import type { ListeningItemDto, ListeningSummaryDto } from './api';
 import { useStartListeningSession } from './queries';
+import { pointsLabel } from './session-state';
 
 type ListeningSummaryProps = {
   summary: ListeningSummaryDto;
@@ -34,8 +35,8 @@ function missedItems(items: ListeningItemDto[]) {
 }
 
 /**
- * Resumen: aciertos n/10, el desglose entre "elegir lo que oíste" y dictado, puntos con el bono
- * de sesión perfecta, logros ganados, lo que se escapó (con 🔊 para oírlo otra vez) y qué hacer.
+ * Resumen: aciertos n/10, el desglose entre "elegir lo que oíste" y dictado, puntos (los de los
+ * ítems, ya sumados al responder, y aparte el bono de sesión perfecta), logros ganados, lo que se escapó (con 🔊 para oírlo otra vez) y qué hacer.
  */
 export function ListeningSummary({ summary, newAchievements = [], items }: ListeningSummaryProps) {
   const headingRef = useFocusOnMount<HTMLHeadingElement>();
@@ -107,6 +108,9 @@ export function ListeningSummary({ summary, newAchievements = [], items }: Liste
             <span aria-hidden="true">⭐ </span>Puntos ganados
           </dt>
           <dd className="text-3xl font-extrabold">{summary.pointsAwarded}</dd>
+          <dd className="text-sm font-semibold text-muted">
+            {pointsLabel(summary.points)} {summary.points === 1 ? 'ganado' : 'ganados'} en los ítems
+          </dd>
           {summary.perfectBonus > 0 && (
             <dd className="text-sm font-extrabold text-gold">
               +{summary.perfectBonus} por sesión perfecta

@@ -2,15 +2,15 @@ import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { delay, http, HttpResponse } from 'msw';
 import { routes } from '@/app/routes';
-import { createDialoguesApi } from '@/test/fixtures/dialogues';
+import { createDialoguesApi, midRun, RUN_ID } from '@/test/fixtures/dialogues';
 import { renderWithProviders } from '@/test/render';
 import { apiUrl, server } from '@/test/server';
 
 const dialoguesUrl = apiUrl('/dialogues');
 const renderList = () => renderWithProviders(null, { route: '/dialogues', routes });
 
-function setupApi() {
-  const api = createDialoguesApi();
+function setupApi(options: Parameters<typeof createDialoguesApi>[0] = {}) {
+  const api = createDialoguesApi(options);
   server.use(...api.handlers);
   return api;
 }
@@ -97,6 +97,38 @@ describe('lista de diálogos', () => {
     await user.click(await screen.findByRole('link', { name: /^Cita con el médico,/ }));
 
     expect(router.state.location.pathname).toBe('/dialogues/doctor-appointment');
+  });
+
+  it('una partida en curso tiene "Continuar", que lleva directo a ella', async () => {
+    const user = userEvent.setup();
+    setupApi({ runs: [midRun] });
+    const { router } = renderList();
+
+    const card = await screen.findByRole('link', {
+      name: 'Entrevista: preséntate, B1, Trabajo, recomendado, nuevo, partida en curso',
+    });
+    expect(card).toHaveAttribute('href', '/dialogues/job-interview-intro');
+    // Solo esa tarjeta tiene "Continuar", fuera del enlace de la tarjeta.
+    const continueLinks = screen.getAllByRole('link', { name: /^Continuar/ });
+    expect(continueLinks).toHaveLength(1);
+    const [resume] = continueLinks;
+    expect(resume).toHaveAccessibleName('Continuar: Entrevista: preséntate');
+    expect(resume).toHaveAttribute('href', `/dialogues/job-interview-intro?run=${RUN_ID}`);
+    expect(card).not.toContainElement(resume);
+
+    await user.click(resume);
+
+    expect(router.state.location.pathname).toBe('/dialogues/job-interview-intro');
+    expect(router.state.location.search).toBe(`?run=${RUN_ID}`);
+    expect(await screen.findByRole('group', { name: 'Elige tu respuesta' })).toBeInTheDocument();
+  });
+
+  it('sin partidas en curso no hay "Continuar"', async () => {
+    setupApi();
+    renderList();
+
+    await screen.findByRole('link', { name: /^Pide un café,/ });
+    expect(screen.queryByRole('link', { name: /^Continuar/ })).not.toBeInTheDocument();
   });
 
   it('muestra el esqueleto mientras carga', async () => {

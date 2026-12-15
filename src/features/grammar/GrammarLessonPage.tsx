@@ -17,10 +17,10 @@ import { GrammarPractice } from './GrammarPractice';
 import { GrammarResults } from './GrammarResults';
 import { grammarLevelNames, scoreLabel } from './labels';
 import { LessonExplanation } from './LessonExplanation';
-import { toSubmitBody, type LocalAnswers } from './practice-state';
 import {
   useGrammarLesson,
   useGrammarLessons,
+  useResumeGrammarAttempt,
   useStartGrammarAttempt,
   useSubmitGrammarAttempt,
 } from './queries';
@@ -41,7 +41,8 @@ export function GrammarLessonPage() {
 
 type Mode =
   | { kind: 'lesson' }
-  | { kind: 'practice'; attempt: GrammarAttemptDto }
+  /** `version` cambia al volver a traer el mismo intento: la práctica se monta de nuevo. */
+  | { kind: 'practice'; attempt: GrammarAttemptDto; version: number }
   | { kind: 'results'; attempt: GrammarAttemptDto; result: GrammarAttemptResultDto };
 
 function GrammarLesson({ slug }: { slug: string }) {
@@ -49,7 +50,9 @@ function GrammarLesson({ slug }: { slug: string }) {
   const lessons = useGrammarLessons();
   const [mode, setMode] = useState<Mode>({ kind: 'lesson' });
   const start = useStartGrammarAttempt(slug);
+  const resume = useResumeGrammarAttempt();
   const submit = useSubmitGrammarAttempt();
+  const [submittedElsewhere, setSubmittedElsewhere] = useState(false);
   const isRetrying = lesson.error !== null && lesson.isFetching;
 
   // La práctica y el resultado siguen en pantalla aunque la lección se esté volviendo a pedir.
@@ -67,26 +70,42 @@ function GrammarLesson({ slug }: { slug: string }) {
     }
   }
 
+  const openPractice = (attempt: GrammarAttemptDto) => {
+    setMode((current) => ({
+      kind: 'practice',
+      attempt,
+      version: current.kind === 'practice' ? current.version + 1 : 0,
+    }));
+    window.scrollTo?.({ top: 0 });
+  };
+
+  /** "Practicar" o "Repetir" (si había un intento abierto, el back devuelve ese). */
   const practice = () => {
     submit.reset();
-    start.mutate(undefined, {
-      onSuccess: (attempt) => {
-        setMode({ kind: 'practice', attempt });
-        window.scrollTo?.({ top: 0 });
+    resume.reset();
+    setSubmittedElsewhere(false);
+    start.mutate(undefined, { onSuccess: openPractice });
+  };
+
+  /** "Continuar": el intento abierto con sus respuestas guardadas. Si ya no existe, uno nuevo. */
+  const continueAttempt = (attemptId: string) => {
+    submit.reset();
+    setSubmittedElsewhere(false);
+    resume.mutate(attemptId, {
+      onSuccess: openPractice,
+      onError: (error) => {
+        if (error.code === GrammarErrorCode.AttemptNotFound) practice();
       },
     });
   };
 
-  const finish = (attempt: GrammarAttemptDto, answers: LocalAnswers) => {
-    submit.mutate(
-      { attemptId: attempt.id, body: toSubmitBody(attempt.exercises, answers) },
-      {
-        onSuccess: (result) => {
-          setMode({ kind: 'results', attempt, result });
-          window.scrollTo?.({ top: 0 });
-        },
+  const finish = (attempt: GrammarAttemptDto) => {
+    submit.mutate(attempt.id, {
+      onSuccess: (result) => {
+        setMode({ kind: 'results', attempt, result });
+        window.scrollTo?.({ top: 0 });
       },
-    );
+    });
   };
 
   /** La recién desbloqueada o, si ya estaba abierta, la que sigue en el camino. */
@@ -99,21 +118,35 @@ function GrammarLesson({ slug }: { slug: string }) {
 
   const data = lesson.data;
   const startError = start.error?.code === GrammarErrorCode.LessonLocked ? null : start.error;
+  const resumeError =
+    resume.error?.code === GrammarErrorCode.AttemptNotFound ? null : (resume.error ?? null);
+  const preparing = start.isPending || resume.isPending;
+  const openAttemptId = data?.openAttemptId ?? null;
 
   return (
     <section className="flex flex-col gap-6">
       <LessonHeader lesson={data} />
       {mode.kind === 'practice' ? (
-        submit.error?.code === GrammarErrorCode.AttemptSubmitted ? (
+        submittedElsewhere || submit.error?.code === GrammarErrorCode.AttemptSubmitted ? (
           <AlreadySubmitted repeating={start.isPending} onRepeat={practice} />
         ) : (
-          <GrammarPractice
-            key={mode.attempt.id}
-            attempt={mode.attempt}
-            submitting={submit.isPending}
-            error={submit.error}
-            onFinish={(answers) => finish(mode.attempt, answers)}
-          />
+          <>
+            {resumeError && (
+              <AnswerErrorAlert
+                error={resumeError}
+                onRetry={() => continueAttempt(mode.attempt.id)}
+              />
+            )}
+            <GrammarPractice
+              key={`${mode.attempt.id}:${mode.version}`}
+              attempt={mode.attempt}
+              onFinish={() => finish(mode.attempt)}
+              finishing={submit.isPending}
+              finishError={submit.error}
+              onSubmittedElsewhere={() => setSubmittedElsewhere(true)}
+              onReload={() => continueAttempt(mode.attempt.id)}
+            />
+          </>
         )
       ) : mode.kind === 'results' ? (
         <>
@@ -132,6 +165,9 @@ function GrammarLesson({ slug }: { slug: string }) {
             <LessonExplanation lesson={data} />
           </Card>
           {startError && <AnswerErrorAlert error={startError} onRetry={practice} />}
+          {resumeError && openAttemptId && (
+            <AnswerErrorAlert error={resumeError} onRetry={() => continueAttempt(openAttemptId)} />
+          )}
           <Card className="flex flex-col items-center gap-3 text-center sm:flex-row sm:text-left">
             <div className="flex flex-1 flex-col gap-1">
               <p className="text-xl font-bold">
@@ -139,17 +175,19 @@ function GrammarLesson({ slug }: { slug: string }) {
                 {data.total} ejercicios
               </p>
               <p className="text-muted">
-                {data.bestScore !== null
-                  ? `Tu mejor puntaje: ${scoreLabel(data.bestScore, data.total)}.`
-                  : 'Aprueba con 70 % para abrir la siguiente lección.'}
+                {openAttemptId
+                  ? 'Tienes un intento a medias: lo que respondiste y sus puntos ya están guardados.'
+                  : data.bestScore !== null
+                    ? `Tu mejor puntaje: ${scoreLabel(data.bestScore, data.total)}.`
+                    : 'Aprueba con 70 % para abrir la siguiente lección.'}
               </p>
             </div>
             <Button
-              onClick={practice}
-              disabled={start.isPending}
+              onClick={openAttemptId ? () => continueAttempt(openAttemptId) : practice}
+              disabled={preparing}
               className="w-full text-lg sm:w-auto"
             >
-              {start.isPending ? 'Preparando…' : 'Practicar'}
+              {preparing ? 'Preparando…' : openAttemptId ? 'Continuar' : 'Practicar'}
             </Button>
           </Card>
         </>
@@ -218,11 +256,11 @@ function LessonNotFound() {
   );
 }
 
-/** El intento ya se había enviado (p. ej. en otra pestaña): no hay resultado que mostrar aquí. */
+/** El intento ya se había terminado (p. ej. en otra pestaña): no hay resultado que mostrar aquí. */
 function AlreadySubmitted({ repeating, onRepeat }: { repeating: boolean; onRepeat: () => void }) {
   return (
     <Card role="alert" className="flex flex-col items-center gap-4 text-center">
-      <p className="text-lg font-bold">Este intento ya se había enviado.</p>
+      <p className="text-lg font-bold">Este intento ya se había terminado.</p>
       <p className="text-muted">Empieza otro para volver a practicar.</p>
       <Button onClick={onRepeat} disabled={repeating}>
         {repeating ? 'Preparando…' : 'Repetir'}

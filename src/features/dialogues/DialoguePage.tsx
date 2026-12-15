@@ -78,6 +78,9 @@ function DialogueScreen({ slug }: { slug: string }) {
         dialogue={data}
         starting={start.isPending}
         onStart={begin}
+        continueTo={
+          data.activeRunId && data.activeRunId !== runId ? `?run=${data.activeRunId}` : null
+        }
         notice={runIsMissing ? 'No encontramos esa partida. Empieza una nueva.' : null}
       />
     );
@@ -164,10 +167,12 @@ type DialogueIntroProps = {
   dialogue: DialogueDetailDto;
   starting: boolean;
   onStart: () => void;
+  /** Partida en curso (`?run=<id>`) para "Continuar"; con ella, "Empezar" pasa a "Empezar de nuevo". */
+  continueTo: string | null;
   notice: string | null;
 };
 
-function DialogueIntro({ dialogue, starting, onStart, notice }: DialogueIntroProps) {
+function DialogueIntro({ dialogue, starting, onStart, continueTo, notice }: DialogueIntroProps) {
   const { character } = dialogue;
   return (
     <>
@@ -214,10 +219,27 @@ function DialogueIntro({ dialogue, starting, onStart, notice }: DialogueIntroPro
             <p className="text-sm text-muted">
               Mejor: 5 puntos · Aceptable: 2 · Primera vez completado: +10.
             </p>
+            {continueTo && (
+              <p className="font-bold text-primary">
+                <span aria-hidden="true">⏸️ </span>Tienes una partida a medias: sigue donde la
+                dejaste.
+              </p>
+            )}
           </div>
-          <Button onClick={onStart} disabled={starting} className="w-full text-lg sm:w-auto">
-            {starting ? 'Preparando…' : 'Empezar'}
-          </Button>
+          {continueTo ? (
+            <div className="flex w-full flex-col gap-3 sm:w-auto sm:flex-row-reverse">
+              <ButtonLink to={continueTo} className="text-lg">
+                Continuar <span aria-hidden="true">→</span>
+              </ButtonLink>
+              <Button variant="secondary" onClick={onStart} disabled={starting}>
+                {starting ? 'Preparando…' : 'Empezar de nuevo'}
+              </Button>
+            </div>
+          ) : (
+            <Button onClick={onStart} disabled={starting} className="w-full text-lg sm:w-auto">
+              {starting ? 'Preparando…' : 'Empezar'}
+            </Button>
+          )}
         </div>
       </Card>
     </>

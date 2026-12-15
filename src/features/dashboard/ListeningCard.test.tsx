@@ -16,7 +16,9 @@ const card = () => screen.findByRole('region', { name: 'Escuchar' });
 describe('tarjeta "Escuchar" del panel', () => {
   it('muestra las sesiones completadas y el mejor resultado, y "Practicar" lleva a Escuchar', async () => {
     const user = userEvent.setup();
-    const { router } = renderDashboard({ listening: { sessionsCompleted: 4, bestScore: 8 } });
+    const { router } = renderDashboard({
+      listening: { sessionsCompleted: 4, bestScore: 8, activeSessionId: null },
+    });
 
     const region = await card();
     expect(region).toHaveTextContent('4 sesiones · Mejor resultado: 8/10');
@@ -27,13 +29,15 @@ describe('tarjeta "Escuchar" del panel', () => {
   });
 
   it('con una sesión usa el singular', async () => {
-    renderDashboard({ listening: { sessionsCompleted: 1, bestScore: 10 } });
+    renderDashboard({ listening: { sessionsCompleted: 1, bestScore: 10, activeSessionId: null } });
 
     expect(await card()).toHaveTextContent('1 sesión · Mejor resultado: 10/10');
   });
 
   it('sin sesiones invita a practicar', async () => {
-    renderDashboard({ listening: { sessionsCompleted: 0, bestScore: null } });
+    renderDashboard({
+      listening: { sessionsCompleted: 0, bestScore: null, activeSessionId: null },
+    });
 
     const region = await card();
     expect(region).toHaveTextContent('Escucha palabras que ya estudiaste');

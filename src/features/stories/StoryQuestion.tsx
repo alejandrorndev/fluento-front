@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import type { StoryQuestionDto } from './api';
-import { pointsLabel } from './labels';
+import { earnedLabel } from '@/features/dialogues/labels';
 import type { QuestionAnswer, QuestionFeedback } from './reader-state';
 
 type StoryQuestionProps = {
@@ -164,7 +164,7 @@ function Feedback({ result }: { result: QuestionFeedback }) {
           {result.correct ? '¡Correcto!' : 'No es correcto'}
         </p>
         <span className="rounded-full bg-surface px-3 py-0.5 text-sm font-extrabold ring-2 ring-border">
-          +{pointsLabel(result.pointsAwarded)}
+          {earnedLabel(result.pointsAwarded)}
         </span>
       </div>
       {!result.correct && (

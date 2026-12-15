@@ -1,3 +1,4 @@
+import { progressFixture } from '@/test/fixtures/progress';
 import { toStoryNode } from '@/test/fixtures/stories';
 import type { StoryAnswerResultDto, StoryDecisionResultDto, StoryRunDto } from './api';
 import { canDecide, createReaderState, isQuestionPending, readerReducer } from './reader-state';
@@ -19,6 +20,7 @@ const correct: StoryAnswerResultDto = {
   explanationEs: 'El texto dice…',
   pointsAwarded: 5,
   stats: { totalPoints: 100, gameLevel: 2 },
+  progress: progressFixture({ pointsAwarded: 5, totalPoints: 100 }),
 };
 
 const decided = (nodeId: string, finished = false): StoryDecisionResultDto => ({
@@ -27,6 +29,7 @@ const decided = (nodeId: string, finished = false): StoryDecisionResultDto => ({
   summary: null,
   stats: { totalPoints: 100, gameLevel: 2 },
   newAchievements: [],
+  progress: progressFixture({ pointsAwarded: 0, totalPoints: 100 }),
 });
 
 describe('estado de la lectura', () => {

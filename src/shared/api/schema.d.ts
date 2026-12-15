@@ -520,10 +520,50 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Empieza un intento de la lección
-         * @description Devuelve los ejercicios sin respuestas: las opciones de `choice` y las palabras de `order` van barajadas y con ids opacos propios del intento. Cada llamada crea un intento nuevo.
+         * Empieza un intento de la lección, o devuelve el abierto
+         * @description Si hay un intento abierto de la lección, lo devuelve (200) con lo ya respondido en `results`, para continuarlo. Si no, crea uno (201): ejercicios sin respuestas, con las opciones de `choice` y las palabras de `order` barajadas y con ids opacos propios del intento.
          */
         post: operations["GrammarController_startAttempt"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/grammar/attempts/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Un intento con lo ya respondido, para continuarlo
+         * @description Ejercicios sin respuestas y, en `results`, la corrección de los ya respondidos. El siguiente por responder es el primero de `exercises` que no está en `results`.
+         */
+        get: operations["GrammarController_getAttempt"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/grammar/attempts/{id}/answers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Responde un ejercicio del intento
+         * @description Guarda y corrige la respuesta al momento: `optionId` en `choice`; `wordIds` en `order`, con todas las palabras en el orden armado. Un acierto suma 5 puntos en el acto; la primera respuesta del día (acierte o no) mueve la racha y da el bono diario (ver `progress`). Cada ejercicio se responde una sola vez.
+         */
+        post: operations["GrammarController_answer"];
         delete?: never;
         options?: never;
         head?: never;
@@ -540,8 +580,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Envía las respuestas del intento y lo corrige
-         * @description Una respuesta por ejercicio: `optionId` en `choice`; `wordIds` en `order`, con todas las palabras en el orden armado. Un `order` es correcto si la frase (en minúsculas, con espacios simples y sin puntuación final) es la esperada u otro orden aceptado. Se aprueba con 70 % o más. Puntos: 5 por acierto, más 20 la primera vez que se aprueba la lección.
+         * Termina el intento con las respuestas guardadas
+         * @description Calcula el resultado con lo respondido en `/answers`; se aprueba con 70 % o más. Solo suma el bono de 20 puntos la primera vez que se aprueba la lección (los 5 por acierto ya se sumaron al responder) y abre la siguiente. El cuerpo es opcional: por compatibilidad acepta `answers` para los ejercicios que aún no tienen respuesta guardada (las demás se ignoran), y esos aciertos suman aquí.
          */
         post: operations["GrammarController_submit"];
         delete?: never;
@@ -858,7 +898,7 @@ export interface paths {
         put?: never;
         /**
          * Responde un ítem
-         * @description `optionId` en un `choose` y `text` en un `dictation` (vacío si no lo entendió). Vale 5 (`choose`) u 8 (`dictation`, `almost` incluido) si es correcto; los puntos se suman al completar.
+         * @description `optionId` en un `choose` y `text` en un `dictation` (vacío si no lo entendió). Vale 5 (`choose`) u 8 (`dictation`, `almost` incluido) si es correcto. Los puntos se acreditan al instante (`progress`), y cualquier respuesta, también incorrecta, cuenta como actividad del día (racha y bono diario).
          */
         post: operations["ListeningController_answer"];
         delete?: never;
@@ -878,7 +918,7 @@ export interface paths {
         put?: never;
         /**
          * Completa la sesión
-         * @description Se puede en cualquier momento: los ítems sin responder cuentan como incorrectos. Suma los puntos de los ítems más 10 si la sesión es perfecta, y trae los logros nuevos. No toca la racha.
+         * @description Se puede en cualquier momento: los ítems sin responder cuentan como incorrectos. Los puntos de los ítems ya se acreditaron al responder: completar solo acredita el bono de 10 si la sesión es perfecta, y trae los logros nuevos.
          */
         post: operations["ListeningController_complete"];
         delete?: never;
@@ -935,7 +975,7 @@ export interface paths {
         put?: never;
         /**
          * Puntúa un intento de un ítem
-         * @description El back normaliza el objetivo y cada alternativa, las alinea por LCS y se queda con la de mayor puntaje (en empate, la primera). Hasta 3 intentos por ítem; cuenta el mejor.
+         * @description El back normaliza el objetivo y cada alternativa, las alinea por LCS y se queda con la de mayor puntaje (en empate, la primera). Hasta 3 intentos por ítem; cuenta el mejor. Acredita al instante lo que gana el ítem (la primera vez que se puntúa, o la diferencia si sube su mejor calidad), con el tope diario; todo intento cuenta como actividad del día.
          */
         post: operations["PronunciationController_attempt"];
         delete?: never;
@@ -975,7 +1015,7 @@ export interface paths {
         put?: never;
         /**
          * Completa la sesión y suma los puntos
-         * @description Se puede en cualquier momento; los ítems sin intentos dan 0. Puntos por ítem según su mejor calidad: 5 por `excellent` y 2 por `good`. Tope de 100 puntos de Pronunciar por día local del usuario: se otorga `min(ganados, tope − otorgados hoy)`. No toca la racha.
+         * @description Se puede en cualquier momento; los ítems sin intentos dan 0. Los puntos (5 por `excellent` y 2 por `good`, con tope de 100 por día local del usuario) ya se acreditaron en cada intento y no hay bono: completar cierra la sesión y evalúa los logros.
          */
         post: operations["PronunciationController_complete"];
         delete?: never;
@@ -1052,7 +1092,7 @@ export interface paths {
         put?: never;
         /**
          * Responde el ejercicio vigente de la partida
-         * @description Mismo cuerpo que en la sesión de estudio: en `choice`, `answer` es el `id` de la opción; en `write`, el texto. Un fallo quita una vida; con 0 vidas la partida termina (`lost`), y si ya salieron todas las palabras empezadas termina como `cleared`. Al terminar se suman los puntos y se actualiza el récord.
+         * @description Mismo cuerpo que en la sesión de estudio: en `choice`, `answer` es el `id` de la opción; en `write`, el texto. Un fallo quita una vida; con 0 vidas la partida termina (`lost`), y si ya salieron todas las palabras empezadas termina como `cleared`. Cada acierto acredita sus puntos al instante (`progress`) y toda respuesta cuenta como actividad del día (racha y bono diario); al terminar se actualiza el récord.
          */
         post: operations["SurvivalRunsController_answer"];
         delete?: never;
@@ -1070,7 +1110,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Termina la partida (`abandoned`) y otorga los puntos ganados */
+        /** Termina la partida (`abandoned`); los puntos de los aciertos ya están acreditados */
         post: operations["SurvivalRunsController_abandon"];
         delete?: never;
         options?: never;
@@ -1550,14 +1590,14 @@ export interface components {
              */
             pointsForNextLevel: number;
             /**
-             * @description Días seguidos con una sesión completada. 0 si no estudió ni hoy ni ayer (en la zona del usuario).
+             * @description Días seguidos con actividad (al menos una respuesta puntuada en cualquier módulo). 0 si no estudió ni hoy ni ayer (en la zona del usuario).
              * @example 4
              */
             currentStreak: number;
             /** @example 9 */
             longestStreak: number;
             /**
-             * @description Ya completó una sesión hoy (en la zona del usuario).
+             * @description Ya tuvo actividad hoy: al menos una respuesta puntuada (en la zona del usuario).
              * @example false
              */
             studiedToday: boolean;
@@ -1795,12 +1835,12 @@ export interface components {
         };
         SessionSummaryDto: {
             /**
-             * @description Puntos de la sesión, incluido `dailyBonus`.
+             * @description Puntos de la sesión (sumados al responder). Desde el corte 5.1 no incluye bono diario.
              * @example 215
              */
             pointsEarned: number;
             /**
-             * @description Bono de primera sesión del día: 30, o 0 si no lo hubo.
+             * @description Bono de primera sesión del día. Desde el corte 5.1 siempre 0: el bono diario lo da la primera respuesta del día (ver `progress` de la respuesta).
              * @example 30
              */
             dailyBonus: number;
@@ -1810,27 +1850,27 @@ export interface components {
              */
             levelBefore: number;
             /**
-             * @description Nivel de juego tras la sesión, con el bono.
+             * @description Nivel de juego al completar la sesión.
              * @example 3
              */
             levelAfter: number;
             /**
-             * @description Racha mostrada antes de completar (0 si no había estudiado ni ese día ni el anterior).
+             * @description Racha mostrada al completar. Desde el corte 5.1 completar no mueve la racha (la mueve la primera respuesta del día): igual a `streakAfter`.
              * @example 3
              */
             streakBefore: number;
             /**
-             * @description Racha tras completar.
+             * @description Racha mostrada al completar.
              * @example 4
              */
             streakAfter: number;
             /**
-             * @description La racha tras completar supera el récord que había antes de completar (empatarlo no cuenta).
+             * @description Desde el corte 5.1 siempre `false`: completar no mueve la racha.
              * @example false
              */
             isNewStreakRecord: boolean;
             /**
-             * @description Puntos totales del usuario al completar, con el bono.
+             * @description Puntos totales del usuario al completar.
              * @example 615
              */
             totalPoints: number;
@@ -1896,6 +1936,37 @@ export interface components {
             /** @example 2 */
             gameLevel: number;
         };
+        ProgressUpdateDto: {
+            /**
+             * @description Puntos de esta acción, sin el bono diario.
+             * @example 10
+             */
+            pointsAwarded: number;
+            /**
+             * @description Bono diario: mayor que 0 solo en la primera actividad del día (zona del usuario).
+             * @example 30
+             */
+            dailyBonus: number;
+            /**
+             * @description Puntos totales del usuario tras esta acción.
+             * @example 140
+             */
+            totalPoints: number;
+            /** @example 2 */
+            gameLevel: number;
+            /**
+             * @description Racha actual tras esta acción (0 si no estudió ni hoy ni ayer).
+             * @example 4
+             */
+            currentStreak: number;
+            /**
+             * @description `true` solo en la acción que movió la racha hoy (la primera actividad del día).
+             * @example true
+             */
+            streakExtended: boolean;
+            /** @description Logros desbloqueados por esta acción. */
+            newAchievements: components["schemas"]["AchievementDto"][];
+        };
         AnswerResultDto: {
             /** Format: uuid */
             exerciseId: string;
@@ -1919,11 +1990,15 @@ export interface components {
             sessionProgress: components["schemas"]["SessionProgressDto"];
             /** @description Puntos totales y nivel del usuario tras esta respuesta. */
             stats: components["schemas"]["AnswerStatsDto"];
+            /** @description Progreso otorgado por esta respuesta: puntos, bono diario y racha si es la primera actividad del día, y logros nuevos. */
+            progress: components["schemas"]["ProgressUpdateDto"];
         };
         CompleteSessionResponseDto: {
             summary: components["schemas"]["SessionSummaryDto"];
-            /** @description Logros que desbloqueó completar la sesión, en el orden del catálogo. Vacío si ninguno, y siempre vacío si la sesión ya estaba completada. */
+            /** @description Logros que desbloqueó completar la sesión, en el orden del catálogo. Vacío si ninguno, y siempre vacío si la sesión ya estaba completada. Igual a `progress.newAchievements`. */
             newAchievements: components["schemas"]["AchievementDto"][];
+            /** @description Progreso al completar: sin puntos, sin bono diario y sin mover la racha (`pointsAwarded` 0, `dailyBonus` 0, `streakExtended` false); solo logros. */
+            progress: components["schemas"]["ProgressUpdateDto"];
         };
         DashboardUserDto: {
             /** @example Estudiante */
@@ -2068,6 +2143,11 @@ export interface components {
              * @example 9
              */
             bestScore: number | null;
+            /**
+             * Format: uuid
+             * @description La sesión `active` del usuario, para "Continuar" con `GET /listening/sessions/:id`; null si no hay.
+             */
+            activeSessionId: string | null;
         };
         DashboardPronunciationDto: {
             /**
@@ -2080,6 +2160,11 @@ export interface components {
              * @example 17
              */
             excellentTotal: number;
+            /**
+             * Format: uuid
+             * @description La sesión `active` del usuario, para "Continuar" con `GET /pronunciation/sessions/:id`; null si no hay.
+             */
+            activeSessionId: string | null;
         };
         DashboardAchievementsDto: {
             /** @example 7 */
@@ -2139,6 +2224,12 @@ export interface components {
              * @example 10
              */
             total: number;
+            /**
+             * Format: uuid
+             * @description Intento abierto (sin terminar) del usuario en esta lección, para continuarlo con `GET /grammar/attempts/{id}`; null si no hay.
+             * @example null
+             */
+            openAttemptId: string | null;
         };
         GrammarTableDto: {
             /**
@@ -2200,6 +2291,12 @@ export interface components {
              * @example 10
              */
             total: number;
+            /**
+             * Format: uuid
+             * @description Intento abierto (sin terminar) del usuario en esta lección, para continuarlo con `GET /grammar/attempts/{id}`; null si no hay.
+             * @example null
+             */
+            openAttemptId: string | null;
             /** @description Párrafos de la explicación, en español. */
             explanationEs: string[];
             /** @description Tabla de la lección; null si no tiene. */
@@ -2244,43 +2341,6 @@ export interface components {
             /** @description Palabras barajadas (de 3 a 8). Pueden repetirse textos: cada ficha tiene su id. */
             words: components["schemas"]["GrammarTokenDto"][];
         };
-        GrammarAttemptDto: {
-            /** Format: uuid */
-            id: string;
-            /** @example verb-to-be */
-            lessonSlug: string;
-            /**
-             * @description Ejercicios del intento (10 en el contenido real).
-             * @example 10
-             */
-            total: number;
-            /** @description Ejercicios en el orden de la lección, sin respuestas. Hay que responderlos todos en un solo envío. */
-            exercises: (components["schemas"]["GrammarChoiceExerciseDto"] | components["schemas"]["GrammarOrderExerciseDto"])[];
-        };
-        GrammarAnswerDto: {
-            /**
-             * Format: uuid
-             * @description Ejercicio del intento.
-             */
-            exerciseId: string;
-            /**
-             * Format: uuid
-             * @description Solo en `choice` (y obligatorio ahí): el `id` de la opción elegida.
-             */
-            optionId?: string;
-            /** @description Solo en `order` (y obligatorio ahí): los `id` de las palabras en el orden armado, usando cada palabra exactamente una vez. */
-            wordIds?: string[];
-        };
-        SubmitGrammarAttemptDto: {
-            /** @description Exactamente una respuesta por cada ejercicio del intento. */
-            answers: components["schemas"]["GrammarAnswerDto"][];
-        };
-        GrammarUnlockedLessonDto: {
-            /** @example articles */
-            slug: string;
-            /** @example Artículos a / an / the */
-            title: string;
-        };
         GrammarExerciseResultDto: {
             /** Format: uuid */
             exerciseId: string;
@@ -2306,6 +2366,79 @@ export interface components {
              */
             explanationEs: string | null;
         };
+        GrammarAttemptDto: {
+            /** Format: uuid */
+            id: string;
+            /** @example verb-to-be */
+            lessonSlug: string;
+            /**
+             * @description Ejercicios del intento (10 en el contenido real).
+             * @example 10
+             */
+            total: number;
+            /**
+             * @description `open`: se puede seguir respondiendo. `submitted`: ya se terminó.
+             * @example open
+             * @enum {string}
+             */
+            status: "open" | "submitted";
+            /** @description Ejercicios en el orden de la lección, sin respuestas. Se responden uno a uno con `POST /grammar/attempts/{id}/answers`. */
+            exercises: (components["schemas"]["GrammarChoiceExerciseDto"] | components["schemas"]["GrammarOrderExerciseDto"])[];
+            /** @description Resultados de los ejercicios ya respondidos, en el orden del intento ([] en un intento nuevo). Para continuar: el siguiente es el primero de `exercises` que no está aquí. */
+            results: components["schemas"]["GrammarExerciseResultDto"][];
+            /**
+             * @description Puntos ya ganados en el intento: por acierto y, si ya se terminó, el bono.
+             * @example 15
+             */
+            attemptPoints: number;
+        };
+        GrammarAnswerDto: {
+            /**
+             * Format: uuid
+             * @description Ejercicio del intento.
+             */
+            exerciseId: string;
+            /**
+             * Format: uuid
+             * @description Solo en `choice` (y obligatorio ahí): el `id` de la opción elegida.
+             */
+            optionId?: string;
+            /** @description Solo en `order` (y obligatorio ahí): los `id` de las palabras en el orden armado, usando cada palabra exactamente una vez. */
+            wordIds?: string[];
+        };
+        GrammarAnswerResultDto: {
+            /** @description Corrección del ejercicio: si acertó, lo respondido, la respuesta correcta y la explicación. */
+            result: components["schemas"]["GrammarExerciseResultDto"];
+            /**
+             * @description Puntos de esta respuesta: 5 si acertó, 0 si no (ya sumados al total; igual a `progress.pointsAwarded`).
+             * @example 5
+             */
+            pointsAwarded: number;
+            /**
+             * @description Ejercicios respondidos del intento, contando este.
+             * @example 3
+             */
+            answered: number;
+            /** @example 10 */
+            total: number;
+            /**
+             * @description Puntos ganados en el intento hasta ahora.
+             * @example 15
+             */
+            attemptPoints: number;
+            /** @description Progreso otorgado: puntos, racha y bono diario (en la primera respuesta del día, acierte o no) y logros. */
+            progress: components["schemas"]["ProgressUpdateDto"];
+        };
+        SubmitGrammarAttemptDto: {
+            /** @description Compatibilidad: respuestas de los ejercicios que aún no tienen una guardada (una por ejercicio). Las de ejercicios ya respondidos se ignoran. */
+            answers?: components["schemas"]["GrammarAnswerDto"][];
+        };
+        GrammarUnlockedLessonDto: {
+            /** @example articles */
+            slug: string;
+            /** @example Artículos a / an / the */
+            title: string;
+        };
         GrammarAttemptResultDto: {
             /**
              * @description Aciertos del intento.
@@ -2320,10 +2453,15 @@ export interface components {
              */
             passed: boolean;
             /**
-             * @description Puntos sumados al total del usuario: 5 por acierto, más 20 si es la primera vez que aprueba la lección.
-             * @example 60
+             * @description Puntos sumados al total en esta llamada (igual a `progress.pointsAwarded`): el bono de 20 si es la primera vez que aprueba la lección y, si se enviaron respuestas en el cuerpo, 5 por cada acierto de esas. Los aciertos ya respondidos con `/answers` no se vuelven a sumar.
+             * @example 20
              */
             pointsAwarded: number;
+            /**
+             * @description Puntos del intento completo: 5 por acierto más el bono, si lo hubo.
+             * @example 60
+             */
+            attemptPoints: number;
             /**
              * @description Es la primera vez que el usuario aprueba esta lección (lleva el bono).
              * @example true
@@ -2342,6 +2480,8 @@ export interface components {
             stats: components["schemas"]["AnswerStatsDto"];
             /** @description Logros que desbloqueó esta acción, en el orden del catálogo. Vacío si ninguno. */
             newAchievements: components["schemas"]["AchievementDto"][];
+            /** @description Progreso otorgado al terminar (solo el bono; `stats` y `newAchievements` coinciden con él). */
+            progress: components["schemas"]["ProgressUpdateDto"];
         };
         DialogueCharacterDto: {
             /** @example Sarah */
@@ -2393,6 +2533,12 @@ export interface components {
              * @example 0
              */
             completions: number;
+            /**
+             * Format: uuid
+             * @description Partida activa del usuario en este diálogo, para "Continuar" con `GET /dialogue-runs/:id`; null si no hay.
+             * @example null
+             */
+            activeRunId: string | null;
         };
         DialogueDetailDto: {
             /** @example job-interview-intro */
@@ -2433,6 +2579,12 @@ export interface components {
              * @example 0
              */
             completions: number;
+            /**
+             * Format: uuid
+             * @description Partida activa del usuario en este diálogo, para "Continuar" con `GET /dialogue-runs/:id`; null si no hay.
+             * @example null
+             */
+            activeRunId: string | null;
             /**
              * @description Objetivo de la conversación, para mostrarlo durante la partida.
              * @example Preséntate y explica tu experiencia con seguridad.
@@ -2498,12 +2650,12 @@ export interface components {
         };
         DialogueRunSummaryDto: {
             /**
-             * @description Puntos de los turnos, sin el bono.
+             * @description Puntos de los turnos, sin el bono. Ya se acreditaron turno a turno: es solo para mostrar.
              * @example 25
              */
             points: number;
             /**
-             * @description Bono de 10 la primera vez que se completa el diálogo; 0 en las demás.
+             * @description Bono de 10 la primera vez que se completa el diálogo; 0 en las demás. Es lo único que se acredita al completar (junto con los puntos del último turno).
              * @example 10
              */
             bonus: number;
@@ -2556,7 +2708,7 @@ export interface components {
              */
             bestTextEn: string;
             /**
-             * @description Puntos del turno: 5 por `best`, 2 por `ok` y 0 por `wrong`. Se suman al total del usuario cuando la partida se completa (junto con el bono); si se abandona, no se suman.
+             * @description Puntos del turno: 5 por `best`, 2 por `ok` y 0 por `wrong`. Se acreditan al total del usuario en este mismo turno (también si después se abandona la partida). No incluye el bono.
              * @example 5
              */
             pointsAwarded: number;
@@ -2569,10 +2721,12 @@ export interface components {
             finished: boolean;
             /** @description Cierre de la partida; null si aún no terminó. */
             summary: components["schemas"]["DialogueRunSummaryDto"] | null;
-            /** @description Puntos totales y nivel del usuario tras el turno (con los puntos de la partida sumados si terminó). */
+            /** @description Puntos totales y nivel del usuario tras el turno (igual que en `progress`). */
             stats: components["schemas"]["AnswerStatsDto"];
-            /** @description Logros que desbloqueó la partida, en el orden del catálogo. Solo en el turno que la termina; vacío en los demás. */
+            /** @description Logros que desbloqueó el turno, en el orden del catálogo (igual que `progress.newAchievements`). Puede venir en cualquier turno. */
             newAchievements: components["schemas"]["AchievementDto"][];
+            /** @description Progreso acreditado por el turno: sus puntos (más el bono si terminó la partida), racha, bono diario y logros. Todo turno cuenta como actividad, también uno de 0 puntos. */
+            progress: components["schemas"]["ProgressUpdateDto"];
         };
         StorySummaryDto: {
             /** @example the-lost-laptop */
@@ -2611,6 +2765,12 @@ export interface components {
              * @example 4
              */
             endingsTotal: number;
+            /**
+             * Format: uuid
+             * @description Lectura activa del usuario en esta historia, para "Continuar" con `GET /story-runs/:id`; null si no hay.
+             * @example null
+             */
+            activeRunId: string | null;
         };
         StoryEndingDto: {
             /**
@@ -2664,6 +2824,12 @@ export interface components {
              * @example 4
              */
             endingsTotal: number;
+            /**
+             * Format: uuid
+             * @description Lectura activa del usuario en esta historia, para "Continuar" con `GET /story-runs/:id`; null si no hay.
+             * @example null
+             */
+            activeRunId: string | null;
             /** @description Solo los finales descubiertos, en el orden en que se descubrieron. Los demás solo se cuentan (`endingsTotal - endingsFound`). */
             endings: components["schemas"]["StoryEndingDto"][];
         };
@@ -2784,12 +2950,14 @@ export interface components {
             /** @example El texto dice: “she has a big presentation today.” */
             explanationEs: string;
             /**
-             * @description Puntos de la respuesta: 5 si es correcta y 0 si no. Se suman al total del usuario cuando la lectura llega a un final (junto con el bono); si se abandona, no se suman.
+             * @description Puntos de la respuesta: 5 si es correcta y 0 si no. Se acreditan al total del usuario en esta misma respuesta (también si después se abandona la lectura).
              * @example 5
              */
             pointsAwarded: number;
-            /** @description Puntos totales y nivel del usuario (sin cambios hasta llegar a un final). */
+            /** @description Puntos totales y nivel del usuario tras la respuesta (igual que en `progress`). */
             stats: components["schemas"]["AnswerStatsDto"];
+            /** @description Progreso acreditado por la respuesta: sus puntos, racha, bono diario y logros. Toda respuesta cuenta como actividad, también una incorrecta (0 puntos). */
+            progress: components["schemas"]["ProgressUpdateDto"];
         };
         StoryRunSummaryDto: {
             /** @example saved */
@@ -2807,12 +2975,12 @@ export interface components {
              */
             newEnding: boolean;
             /**
-             * @description Puntos de las preguntas: 5 por acierto. Sin el bono.
+             * @description Puntos de las preguntas: 5 por acierto. Sin el bono. Ya se acreditaron respuesta a respuesta: es solo para mostrar.
              * @example 10
              */
             points: number;
             /**
-             * @description Bono de 10 si es un final nuevo; 0 si ya lo había descubierto.
+             * @description Bono de 10 si es un final nuevo; 0 si ya lo había descubierto. Es lo único que se acredita al llegar al final.
              * @example 10
              */
             bonus: number;
@@ -2841,10 +3009,12 @@ export interface components {
             finished: boolean;
             /** @description Cierre de la lectura; null si aún no terminó. */
             summary: components["schemas"]["StoryRunSummaryDto"] | null;
-            /** @description Puntos totales y nivel del usuario (con los puntos de la lectura sumados si terminó). */
+            /** @description Puntos totales y nivel del usuario tras la decisión (con el bono acreditado si llegó a un final). */
             stats: components["schemas"]["AnswerStatsDto"];
-            /** @description Logros que desbloqueó la lectura, en el orden del catálogo. Solo en el `decide` que llega a un final; vacío en los demás. */
+            /** @description Logros que desbloqueó la lectura, en el orden del catálogo (igual que `progress.newAchievements`). Solo en el `decide` que llega a un final; vacío en los demás. */
             newAchievements: components["schemas"]["AchievementDto"][];
+            /** @description Al llegar a un final: progreso acreditado por el bono de final nuevo (0 si ya lo conocía; cuenta como actividad), con racha, bono diario y logros. En una decisión intermedia, que no se puntúa: el estado actual, sin otorgar nada (`pointsAwarded` 0, `dailyBonus` 0, `streakExtended` false, `newAchievements` vacío). */
+            progress: components["schemas"]["ProgressUpdateDto"];
         };
         ListeningOptionDto: {
             /**
@@ -2877,7 +3047,7 @@ export interface components {
              */
             expected: string;
             /**
-             * @description Lo que vale el ítem: 5 por `choose` correcto y 8 por `dictation` correcto; 0 si es incorrecto. Se suma al total al completar la sesión.
+             * @description Lo que vale el ítem: 5 por `choose` correcto y 8 por `dictation` correcto; 0 si es incorrecto. Se acredita al total al responder (corte 5.1).
              * @example 8
              */
             pointsAwarded: number;
@@ -2949,7 +3119,7 @@ export interface components {
              */
             almostCount: number;
             /**
-             * @description Puntos de los ítems, sin el bono.
+             * @description Puntos de los ítems, sin el bono; ya se acreditaron al responder cada uno.
              * @example 54
              */
             points: number;
@@ -2959,7 +3129,7 @@ export interface components {
              */
             perfectBonus: number;
             /**
-             * @description `points + perfectBonus`: lo que se sumó al total.
+             * @description `points + perfectBonus`: lo que dio la sesión en total (los ítems al responder, el bono al completar).
              * @example 54
              */
             pointsAwarded: number;
@@ -3008,12 +3178,67 @@ export interface components {
              */
             text?: string;
         };
+        ListeningAnswerResponseDto: {
+            /** Format: uuid */
+            itemId: string;
+            /**
+             * @description Correcto; un `almost` también cuenta como correcto.
+             * @example true
+             */
+            correct: boolean;
+            /**
+             * @description Solo en un `dictation`: aceptado con pequeños errores (distancia de Levenshtein entre los textos normalizados, mayor que 0 y hasta `floor(largo del esperado / 6)`). Cuenta como correcto.
+             * @example false
+             */
+            almost: boolean;
+            /**
+             * @description Lo que se oía: el término (`choose`) o el texto del dictado (`dictation`).
+             * @example We had to postpone the meeting until Friday.
+             */
+            expected: string;
+            /**
+             * @description Lo que vale el ítem: 5 por `choose` correcto y 8 por `dictation` correcto; 0 si es incorrecto. Se acredita al total al responder (corte 5.1).
+             * @example 8
+             */
+            pointsAwarded: number;
+            /**
+             * @description Nota en español. Solo en un `almost`: "Casi: revisa la ortografía.".
+             * @example Casi: revisa la ortografía.
+             */
+            feedbackEs?: string;
+            /**
+             * Format: uuid
+             * @description La opción correcta en un `choose`; null en un `dictation`.
+             */
+            correctOptionId: string | null;
+            /**
+             * @description El término de la palabra.
+             * @example postpone
+             */
+            term: string;
+            /**
+             * @description Traducción del término.
+             * @example posponer
+             */
+            meaningEs: string;
+            /**
+             * Format: uuid
+             * @description La opción elegida (`choose`); null en un `dictation`.
+             */
+            optionId: string | null;
+            /** @description Lo que escribió el usuario (`dictation`, puede ser vacío); null en un `choose`. */
+            text: string | null;
+            /** @description Progreso acreditado por esta respuesta: sus puntos (`pointsAwarded`, 0 si es incorrecta), racha y bono diario si es la primera actividad del día, y logros. */
+            progress: components["schemas"]["ProgressUpdateDto"];
+        };
         ListeningCompleteResultDto: {
             summary: components["schemas"]["ListeningSummaryDto"];
-            /** @description Puntos totales y nivel del usuario, con los de la sesión sumados. */
+            /** @description Puntos totales y nivel del usuario tras completar. */
             stats: components["schemas"]["AnswerStatsDto"];
             /** @description Logros que desbloqueó esta acción, en el orden del catálogo. Vacío si ninguno. */
             newAchievements: components["schemas"]["AchievementDto"][];
+            /** @description Progreso acreditado al completar: solo el bono de sesión perfecta (`pointsAwarded` = `summary.perfectBonus`); los puntos de los ítems ya se acreditaron al responder. */
+            progress: components["schemas"]["ProgressUpdateDto"];
         };
         ScoredWordDto: {
             /**
@@ -3132,6 +3357,13 @@ export interface components {
              * @enum {string}
              */
             bestQuality: "excellent" | "good" | "retry";
+            /**
+             * @description Puntos que acreditó este intento (corte 5.1): la primera vez que el ítem se puntúa, lo que vale su calidad (5 `excellent`, 2 `good`, 0 `retry`); si sube su mejor calidad, solo la diferencia; si no, 0. Con el tope diario de 100.
+             * @example 2
+             */
+            pointsAwarded: number;
+            /** @description Progreso acreditado por este intento; todo intento cuenta como actividad del día (racha y bono diario), aunque no dé puntos. */
+            progress: components["schemas"]["ProgressUpdateDto"];
         };
         PronunciationSummaryDto: {
             /** @example 4 */
@@ -3151,12 +3383,12 @@ export interface components {
              */
             pointsEarned: number;
             /**
-             * @description Puntos sumados al total: `min(pointsEarned, dailyPointsCap − otorgados hoy)`.
+             * @description Puntos que acreditó la sesión, ya en cada intento y con el tope diario; completar no suma nada más.
              * @example 24
              */
             pointsAwarded: number;
             /**
-             * @description Con esta sesión, los puntos de Pronunciar del día local llegaron al tope.
+             * @description Los puntos de Pronunciar acreditados hoy (día local) llegaron al tope.
              * @example false
              */
             capReached: boolean;
@@ -3169,6 +3401,8 @@ export interface components {
             stats: components["schemas"]["AnswerStatsDto"];
             /** @description Logros que desbloqueó completar la sesión, en el orden del catálogo. Vacío si ninguno. */
             newAchievements: components["schemas"]["AchievementDto"][];
+            /** @description Progreso al completar: Pronunciar no tiene bono, así que `pointsAwarded` es 0; sirve para los logros. */
+            progress: components["schemas"]["ProgressUpdateDto"];
         };
         SurvivalStatusDto: {
             /**
@@ -3235,7 +3469,7 @@ export interface components {
             /** @description Ejercicio vigente, sin responder (mismo formato que en la sesión de estudio; `isNew` e `isRetry` siempre false, `presentation` y `result` siempre null). null si la partida terminó. */
             exercise: (components["schemas"]["ChoiceExerciseDto"] | components["schemas"]["WriteExerciseDto"]) | null;
             /**
-             * @description Puntos sumados al total del usuario al terminar la partida (5 por acierto). 0 mientras está abierta.
+             * @description Puntos que la partida ya acreditó al total del usuario: 5 por acierto, al instante (corte 5.1). No hay bono al terminar.
              * @example 0
              */
             pointsAwarded: number;
@@ -3274,7 +3508,7 @@ export interface components {
              */
             finishedReason: "lost" | "cleared" | "abandoned" | null;
             /**
-             * @description Puntos sumados al total del usuario al terminar la partida (5 por acierto). 0 mientras está abierta.
+             * @description Puntos que la partida ya acreditó al total del usuario: 5 por acierto, al instante (corte 5.1). No hay bono al terminar.
              * @example 0
              */
             pointsAwarded: number;
@@ -3285,8 +3519,10 @@ export interface components {
             isNewRecord: boolean;
             /** @description Siguiente ejercicio (el nuevo vigente); null si la partida terminó. */
             nextExercise: (components["schemas"]["ChoiceExerciseDto"] | components["schemas"]["WriteExerciseDto"]) | null;
-            /** @description Logros que desbloqueó terminar la partida, en el orden del catálogo. Vacío si ninguno o si la partida no terminó. */
+            /** @description Logros que desbloqueó esta respuesta (sus puntos o, si la partida terminó, su récord), en el orden del catálogo. Vacío si ninguno. */
             newAchievements: components["schemas"]["AchievementDto"][];
+            /** @description Progreso acreditado por esta respuesta: 5 puntos si acierta, 0 si falla; toda respuesta cuenta como actividad del día (racha y bono diario). */
+            progress: components["schemas"]["ProgressUpdateDto"];
         };
         SurvivalAbandonResultDto: {
             /** Format: uuid */
@@ -3325,12 +3561,14 @@ export interface components {
             /** @description Ejercicio vigente, sin responder (mismo formato que en la sesión de estudio; `isNew` e `isRetry` siempre false, `presentation` y `result` siempre null). null si la partida terminó. */
             exercise: (components["schemas"]["ChoiceExerciseDto"] | components["schemas"]["WriteExerciseDto"]) | null;
             /**
-             * @description Puntos sumados al total del usuario al terminar la partida (5 por acierto). 0 mientras está abierta.
+             * @description Puntos que la partida ya acreditó al total del usuario: 5 por acierto, al instante (corte 5.1). No hay bono al terminar.
              * @example 0
              */
             pointsAwarded: number;
             /** @description Logros que desbloqueó terminar la partida, en el orden del catálogo. Vacío si ninguno. */
             newAchievements: components["schemas"]["AchievementDto"][];
+            /** @description Progreso al abandonar: los puntos ya se acreditaron en cada acierto, así que `pointsAwarded` es 0; no cuenta como actividad. Sirve para los logros. */
+            progress: components["schemas"]["ProgressUpdateDto"];
         };
     };
     responses: never;
@@ -4612,6 +4850,16 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description Ya había un intento abierto de la lección; se devuelve ese. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GrammarAttemptDto"];
+                };
+            };
+            /** @description Intento nuevo. */
             201: {
                 headers: {
                     [name: string]: unknown;
@@ -4649,6 +4897,97 @@ export interface operations {
             };
         };
     };
+    GrammarController_getAttempt: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GrammarAttemptDto"];
+                };
+            };
+            /** @description VALIDATION_ERROR: `id` no es un uuid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description GRAMMAR_ATTEMPT_NOT_FOUND: el intento no existe o no es del usuario. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    GrammarController_answer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GrammarAnswerDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GrammarAnswerResultDto"];
+                };
+            };
+            /** @description VALIDATION_ERROR: datos inválidos, un `optionId` que no es opción del ejercicio, un `order` que no usa cada palabra exactamente una vez, o `optionId`/`wordIds` en el tipo que no corresponde. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description GRAMMAR_ATTEMPT_NOT_FOUND: el intento no existe o no es del usuario. EXERCISE_NOT_FOUND: el ejercicio no es del intento. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description EXERCISE_ALREADY_ANSWERED: el ejercicio ya se respondió. GRAMMAR_ATTEMPT_SUBMITTED: el intento ya se terminó. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
     GrammarController_submit: {
         parameters: {
             query?: never;
@@ -4672,7 +5011,7 @@ export interface operations {
                     "application/json": components["schemas"]["GrammarAttemptResultDto"];
                 };
             };
-            /** @description VALIDATION_ERROR: datos inválidos, falta o sobra una respuesta, un id que no es del intento, o un `order` que no usa cada palabra exactamente una vez. */
+            /** @description VALIDATION_ERROR: datos inválidos, queda algún ejercicio sin respuesta, un id que no es del intento, o un `order` que no usa cada palabra exactamente una vez. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -4690,7 +5029,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponseDto"];
                 };
             };
-            /** @description GRAMMAR_ATTEMPT_SUBMITTED: el intento ya se envió. */
+            /** @description GRAMMAR_ATTEMPT_SUBMITTED: el intento ya se terminó. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -5312,7 +5651,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ListeningAnswerResultDto"];
+                    "application/json": components["schemas"]["ListeningAnswerResponseDto"];
                 };
             };
             /** @description VALIDATION_ERROR: datos inválidos, un `itemId` u `optionId` que no son de la sesión, o el campo que no corresponde al tipo del ítem. */

@@ -17,6 +17,7 @@ const story = (endings: StoryEndingDto[], endingsTotal = 3): StoryDetailDto => (
   endingsFound: endings.length,
   endingsTotal,
   endings,
+  activeRunId: null,
 });
 
 const summaryFor = (
@@ -107,7 +108,7 @@ describe('StoryEnding', () => {
 
     const points = screen.getByText('Puntos ganados').closest('div') as HTMLElement;
     expect(within(points).getByText('20')).toBeInTheDocument();
-    expect(within(points).getByText(/10 puntos de las preguntas/)).toBeInTheDocument();
+    expect(within(points).getByText(/10 puntos ganados en las preguntas/)).toBeInTheDocument();
     expect(within(points).getByText('+10 por final nuevo')).toBeInTheDocument();
 
     const correct = screen.getByText('Preguntas acertadas').closest('div') as HTMLElement;

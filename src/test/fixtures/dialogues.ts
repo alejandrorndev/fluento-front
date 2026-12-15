@@ -11,6 +11,7 @@ import type {
   DialogueTurnResultDto,
 } from '@/features/dialogues/api';
 import { apiUrl } from '@/test/server';
+import { progressFixture } from './progress';
 
 /* Imitación de `/dialogues` y `/dialogue-runs` (spec de la fase 3, corte 10). Solo para las pruebas. */
 
@@ -144,6 +145,8 @@ type DialoguesApiOptions = {
   finishedElsewhere?: boolean;
   /** Logros que desbloquea el turno final. */
   newAchievements?: AchievementDto[];
+  /** Racha que avanza con el primer turno (corte 5.1): `progress.streakExtended` y el bono diario. */
+  streakOnFirstTurn?: { currentStreak: number; dailyBonus: number };
 };
 
 export const RUN_ID = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd';
@@ -162,14 +165,18 @@ export function createDialoguesApi({
   runs = [],
   finishedElsewhere = false,
   newAchievements = [],
+  streakOnFirstTurn,
 }: DialoguesApiOptions = {}) {
-  const serverRuns = new Map(runs.map((run) => [run.id, { ...run }]));
+  const serverRuns = new Map(
+    runs.map((run) => [run.id, { ...run, qualities: [...run.qualities] }]),
+  );
   const best = new Map(Object.entries(defaultBest));
   const completions = new Map<string, number>(
     Object.keys(defaultBest).map((slug) => [slug, 1] as const),
   );
   const choicesSent: DialogueChoiceBody[] = [];
   let created = 0;
+  let totalPoints = 430;
 
   const summaries = (): DialogueSummaryDto[] =>
     catalog.map(([slug, title, cefrLevel, category], index) => ({
@@ -183,6 +190,9 @@ export function createDialoguesApi({
       recommended: cefrLevel === 'B1',
       bestStars: best.get(slug) ?? null,
       completions: completions.get(slug) ?? 0,
+      activeRunId:
+        [...serverRuns.values()].find((run) => run.slug === slug && run.status === 'active')?.id ??
+        null,
     }));
 
   const toRun = (run: ServerRun): DialogueRunDto => ({
@@ -267,6 +277,19 @@ export function createDialoguesApi({
           firstCompletion,
         };
       }
+      // Corte 5.1: cada turno acredita sus puntos; el final, además, el bono.
+      const credited = POINTS[choice.quality] + (summary?.bonus ?? 0);
+      totalPoints += credited;
+      const streak = streakOnFirstTurn && choicesSent.length === 1 ? streakOnFirstTurn : null;
+      const progress = progressFixture({
+        pointsAwarded: credited,
+        dailyBonus: streak?.dailyBonus ?? 0,
+        totalPoints,
+        gameLevel: 3,
+        currentStreak: streak?.currentStreak ?? 3,
+        streakExtended: streak !== null,
+        newAchievements: finished ? newAchievements : [],
+      });
       const result: DialogueTurnResultDto = {
         quality: choice.quality,
         feedbackEs: choice.feedbackEs,
@@ -276,8 +299,9 @@ export function createDialoguesApi({
         node: toNode(run.nodeId),
         finished,
         summary,
-        stats: { totalPoints: 430, gameLevel: 3 },
-        newAchievements: finished ? newAchievements : [],
+        stats: { totalPoints, gameLevel: 3 },
+        newAchievements: progress.newAchievements,
+        progress,
       };
       return HttpResponse.json(result);
     }),

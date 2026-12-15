@@ -13,6 +13,7 @@ import type {
 } from '@/features/stories/api';
 import type { CefrLevel } from '@/features/vocabulary/api';
 import { apiUrl } from '@/test/server';
+import { progressFixture } from './progress';
 
 /* Imitación de `/stories` y `/story-runs` (spec de la fase 3, corte 11). Solo para las pruebas. */
 
@@ -194,6 +195,8 @@ type StoriesApiOptions = {
   answeredElsewhere?: boolean;
   /** Logros que desbloquea llegar a un final. */
   newAchievements?: AchievementDto[];
+  /** Racha que avanza con la primera respuesta (corte 5.1): `progress.streakExtended` y el bono diario. */
+  streakOnFirstAnswer?: { currentStreak: number; dailyBonus: number };
 };
 
 export const STORY_RUN_ID = 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee';
@@ -217,6 +220,7 @@ export function createStoriesApi({
   questionPendingOnce = false,
   answeredElsewhere = false,
   newAchievements = [],
+  streakOnFirstAnswer,
 }: StoriesApiOptions = {}) {
   const serverRuns = new Map(runs.map((run) => [run.id, { ...run }]));
   const foundEndings = new Map(Object.entries(found).map(([slug, ids]) => [slug, [...ids]]));
@@ -238,6 +242,9 @@ export function createStoriesApi({
       recommended: cefrLevel === 'A2',
       endingsFound: foundEndings.get(slug)?.length ?? 0,
       endingsTotal,
+      activeRunId:
+        [...serverRuns.values()].find((run) => run.slug === slug && run.status === 'active')?.id ??
+        null,
     }));
 
   const toRun = (run: ServerStoryRun): StoryRunDto => {
@@ -331,13 +338,26 @@ export function createStoriesApi({
       run.answeredWith = body.optionId;
       run.questions += 1;
       if (correct) run.correctAnswers += 1;
+      // Corte 5.1: cada respuesta acredita sus puntos al momento.
+      const pointsAwarded = correct ? POINTS_PER_CORRECT : 0;
+      totalPoints += pointsAwarded;
+      const streak = streakOnFirstAnswer && answersSent.length === 1 ? streakOnFirstAnswer : null;
+      const progress = progressFixture({
+        pointsAwarded,
+        dailyBonus: streak?.dailyBonus ?? 0,
+        totalPoints,
+        gameLevel: 3,
+        currentStreak: streak?.currentStreak ?? 3,
+        streakExtended: streak !== null,
+      });
       const result: StoryAnswerResultDto = {
         correct,
         correctOptionId: question.answerId,
         correctAnswer: question.options.find((option) => option.id === question.answerId)!.text,
         explanationEs: question.explanationEs,
-        pointsAwarded: correct ? POINTS_PER_CORRECT : 0,
+        pointsAwarded,
         stats: stats(),
+        progress,
       };
       return HttpResponse.json(result);
     }),
@@ -370,7 +390,8 @@ export function createStoriesApi({
         if (newEnding) foundEndings.set(run.slug, [...list, endingId]);
         const bonus = newEnding ? NEW_ENDING_BONUS : 0;
         const points = run.correctAnswers * POINTS_PER_CORRECT;
-        totalPoints += points + bonus;
+        // Corte 5.1: los puntos de las preguntas ya se acreditaron; el final solo suma el bono.
+        totalPoints += bonus;
         const ending = fixtureEndings[endingId];
         summary = {
           endingId,
@@ -385,12 +406,20 @@ export function createStoriesApi({
           endingsTotal,
         };
       }
+      // Corte 5.1: `progress` siempre viene; en una decisión intermedia no otorga nada.
+      const progress = progressFixture({
+        pointsAwarded: summary?.bonus ?? 0,
+        totalPoints,
+        gameLevel: 3,
+        newAchievements: summary ? newAchievements : [],
+      });
       const result: StoryDecisionResultDto = {
         node: toStoryNode(run.nodeId),
         finished,
         summary,
         stats: stats(),
-        newAchievements: finished ? newAchievements : [],
+        newAchievements: progress.newAchievements,
+        progress,
       };
       return HttpResponse.json(result);
     }),

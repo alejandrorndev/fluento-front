@@ -1,10 +1,9 @@
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router';
-import { useAchievementsReceived } from '@/features/achievements/queries';
 import { invalidateDashboard } from '@/features/dashboard/queries';
-import { invalidateStats } from '@/features/gamification/queries';
 import { topicsQueryKey, wordsQueryPrefix } from '@/features/vocabulary/queries';
 import type { ApiError } from '@/shared/api/api-error';
+import { useProgressUpdate } from '@/shared/progress/use-progress-update';
 import {
   completeStudySession,
   fetchStudySession,
@@ -21,12 +20,10 @@ import { applyAnswerResult, applySummary } from './session-state';
 export const studySessionQueryKey = (id: string) => ['study-session', id] as const;
 
 /**
- * Tras responder o completar cambian los totales, el panel y el progreso de palabras y temas.
- * Solo se vuelven a pedir las consultas en pantalla; las demás quedan marcadas como viejas.
+ * Tras responder o completar cambia el progreso de palabras y temas (los totales y el panel los
+ * invalida `useProgressUpdate`). Solo se vuelven a pedir las consultas en pantalla.
  */
-function invalidateAfterStudy(queryClient: QueryClient) {
-  void invalidateStats(queryClient);
-  void invalidateDashboard(queryClient);
+function invalidateWords(queryClient: QueryClient) {
   void queryClient.invalidateQueries({ queryKey: topicsQueryKey });
   void queryClient.invalidateQueries({ queryKey: wordsQueryPrefix });
 }
@@ -77,15 +74,21 @@ export function useStartSession() {
 
 type AnswerVariables = { exerciseId: string; answer: string };
 
+/**
+ * Responde un ejercicio. Desde el corte 5.1 cada respuesta acredita sus puntos y, si es la primera
+ * del día, la racha y el bono diario: `progress` lo avisa (toast de racha y de logros).
+ */
 export function useSubmitAnswer(sessionId: string) {
   const queryClient = useQueryClient();
+  const progressUpdate = useProgressUpdate();
   return useMutation<AnswerResultDto, ApiError, AnswerVariables>({
     mutationFn: ({ exerciseId, answer }) => submitAnswer(sessionId, exerciseId, answer),
     onSuccess: (result) => {
       queryClient.setQueryData<StudySessionDto>(studySessionQueryKey(sessionId), (session) =>
         session ? applyAnswerResult(session, result) : session,
       );
-      invalidateAfterStudy(queryClient);
+      invalidateWords(queryClient);
+      progressUpdate(result.progress);
     },
   });
 }
@@ -94,10 +97,11 @@ export function useSubmitAnswer(sessionId: string) {
  * Cierra la sesión. Los logros ganados (`newAchievements`, junto a `summary` en la respuesta) se
  * guardan en el resumen de la caché para mostrarlos en sus tarjetas, y se avisan con un toast.
  * Al recargar la sesión ya no vienen: las tarjetas se ven solo al terminarla.
+ * El aviso lo da `useProgressUpdate` con `progress` (corte 5.1).
  */
 export function useCompleteSession(sessionId: string) {
   const queryClient = useQueryClient();
-  const achievementsReceived = useAchievementsReceived();
+  const progressUpdate = useProgressUpdate();
   return useMutation<CompleteSessionDto, ApiError, void>({
     mutationFn: () => completeStudySession(sessionId),
     onSuccess: (response) => {
@@ -106,8 +110,9 @@ export function useCompleteSession(sessionId: string) {
       queryClient.setQueryData<StudySessionDto>(studySessionQueryKey(sessionId), (session) =>
         session ? applySummary(session, summary) : session,
       );
-      invalidateAfterStudy(queryClient);
-      achievementsReceived(newAchievements);
+      invalidateWords(queryClient);
+      // `progress.newAchievements` es el mismo `newAchievements`: se avisa una sola vez.
+      progressUpdate(response.progress);
     },
   });
 }

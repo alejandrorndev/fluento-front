@@ -181,6 +181,14 @@ function StatusLine({ lesson }: { lesson: GrammarLessonSummaryDto }) {
       </span>
     );
   }
+  if (lesson.openAttemptId) {
+    return (
+      <span className="mt-1 inline-flex items-center gap-1.5 text-sm font-bold text-primary">
+        <PlayIcon className="size-3 shrink-0" />
+        Intento a medias · Continuar
+      </span>
+    );
+  }
   if (lesson.status === 'passed') {
     return (
       <span className="mt-1 text-sm font-bold text-success-strong">
