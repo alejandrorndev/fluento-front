@@ -11,11 +11,15 @@ export const BOX_OPTIONS = ['new', '1', '2', '3', '4', '5'] as const satisfies r
 
 export const PAGE_SIZE = 20;
 
-/** Filtros de "Mi vocabulario". Viven en la URL: `?topic=<slug>&level=B1&box=2&page=2`. */
+/**
+ * Filtros de "Mi vocabulario". Viven en la URL: `?topic=<slug>&level=B1&box=2&mine=true&page=2`.
+ * `mine`: solo las palabras propias; excluye el filtro de tema (`GET /my-words` no lo tiene).
+ */
 export type VocabularyFilters = {
   topic: string | null;
   level: LevelOption | null;
   box: BoxFilter | null;
+  mine: boolean;
   page: number;
 };
 
@@ -29,7 +33,8 @@ function isBoxFilter(value: string | null): value is BoxFilter {
 
 /** Lee los filtros de la URL. Los valores inválidos se ignoran. */
 export function parseFilters(params: URLSearchParams): VocabularyFilters {
-  const topic = params.get('topic')?.trim() || null;
+  const mine = params.get('mine') === 'true';
+  const topic = mine ? null : params.get('topic')?.trim() || null;
   const level = params.get('level');
   const box = params.get('box');
   const page = Number(params.get('page'));
@@ -37,16 +42,24 @@ export function parseFilters(params: URLSearchParams): VocabularyFilters {
     topic,
     level: isLevelOption(level) ? level : null,
     box: isBoxFilter(box) ? box : null,
+    mine,
     page: Number.isInteger(page) && page >= 1 ? page : 1,
   };
 }
 
 /** Escribe los filtros en la URL, omitiendo los valores por defecto. */
-export function filtersToParams({ topic, level, box, page }: VocabularyFilters): URLSearchParams {
+export function filtersToParams({
+  topic,
+  level,
+  box,
+  mine,
+  page,
+}: VocabularyFilters): URLSearchParams {
   const params = new URLSearchParams();
   if (topic) params.set('topic', topic);
   if (level) params.set('level', level);
   if (box) params.set('box', box);
+  if (mine) params.set('mine', 'true');
   if (page > 1) params.set('page', String(page));
   return params;
 }
@@ -69,9 +82,14 @@ export function useVocabularyFilters() {
 
   return {
     filters,
-    setTopic: useCallback((topic: string | null) => update({ topic }), [update]),
+    // Tema y "Mis palabras" se excluyen: elegir uno quita el otro.
+    setTopic: useCallback((topic: string | null) => update({ topic, mine: false }), [update]),
     setLevel: useCallback((level: LevelOption | null) => update({ level }), [update]),
     setBox: useCallback((box: BoxFilter | null) => update({ box }), [update]),
+    setMine: useCallback(
+      (mine: boolean) => update(mine ? { mine, topic: null } : { mine }),
+      [update],
+    ),
     setPage: useCallback((page: number) => update({ page }), [update]),
     clearFilters: useCallback(() => setSearchParams(new URLSearchParams()), [setSearchParams]),
   };

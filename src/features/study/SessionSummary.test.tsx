@@ -1,5 +1,6 @@
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { achievement } from '@/test/fixtures/achievements';
 import type { UserGameState } from '@/test/fixtures/gamification';
 import { createStudyApi, EXTRA_SESSION_ID, SESSION_ID } from '@/test/fixtures/study';
 import { fixtureTopics } from '@/test/fixtures/vocabulary';
@@ -122,6 +123,65 @@ describe('resumen de sesión: juego', () => {
     expect(within(level).getByRole('progressbar')).toHaveAttribute('aria-valuenow', '485');
     expect(statsRequests).toHaveLength(1);
     server.events.removeAllListeners();
+  });
+});
+
+describe('resumen de sesión: logros', () => {
+  const toasts = () => screen.getByRole('region', { name: 'Avisos' });
+
+  /** Responde todo bien y pulsa "Terminar sesión" con el back simulado dado. */
+  async function finishSession(options: Parameters<typeof createStudyApi>[1]) {
+    const api = createStudyApi({ studiedToday: true }, options);
+    server.use(...api.handlers);
+    api.answerInOrder([true, true, true]);
+    const user = userEvent.setup();
+    const { queryClient } = renderWithProviders(null, { route: `/study/${SESSION_ID}`, routes });
+    const finish = await screen.findByRole('button', { name: 'Terminar sesión' });
+    const invalidate = jest.spyOn(queryClient, 'invalidateQueries');
+    await user.click(finish);
+    await screen.findByRole('heading', { name: '¡Sesión completada!' });
+    return { invalidate };
+  }
+
+  it('al completar avisa cada logro, muestra sus tarjetas y pone al día logros y panel', async () => {
+    const { invalidate } = await finishSession({
+      newAchievements: [achievement('first-session'), achievement('perfect-session')],
+    });
+
+    const cards = screen.getByRole('region', { name: '¡Logros desbloqueados!' });
+    expect(within(cards).getByText('Primer paso')).toBeInTheDocument();
+    expect(within(cards).getByText('Completa tu primera sesión de estudio.')).toBeInTheDocument();
+    expect(within(cards).getByText('Sin errores')).toBeInTheDocument();
+    expect(within(cards).getByRole('link', { name: /Ver mis logros/ })).toHaveAttribute(
+      'href',
+      '/achievements',
+    );
+
+    const statuses = within(toasts()).getAllByRole('status');
+    expect(statuses).toHaveLength(2);
+    expect(statuses[0]).toHaveTextContent(/¡Logro desbloqueado!\s*Primer paso/);
+    expect(statuses[1]).toHaveTextContent(/¡Logro desbloqueado!\s*Sin errores/);
+
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ['achievements'] });
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ['dashboard'] });
+  });
+
+  it('sin logros nuevos no hay tarjetas ni avisos', async () => {
+    const { invalidate } = await finishSession({});
+
+    expect(
+      screen.queryByRole('region', { name: /Logros? desbloqueados?/ }),
+    ).not.toBeInTheDocument();
+    expect(within(toasts()).queryByRole('status')).not.toBeInTheDocument();
+    expect(invalidate).not.toHaveBeenCalledWith({ queryKey: ['achievements'] });
+  });
+
+  it('al recargar una sesión ya completada no repite las tarjetas', async () => {
+    await renderCompleted({ studiedToday: true });
+
+    expect(
+      screen.queryByRole('region', { name: /Logros? desbloqueados?/ }),
+    ).not.toBeInTheDocument();
   });
 });
 

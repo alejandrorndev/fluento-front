@@ -14,7 +14,7 @@ export function UpToDate({ unseenWords }: UpToDateProps) {
       <span aria-hidden="true" className="text-6xl">
         🏆
       </span>
-      <h2 className="text-2xl font-extrabold text-success">¡Estás al día!</h2>
+      <h2 className="text-2xl font-extrabold text-success-strong">¡Estás al día!</h2>
       <p className="text-muted">No tienes repasos pendientes ni palabras nuevas por hoy.</p>
       <LearnMore unseenWords={unseenWords} />
       <ButtonLink to="/vocabulary" variant="secondary">

@@ -3,7 +3,7 @@ import { Card } from '@/shared/ui/Card';
 
 export function NotFoundPage() {
   return (
-    <Card className="flex flex-col items-center gap-4 text-center">
+    <Card className="mx-auto flex w-full max-w-xl flex-col items-center gap-4 text-center">
       <h1 className="text-2xl font-extrabold text-primary">No encontrado</h1>
       <p className="text-muted">La página que buscas no existe.</p>
       <Link

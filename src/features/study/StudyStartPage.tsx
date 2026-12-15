@@ -16,7 +16,7 @@ export function StudyStartPage() {
   const dashboard = useDashboard();
 
   return (
-    <section className="flex flex-col gap-6">
+    <section className="mx-auto flex w-full max-w-180 flex-col gap-6">
       <h1 className="text-3xl font-extrabold text-primary">Estudiar</h1>
       {dashboard.isPending ? (
         <div aria-busy="true">

@@ -31,10 +31,17 @@ const reloadCodes: string[] = [
 
 const notFoundCodes: string[] = [StudyErrorCode.SessionNotFound, StudyErrorCode.ValidationError];
 
-/** `/study/:sessionId`. La clave reinicia el estado local al pasar a otra sesión. */
+/**
+ * `/study/:sessionId`. La clave reinicia el estado local al pasar a otra sesión.
+ * Todo (ejercicio, corrección y resumen) va en una columna de lectura centrada de 720 px como máximo.
+ */
 export function StudySessionPage() {
   const { sessionId = '' } = useParams();
-  return <StudySession key={sessionId} sessionId={sessionId} />;
+  return (
+    <div className="mx-auto w-full max-w-180">
+      <StudySession key={sessionId} sessionId={sessionId} />
+    </div>
+  );
 }
 
 function StudySession({ sessionId }: { sessionId: string }) {
@@ -200,7 +207,12 @@ function FinishCard({ onFinish, finishing, error }: FinishCardProps) {
       </span>
       <p className="text-xl font-bold">¡Respondiste todos los ejercicios!</p>
       {error && <AnswerErrorAlert error={error} onRetry={onFinish} />}
-      <Button ref={buttonRef} onClick={onFinish} disabled={finishing} className="text-lg">
+      <Button
+        ref={buttonRef}
+        onClick={onFinish}
+        disabled={finishing}
+        className="w-full text-lg sm:w-auto"
+      >
         {finishing ? 'Terminando…' : 'Terminar sesión'}
       </Button>
     </Card>

@@ -40,7 +40,7 @@ export function HeaderStats() {
         {currentStreak}
         <span className="sr-only">{currentStreak === 1 ? ' día' : ' días'}</span>
       </p>
-      <p className={`${pill} border-streak/40 bg-streak/10`}>
+      <p className={`${pill} border-gold-fill/60 bg-gold-fill/15`}>
         <span aria-hidden="true">⭐</span>
         <span className="sr-only">Puntos: </span>
         {totalPoints}

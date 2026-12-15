@@ -1,0 +1,247 @@
+import { useState } from 'react';
+import { Link, useParams } from 'react-router';
+import { AnswerErrorAlert } from '@/features/study/parts';
+import { levelColorClasses } from '@/features/vocabulary/labels';
+import { Button } from '@/shared/ui/Button';
+import { ButtonLink } from '@/shared/ui/ButtonLink';
+import { Card } from '@/shared/ui/Card';
+import { ErrorState } from '@/shared/ui/ErrorState';
+import { Skeleton } from '@/shared/ui/Skeleton';
+import {
+  GrammarErrorCode,
+  type GrammarAttemptDto,
+  type GrammarAttemptResultDto,
+  type GrammarLessonDto,
+} from './api';
+import { GrammarPractice } from './GrammarPractice';
+import { GrammarResults } from './GrammarResults';
+import { grammarLevelNames, scoreLabel } from './labels';
+import { LessonExplanation } from './LessonExplanation';
+import { toSubmitBody, type LocalAnswers } from './practice-state';
+import {
+  useGrammarLesson,
+  useGrammarLessons,
+  useStartGrammarAttempt,
+  useSubmitGrammarAttempt,
+} from './queries';
+
+/**
+ * `/grammar/:slug`: explicación y "Practicar"; la práctica y el resultado se muestran en la misma
+ * página. La clave reinicia el estado al pasar a otra lección ("Siguiente lección").
+ * Columna de lectura centrada de 720 px como máximo.
+ */
+export function GrammarLessonPage() {
+  const { slug = '' } = useParams();
+  return (
+    <div className="mx-auto w-full max-w-180">
+      <GrammarLesson key={slug} slug={slug} />
+    </div>
+  );
+}
+
+type Mode =
+  | { kind: 'lesson' }
+  | { kind: 'practice'; attempt: GrammarAttemptDto }
+  | { kind: 'results'; attempt: GrammarAttemptDto; result: GrammarAttemptResultDto };
+
+function GrammarLesson({ slug }: { slug: string }) {
+  const lesson = useGrammarLesson(slug);
+  const lessons = useGrammarLessons();
+  const [mode, setMode] = useState<Mode>({ kind: 'lesson' });
+  const start = useStartGrammarAttempt(slug);
+  const submit = useSubmitGrammarAttempt();
+  const isRetrying = lesson.error !== null && lesson.isFetching;
+
+  // La práctica y el resultado siguen en pantalla aunque la lección se esté volviendo a pedir.
+  if (mode.kind === 'lesson') {
+    if (lesson.isPending || isRetrying) return <LessonSkeleton />;
+    if (lesson.error) {
+      if (lesson.error.code === GrammarErrorCode.LessonLocked) return <LessonLocked />;
+      if (
+        lesson.error.code === GrammarErrorCode.LessonNotFound ||
+        lesson.error.statusCode === 404
+      ) {
+        return <LessonNotFound />;
+      }
+      return <ErrorState message={lesson.error.message} onRetry={() => void lesson.refetch()} />;
+    }
+  }
+
+  const practice = () => {
+    submit.reset();
+    start.mutate(undefined, {
+      onSuccess: (attempt) => {
+        setMode({ kind: 'practice', attempt });
+        window.scrollTo?.({ top: 0 });
+      },
+    });
+  };
+
+  const finish = (attempt: GrammarAttemptDto, answers: LocalAnswers) => {
+    submit.mutate(
+      { attemptId: attempt.id, body: toSubmitBody(attempt.exercises, answers) },
+      {
+        onSuccess: (result) => {
+          setMode({ kind: 'results', attempt, result });
+          window.scrollTo?.({ top: 0 });
+        },
+      },
+    );
+  };
+
+  /** La recién desbloqueada o, si ya estaba abierta, la que sigue en el camino. */
+  const nextLessonAfter = (result: GrammarAttemptResultDto) => {
+    if (result.unlockedLesson) return result.unlockedLesson;
+    const current = lessons.data?.find((item) => item.slug === slug);
+    const next = current && lessons.data?.find((item) => item.order === current.order + 1);
+    return next && next.status !== 'locked' ? { slug: next.slug, title: next.title } : null;
+  };
+
+  const data = lesson.data;
+  const startError = start.error?.code === GrammarErrorCode.LessonLocked ? null : start.error;
+
+  return (
+    <section className="flex flex-col gap-6">
+      <LessonHeader lesson={data} />
+      {mode.kind === 'practice' ? (
+        submit.error?.code === GrammarErrorCode.AttemptSubmitted ? (
+          <AlreadySubmitted repeating={start.isPending} onRepeat={practice} />
+        ) : (
+          <GrammarPractice
+            key={mode.attempt.id}
+            attempt={mode.attempt}
+            submitting={submit.isPending}
+            error={submit.error}
+            onFinish={(answers) => finish(mode.attempt, answers)}
+          />
+        )
+      ) : mode.kind === 'results' ? (
+        <>
+          {startError && <AnswerErrorAlert error={startError} onRetry={practice} />}
+          <GrammarResults
+            attempt={mode.attempt}
+            result={mode.result}
+            nextLesson={nextLessonAfter(mode.result)}
+            repeating={start.isPending}
+            onRepeat={practice}
+          />
+        </>
+      ) : data ? (
+        <>
+          <Card>
+            <LessonExplanation lesson={data} />
+          </Card>
+          {startError && <AnswerErrorAlert error={startError} onRetry={practice} />}
+          <Card className="flex flex-col items-center gap-3 text-center sm:flex-row sm:text-left">
+            <div className="flex flex-1 flex-col gap-1">
+              <p className="text-xl font-bold">
+                <span aria-hidden="true">✍️ </span>
+                {data.total} ejercicios
+              </p>
+              <p className="text-muted">
+                {data.bestScore !== null
+                  ? `Tu mejor puntaje: ${scoreLabel(data.bestScore, data.total)}.`
+                  : 'Aprueba con 70 % para abrir la siguiente lección.'}
+              </p>
+            </div>
+            <Button
+              onClick={practice}
+              disabled={start.isPending}
+              className="w-full text-lg sm:w-auto"
+            >
+              {start.isPending ? 'Preparando…' : 'Practicar'}
+            </Button>
+          </Card>
+        </>
+      ) : null}
+    </section>
+  );
+}
+
+function LessonHeader({ lesson }: { lesson: GrammarLessonDto | undefined }) {
+  return (
+    <header className="flex flex-col gap-2">
+      <Link
+        to="/grammar"
+        className="self-start rounded-full font-bold text-primary hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+      >
+        <span aria-hidden="true">← </span>Lecciones
+      </Link>
+      {lesson && (
+        <>
+          <p className="flex flex-wrap items-center gap-2 text-sm font-extrabold tracking-wide text-muted uppercase">
+            <span
+              className={`rounded-xl px-2.5 py-0.5 text-xs text-on-primary normal-case shadow-[0_2px_0_0_rgb(0_0_0/0.2)] ${levelColorClasses[lesson.cefrLevel].badge}`}
+            >
+              <span className="sr-only">Nivel </span>
+              {lesson.cefrLevel}
+            </span>
+            Lección {lesson.order}
+            {grammarLevelNames[lesson.cefrLevel] && ` · ${grammarLevelNames[lesson.cefrLevel]}`}
+            {lesson.status === 'passed' && (
+              <span className="rounded-full bg-success/15 px-2 py-0.5 text-xs text-success-strong normal-case">
+                <span aria-hidden="true">✅ </span>Aprobada
+              </span>
+            )}
+          </p>
+          <h1 className="text-3xl font-extrabold break-words text-primary">{lesson.title}</h1>
+          <p className="text-lg text-muted">{lesson.summaryEs}</p>
+        </>
+      )}
+    </header>
+  );
+}
+
+function LessonLocked() {
+  return (
+    <Card role="alert" className="flex flex-col items-center gap-4 text-center">
+      <span aria-hidden="true" className="text-5xl">
+        🔒
+      </span>
+      <h1 className="text-2xl font-extrabold">Esta lección está bloqueada</h1>
+      <p className="text-muted">Aprueba la lección anterior para abrirla.</p>
+      <ButtonLink to="/grammar">Ver lecciones</ButtonLink>
+    </Card>
+  );
+}
+
+function LessonNotFound() {
+  return (
+    <Card role="alert" className="flex flex-col items-center gap-4 text-center">
+      <span aria-hidden="true" className="text-5xl">
+        🧭
+      </span>
+      <h1 className="text-2xl font-extrabold">No encontramos esta lección</h1>
+      <p className="text-muted">Puede que el enlace no sea correcto.</p>
+      <ButtonLink to="/grammar">Ver lecciones</ButtonLink>
+    </Card>
+  );
+}
+
+/** El intento ya se había enviado (p. ej. en otra pestaña): no hay resultado que mostrar aquí. */
+function AlreadySubmitted({ repeating, onRepeat }: { repeating: boolean; onRepeat: () => void }) {
+  return (
+    <Card role="alert" className="flex flex-col items-center gap-4 text-center">
+      <p className="text-lg font-bold">Este intento ya se había enviado.</p>
+      <p className="text-muted">Empieza otro para volver a practicar.</p>
+      <Button onClick={onRepeat} disabled={repeating}>
+        {repeating ? 'Preparando…' : 'Repetir'}
+      </Button>
+    </Card>
+  );
+}
+
+function LessonSkeleton() {
+  return (
+    <div aria-busy="true" className="flex flex-col gap-6">
+      <span className="sr-only">Cargando la lección…</span>
+      <Skeleton className="h-5 w-24" />
+      <Skeleton className="h-9 w-2/3" />
+      <Card className="flex flex-col gap-3">
+        <Skeleton className="h-6 w-1/3" />
+        <Skeleton className="h-20 w-full" />
+        <Skeleton className="h-32 w-full" />
+      </Card>
+    </div>
+  );
+}

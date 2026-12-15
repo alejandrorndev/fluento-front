@@ -9,11 +9,12 @@ const days = (count: number) => (count === 1 ? 'día seguido' : 'días seguidos'
 /** Tarjeta destacada al subir de nivel. */
 export function LevelUpCard({ level }: { level: number }) {
   return (
-    <Card className="flex flex-col items-center gap-2 border-4 border-primary/60 bg-primary/10 text-center motion-safe:animate-level-up">
+    <Card className="relative flex flex-col items-center gap-2 overflow-hidden border-4 border-gold-fill bg-gold-fill/10 pt-8 text-center motion-safe:animate-level-up">
+      <div aria-hidden="true" className="absolute inset-x-0 top-0 h-2 bg-brand-warm" />
       <span aria-hidden="true" className="text-6xl motion-safe:animate-float-up">
         🏆
       </span>
-      <h2 className="text-2xl font-extrabold text-primary">¡Subiste al nivel {level}!</h2>
+      <h2 className="text-2xl font-extrabold text-brand-gradient">¡Subiste al nivel {level}!</h2>
       <p className="font-semibold text-muted">Cada sesión te acerca al siguiente.</p>
     </Card>
   );
@@ -22,9 +23,9 @@ export function LevelUpCard({ level }: { level: number }) {
 /** Bono de la primera sesión del día, aparte de los puntos de las respuestas. */
 export function DailyBonus({ bonus }: { bonus: number }) {
   return (
-    <p className="flex flex-wrap items-center justify-center gap-2 rounded-3xl border-2 border-streak/40 bg-streak/10 px-4 py-3 text-center font-bold motion-safe:animate-float-up">
+    <p className="flex flex-wrap items-center justify-center gap-2 rounded-3xl border-2 border-gold-fill/60 bg-gold-fill/15 px-4 py-3 text-center font-bold motion-safe:animate-float-up">
       <span aria-hidden="true">🎁</span>
-      <span className="rounded-full bg-streak px-3 py-0.5 font-extrabold text-on-primary shadow-[0_3px_0_0_rgb(0_0_0/0.2)]">
+      <span className="rounded-full bg-brand-warm-strong px-3 py-0.5 font-extrabold text-white shadow-[0_3px_0_0_rgb(0_0_0/0.2)]">
         +{bonus} <span aria-hidden="true">⭐</span>
         <span className="sr-only">puntos</span>
       </span>
@@ -64,8 +65,8 @@ export function StreakCard({ summary }: StreakCardProps) {
   return (
     <Card
       className={`flex items-center gap-4 ${
-        record ? 'border-4 border-error/60' : 'border-error/40'
-      } bg-error/10 ${rose ? 'motion-safe:animate-pop' : ''}`}
+        record ? 'border-4 border-gold-fill' : 'border-error/40'
+      } ${record ? 'bg-gold-fill/15' : 'bg-error/10'} ${rose ? 'motion-safe:animate-pop' : ''}`}
     >
       <span aria-hidden="true" className={`text-5xl ${rose ? 'motion-safe:animate-float-up' : ''}`}>
         {record ? '🏅' : '🔥'}
@@ -74,7 +75,15 @@ export function StreakCard({ summary }: StreakCardProps) {
         <p className="text-2xl font-extrabold">
           {streakAfter} {days(streakAfter)}
         </p>
-        <p className={special ? 'font-extrabold text-error' : 'font-semibold text-muted'}>
+        <p
+          className={
+            record
+              ? 'font-extrabold text-gold'
+              : special
+                ? 'font-extrabold text-error'
+                : 'font-semibold text-muted'
+          }
+        >
           {message}
         </p>
       </div>

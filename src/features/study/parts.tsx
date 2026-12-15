@@ -1,17 +1,10 @@
 import type { CefrLevel, PartOfSpeech } from '@/features/vocabulary/api';
 import { highlightTerm } from '@/features/vocabulary/highlight';
-import { partOfSpeechLabels } from '@/features/vocabulary/labels';
+import { levelColorClasses, partOfSpeechLabels } from '@/features/vocabulary/labels';
+import type { ReactNode } from 'react';
 import type { ApiError } from '@/shared/api/api-error';
 import { Button } from '@/shared/ui/Button';
-
-const levelBadgeClasses: Record<CefrLevel, string> = {
-  A1: 'bg-success',
-  A2: 'bg-success',
-  B1: 'bg-primary',
-  B2: 'bg-streak',
-  C1: 'bg-error',
-  C2: 'bg-error',
-};
+import { Card } from '@/shared/ui/Card';
 
 /** Tipo de palabra y nivel, con los mismos colores que "Mi vocabulario". */
 export function WordTags({
@@ -27,7 +20,7 @@ export function WordTags({
         {partOfSpeechLabels[partOfSpeech]}
       </span>
       <span
-        className={`rounded-xl px-2.5 py-0.5 text-xs font-extrabold text-on-primary shadow-[0_2px_0_0_rgb(0_0_0/0.2)] ${levelBadgeClasses[cefrLevel]}`}
+        className={`rounded-xl px-2.5 py-0.5 text-xs font-extrabold text-on-primary shadow-[0_2px_0_0_rgb(0_0_0/0.2)] ${levelColorClasses[cefrLevel].badge}`}
       >
         <span className="sr-only">Nivel </span>
         {cefrLevel}
@@ -69,7 +62,7 @@ export function HighlightedSentence({
 export function RetryBadge() {
   return (
     <p className="flex flex-wrap items-center gap-2 text-sm font-semibold text-muted">
-      <span className="rounded-full bg-streak px-3 py-0.5 text-xs font-extrabold tracking-wide text-on-primary uppercase">
+      <span className="rounded-full bg-streak-strong px-3 py-0.5 text-xs font-extrabold tracking-wide text-on-primary uppercase">
         Repaso
       </span>
       Este repaso no suma puntos.
@@ -88,6 +81,51 @@ export function AnswerErrorAlert({ error, onRetry }: { error: ApiError; onRetry:
       <Button onClick={onRetry} className="shrink-0">
         Reintentar
       </Button>
+    </div>
+  );
+}
+
+/** Tarjeta de la corrección: borde verde que salta al acertar, rojo que tiembla al fallar. */
+export function FeedbackCard({ isCorrect, children }: { isCorrect: boolean; children: ReactNode }) {
+  return (
+    <Card
+      role="region"
+      aria-label="Corrección"
+      className={`flex flex-col gap-4 border-4 ${
+        isCorrect
+          ? 'border-success/60 motion-safe:animate-pop'
+          : 'border-error/60 motion-safe:animate-shake'
+      }`}
+    >
+      {children}
+    </Card>
+  );
+}
+
+type FeedbackStatusProps = {
+  isCorrect: boolean;
+  /** Insignias junto al veredicto (puntos, bonos). */
+  badges?: ReactNode;
+  children?: ReactNode;
+};
+
+/** Veredicto ("¡Correcto!" / "¡Casi!") con sus insignias y el detalle, anunciado al aparecer. */
+export function FeedbackStatus({ isCorrect, badges, children }: FeedbackStatusProps) {
+  return (
+    <div
+      role="status"
+      className={`flex flex-col gap-2 rounded-2xl p-4 ${isCorrect ? 'bg-success/15' : 'bg-error/10'}`}
+    >
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p
+          className={`text-2xl font-extrabold ${isCorrect ? 'text-success-strong' : 'text-error'}`}
+        >
+          <span aria-hidden="true">{isCorrect ? '🎉 ' : '💪 '}</span>
+          {isCorrect ? '¡Correcto!' : '¡Casi!'}
+        </p>
+        {badges}
+      </div>
+      {children}
     </div>
   );
 }

@@ -1,3 +1,4 @@
+import { NewAchievements } from '@/features/achievements/NewAchievements';
 import { useDashboard } from '@/features/dashboard/queries';
 import { useStats } from '@/features/gamification/queries';
 import { useTopics } from '@/features/vocabulary/queries';
@@ -18,22 +19,26 @@ type SessionSummaryProps = {
   topicId: string | null;
 };
 
-/** Resumen de una sesión completada: puntos (con el bono del día), racha, nivel y palabras falladas. */
+/**
+ * Resumen de una sesión completada: puntos (con el bono del día), logros ganados, racha, nivel y
+ * palabras falladas.
+ */
 export function SessionSummary({ summary, topicId }: SessionSummaryProps) {
   const userStats = useStats();
   // Recién invalidada (al completar) se espera a la versión nueva.
   const statsLoading = userStats.isPending || (userStats.isFetching && userStats.isStale);
   const leveledUp = summary.levelAfter > summary.levelBefore;
   const stats: Stat[] = [
-    { label: 'Puntos', value: summary.pointsEarned, icon: '⭐', className: 'bg-streak/15' },
+    { label: 'Puntos', value: summary.pointsEarned, icon: '⭐', className: 'bg-gold-fill/15' },
     { label: 'Aciertos', value: summary.correctCount, icon: '✅', className: 'bg-success/15' },
     { label: 'Fallos', value: summary.wrongCount, icon: '❌', className: 'bg-error/10' },
     { label: 'Palabras nuevas', value: summary.newWords, icon: '✨', className: 'bg-primary/15' },
   ];
 
   return (
-    <section className="flex flex-col gap-6">
-      <Card className="flex flex-col items-center gap-2 text-center motion-safe:animate-pop">
+    <section className="@container flex flex-col gap-6">
+      <Card className="relative flex flex-col items-center gap-2 overflow-hidden pt-8 text-center motion-safe:animate-pop">
+        <div aria-hidden="true" className="absolute inset-x-0 top-0 h-2 bg-brand-warm" />
         <span aria-hidden="true" className="text-6xl">
           🎉
         </span>
@@ -42,7 +47,9 @@ export function SessionSummary({ summary, topicId }: SessionSummaryProps) {
 
       {leveledUp && <LevelUpCard level={summary.levelAfter} />}
 
-      <dl className="grid grid-cols-2 gap-3">
+      <NewAchievements achievements={summary.newAchievements ?? []} />
+
+      <dl className="grid grid-cols-2 gap-3 @xl:grid-cols-4">
         {stats.map((stat) => (
           <div
             key={stat.label}
@@ -59,14 +66,15 @@ export function SessionSummary({ summary, topicId }: SessionSummaryProps) {
 
       {summary.dailyBonus > 0 && <DailyBonus bonus={summary.dailyBonus} />}
 
-      <StreakCard summary={summary} />
-
-      <SummaryLevelProgress stats={userStats.data} loading={statsLoading} />
+      <div className="grid gap-6 @2xl:grid-cols-2 @2xl:items-stretch">
+        <StreakCard summary={summary} />
+        <SummaryLevelProgress stats={userStats.data} loading={statsLoading} />
+      </div>
 
       <Card className="flex flex-col gap-3">
         <h2 className="text-xl font-extrabold">Para repasar</h2>
         {summary.missedWords.length === 0 ? (
-          <p className="font-semibold text-success">¡No fallaste ninguna palabra!</p>
+          <p className="font-semibold text-success-strong">¡No fallaste ninguna palabra!</p>
         ) : (
           <ul aria-label="Palabras falladas" className="flex flex-col gap-2">
             {summary.missedWords.map((word) => (

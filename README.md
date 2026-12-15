@@ -16,6 +16,7 @@ Este repositorio contiene la aplicación React. La API, el contenido y **todos l
 - [Tipos de la API (`gen:api`)](#tipos-de-la-api-genapi)
 - [Scripts](#scripts)
 - [Estructura del proyecto](#estructura-del-proyecto)
+- [Marca](#marca)
 - [Pruebas y calidad](#pruebas-y-calidad)
 - [Flujo de trabajo](#flujo-de-trabajo)
 
@@ -26,23 +27,28 @@ Este repositorio contiene la aplicación React. La API, el contenido y **todos l
 - **Sesión diaria:** hasta 15 ejercicios con repasos y palabras nuevas, con tema opcional, barra de progreso y resumen al terminar. Recargar a mitad de sesión la retoma.
 - **Sesiones extra:** cumplida la meta del día, "aprender más" abre una sesión con más palabras nuevas.
 - **Dos tipos de ejercicio:** opción múltiple (elegir el significado entre 4 opciones) y escritura (completar la frase con la palabra que falta), con retroalimentación inmediata.
-- **Juego:** puntos, bono por aciertos seguidos y por la primera sesión del día, nivel de juego con barra de progreso, racha diaria y récord de racha, siempre visibles en la cabecera.
-- **Panel:** resumen del día, progreso del vocabulario por caja y tarjetas de juego.
+- **Juego:** puntos, bono por aciertos seguidos y por la primera sesión del día, nivel de juego con barra de progreso, racha diaria y récord de racha, siempre a la vista (en la barra superior o, desde 1024 px, en el menú lateral).
+- **Supervivencia** (`/survival`): partidas con 5 vidas sobre las palabras ya empezadas; cada error cuesta una vida y cada acierto suma puntos sin tocar los repasos. Guarda el récord, permite continuar una partida abierta o abandonarla y se desbloquea tras aprender un mínimo de palabras (con barra de progreso hasta conseguirlo).
+- **Palabras propias:** en Mi vocabulario se agregan, editan y borran palabras propias (término, significado, tipo de palabra, nivel y ejemplo opcional), marcadas con ✍️ y filtrables con "Origen: Mis palabras".
+- **Gramática:** `/grammar` muestra el camino de lecciones agrupado por nivel, cada una disponible, aprobada o bloqueada hasta aprobar la anterior. `/grammar/:slug` tiene la explicación, la práctica (completar el hueco con opción múltiple, con las teclas 1–4, y ordenar palabras, todo con botones y manejable con teclado) y el resultado: aciertos, puntos, mejor puntaje, lección desbloqueada y el detalle de cada respuesta. Se aprueba con 70 %.
+- **Logros:** `/achievements` muestra el catálogo en cuadrícula; los desbloqueados con su fecha y los bloqueados con barra de avance cuando se miden por cantidad. Al ganar uno aparece el aviso "¡Logro desbloqueado!" y sus tarjetas se ven en el resumen de la sesión, el final de la partida de Supervivencia y el resultado de Gramática.
+- **Panel:** lo que toca hoy, tarjeta de Gramática (próxima lección y cuántas van aprobadas), racha, puntos y nivel, Supervivencia, logros (n/total, barra y últimos desbloqueados) y progreso del vocabulario por caja.
 - **Elegir nivel:** el usuario elige su nivel de inglés (A1–B2) al empezar y puede cambiarlo después.
-- **Mi vocabulario:** listado paginado de palabras con su progreso y filtros por tema, nivel y caja.
+- **Mi vocabulario:** listado paginado de palabras con su progreso y filtros por tema, origen, nivel y estado.
+- **Navegación adaptable:** menú lateral completo desde 1024 px, barra lateral de íconos de 640 a 1023 px y, por debajo de 640 px, pestañas fijas abajo más una hoja "Más" (resto de secciones, tema y estado del sistema). Las secciones salen de una única lista, `src/app/shell/nav-items.ts`.
 - **Modo claro y oscuro** (sigue al sistema, con interruptor manual) y diseño adaptable desde 360 px.
 
 ## Hoja de ruta
 
-| Fase | Qué se construye                                                                   | Estado      |
-| ---- | ---------------------------------------------------------------------------------- | ----------- |
-| 0    | Cimientos: repositorios, base de datos, migraciones, pruebas, usuario fijo         | ✅ Hecha    |
-| 1    | Núcleo de aprendizaje: vocabulario, repaso espaciado, puntos, nivel, racha, panel  | ✅ Hecha    |
-| 2    | Más asignaturas sin IA: Supervivencia, palabras propias, Gramática, logros         | 🚧 En curso |
-| 3    | Capa de IA: corrección de redacción, ejercicios según errores, prueba de ubicación | Pendiente   |
-| 4    | Diálogos e historias: juego de rol con personajes, historias con decisiones        | Pendiente   |
-| 5    | Voz: listening y pronunciación                                                     | Pendiente   |
-| 6    | Producto: registro, login, varios usuarios, despliegue                             | Pendiente   |
+| Fase | Qué se construye                                                                   | Estado    |
+| ---- | ---------------------------------------------------------------------------------- | --------- |
+| 0    | Cimientos: repositorios, base de datos, migraciones, pruebas, usuario fijo         | ✅ Hecha  |
+| 1    | Núcleo de aprendizaje: vocabulario, repaso espaciado, puntos, nivel, racha, panel  | ✅ Hecha  |
+| 2    | Más asignaturas sin IA: Supervivencia, palabras propias, Gramática, logros         | ✅ Hecha  |
+| 3    | Capa de IA: corrección de redacción, ejercicios según errores, prueba de ubicación | Pendiente |
+| 4    | Diálogos e historias: juego de rol con personajes, historias con decisiones        | Pendiente |
+| 5    | Voz: listening y pronunciación                                                     | Pendiente |
+| 6    | Producto: registro, login, varios usuarios, despliegue                             | Pendiente |
 
 Detalle en la [visión general](https://github.com/alejandrorndev/fluento-back/blob/develop/docs/specs/2026-12-10-vision-general.md) del back.
 
@@ -118,6 +124,8 @@ El archivo **se versiona** para que el front compile y pase las pruebas sin el b
 2. Ejecuta `pnpm gen:api`.
 3. Haz commit del `schema.d.ts` actualizado junto con el código que lo usa.
 
+Los tipos de cada funcionalidad (`src/features/*/api.ts`) salen de `components['schemas']` de ese archivo; no hay tipos provisionales escritos a mano. Si una funcionalidad necesita un endpoint nuevo, primero se agrega en el back y después se regeneran los tipos.
+
 Si la API no cambió, `pnpm gen:api` no produce diferencias. El archivo está excluido de Prettier para que quede exactamente como lo genera la herramienta.
 
 El cliente tipado está en `src/shared/api/client.ts` (`openapi-fetch`). Todo fallo se convierte en `ApiError` (`statusCode`, `code`, `message`) en `src/shared/api/api-error.ts`; los fallos de red usan el código `NETWORK_ERROR` y se reintentan solos una vez.
@@ -141,32 +149,58 @@ El cliente tipado está en `src/shared/api/client.ts` (`openapi-fetch`). Todo fa
 ```
 scripts/           gen-api.mjs: genera los tipos de la API
 src/
-  app/             proveedores, rutas, layout y cliente de TanStack Query
+  app/             proveedores, rutas y cliente de TanStack Query
+    shell/         armazón: barra superior, navegación adaptable, hoja "Más" y lista de secciones
   features/        una carpeta por funcionalidad
+    achievements/  Logros: cuadrícula, tarjeta del panel, avisos y logros recién ganados
     dashboard/     panel: el día, progreso del vocabulario y tarjetas de juego
-    gamification/  puntos, nivel y racha de la cabecera
+    gamification/  puntos, nivel y racha de la barra superior y del menú lateral
+    grammar/       Gramática: camino de lecciones, explicación, práctica y resultados
     health/        página /status con el estado de la API y la base
     not-found/     página 404
     profile/       elección y cambio del nivel de inglés
     study/         sesión de estudio: ejercicios, retroalimentación y resumen
+    survival/      Supervivencia: inicio, partida con vidas y final
     theme/         modo claro y oscuro
-    vocabulary/    Mi vocabulario: listado, filtros y paginación
+    vocabulary/    Mi vocabulario: listado, filtros, paginación y palabras propias
   shared/
     api/           cliente, tipos generados y ApiError
     config/        acceso a variables de entorno
     lib/           utilidades sin interfaz (fechas)
     ui/            componentes reutilizables (botones, tarjetas, diálogos…)
+      toast/       avisos emergentes globales (ToastProvider y useToast)
   styles/          tema de Tailwind
-  test/            configuración de Jest, servidor de MSW, datos de prueba y helper de render
+  test/            configuración de Jest, servidor de MSW, helper de render
+    fixtures/      datos de prueba por funcionalidad
 ```
 
-| Ruta                | Pantalla                    |
-| ------------------- | --------------------------- |
-| `/`                 | Panel                       |
-| `/study`            | Empezar una sesión          |
-| `/study/:sessionId` | Sesión de estudio y resumen |
-| `/vocabulary`       | Mi vocabulario              |
-| `/status`           | Estado de la API            |
+| Ruta                | Pantalla                                  |
+| ------------------- | ----------------------------------------- |
+| `/`                 | Panel                                     |
+| `/study`            | Empezar una sesión                        |
+| `/study/:sessionId` | Sesión de estudio y resumen               |
+| `/vocabulary`       | Mi vocabulario y palabras propias         |
+| `/survival`         | Supervivencia: reglas, récord y empezar   |
+| `/survival/:runId`  | Partida de Supervivencia y final          |
+| `/grammar`          | Camino de lecciones de Gramática          |
+| `/grammar/:slug`    | Lección: explicación, práctica, resultado |
+| `/achievements`     | Logros                                    |
+| `/status`           | Estado de la API                          |
+
+## Marca
+
+El ícono (cerebro en forma de bocadillo y una F sobre azul noche) está en `public/`:
+
+| Archivo                        | Uso                                                |
+| ------------------------------ | -------------------------------------------------- |
+| `favicon.svg`                  | Favicon y logo de la barra superior                |
+| `apple-touch-icon.png`         | Ícono de iOS (180 px, a sangre)                    |
+| `icon-192.png`, `icon-512.png` | Ícono de la app instalada (`manifest.webmanifest`) |
+| `icon-maskable-512.png`        | Ícono adaptable de Android (`purpose: maskable`)   |
+
+`manifest.webmanifest` hace la app instalable (`display: standalone`, nombre "Fluento", fondo y `theme_color` azul noche `#15112f`). `index.html` enlaza el manifest y fija `theme-color` según el modo del sistema.
+
+La paleta sale del ícono y vive en `src/styles/theme.css` (modo claro y oscuro): violeta como color principal (`primary`), magenta (`accent`), dorado para récords y estrellas (`gold`, `gold-fill`) y dos degradados de marca: el cálido del cerebro (`bg-brand-warm`, naranja → magenta; `bg-brand-warm-strong` cuando lleva texto blanco) y el frío de la F (`bg-brand-cool`, lavanda → violeta). `text-brand-gradient` pinta el nombre "Fluento". Los degradados se usan solo como acento (barras, celebraciones), no de fondo general.
 
 ## Pruebas y calidad
 

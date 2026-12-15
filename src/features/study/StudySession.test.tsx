@@ -19,8 +19,8 @@ const studyRoutes = [
 const renderAt = (route: string) => renderWithProviders(null, { route, routes: studyRoutes });
 
 /** Monta la API simulada y cuenta los GET de la sesión (no debería volver a pedirse tras responder). */
-function setupApi() {
-  const api = createStudyApi();
+function setupApi(options: Parameters<typeof createStudyApi>[1] = {}) {
+  const api = createStudyApi({}, options);
   const gets: string[] = [];
   server.use(...api.handlers);
   server.events.on('request:start', ({ request }) => {
@@ -184,6 +184,23 @@ describe('sesión de estudio', () => {
     expect(input).toHaveValue('deadline');
 
     await user.click(within(alert).getByRole('button', { name: 'Reintentar' }));
+    expect(within(await feedback()).getByText('¡Correcto!')).toBeInTheDocument();
+  });
+
+  it('una palabra propia sin ejemplo pide escribirla a partir del significado, sin frase', async () => {
+    const { api } = setupApi({ writeWithoutExample: true });
+    api.answerInOrder([true, true]);
+    const user = userEvent.setup();
+    renderAt(`/study/${SESSION_ID}`);
+
+    const input = await screen.findByRole('textbox', { name: 'Palabra en inglés' });
+    const card = screen.getByRole('region', { name: 'Escribe la palabra' });
+    expect(within(card).getByText('Escribe en inglés: fecha límite')).toBeInTheDocument();
+    expect(within(card).queryByText('Completa la frase')).not.toBeInTheDocument();
+    expect(within(card).queryByText('(hueco)')).not.toBeInTheDocument();
+    expect(input).toHaveFocus();
+
+    await user.type(input, 'deadline{Enter}');
     expect(within(await feedback()).getByText('¡Correcto!')).toBeInTheDocument();
   });
 

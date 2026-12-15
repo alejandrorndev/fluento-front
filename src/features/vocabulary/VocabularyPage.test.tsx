@@ -154,6 +154,25 @@ describe('VocabularyPage', () => {
     );
   });
 
+  it('el botón "Filtros" (solo en celular) pliega el panel y cuenta los filtros activos', async () => {
+    const user = userEvent.setup();
+    renderPage('/vocabulary?topic=meetings&level=B1');
+    await screen.findByRole('article', { name: 'postpone' });
+
+    const toggle = screen.getByRole('button', { name: 'Filtros 2 activos' });
+    const panel = document.getElementById(toggle.getAttribute('aria-controls')!)!;
+    expect(panel).toContainElement(topicGroup());
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    expect(panel).toHaveClass('hidden', 'sm:flex');
+
+    await user.click(toggle);
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    expect(panel).not.toHaveClass('hidden');
+
+    await user.click(toggle);
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  });
+
   it('pagina con "Anterior" y "Siguiente"', async () => {
     const requests = spyOnWords();
     const user = userEvent.setup();

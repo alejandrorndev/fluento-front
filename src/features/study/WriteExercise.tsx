@@ -15,7 +15,11 @@ type WriteExerciseProps = {
   onAnswer: (text: string) => void;
 };
 
-/** Escritura: frase con un hueco y el significado como pista. "Comprobar" también con Enter. */
+/**
+ * Escritura: frase con un hueco y el significado como pista; si la palabra no tiene ejemplo
+ * (palabra propia), la consigna "Escribe en inglés: …" y un campo sin frase.
+ * "Comprobar" también con Enter.
+ */
 export function WriteExercise({ exercise, submitting, error, onAnswer }: WriteExerciseProps) {
   const [text, setText] = useState('');
   const inputRef = useFocusOnMount<HTMLInputElement>();
@@ -27,36 +31,36 @@ export function WriteExercise({ exercise, submitting, error, onAnswer }: WriteEx
     if (canSubmit) onAnswer(text);
   };
 
-  const parts = exercise.prompt.exampleEnWithBlank.split(BLANK);
+  const sentence = exercise.prompt.exampleEnWithBlank;
+  // Palabra propia sin ejemplo: se pide la palabra a partir del significado, sin frase.
+  const instruction =
+    exercise.prompt.instruction ?? `Escribe en inglés: ${exercise.prompt.meaningEs}`;
 
   return (
     <Card role="region" aria-label="Escribe la palabra" className="flex flex-col gap-4">
       {exercise.isRetry && <RetryBadge />}
-      <p className="font-bold text-muted">Completa la frase</p>
-      <WordTags partOfSpeech={exercise.word.partOfSpeech} cefrLevel={exercise.word.cefrLevel} />
-      <p
-        lang="en"
-        className="rounded-2xl border-l-4 border-primary/50 bg-background px-4 py-3 text-xl font-semibold"
-      >
-        {parts.map((part, index) => (
-          <span key={index}>
-            {part}
-            {index < parts.length - 1 && (
-              <span className="mx-1 inline-block min-w-16 border-b-4 border-dashed border-primary align-baseline">
-                <span className="sr-only">(hueco)</span>
-              </span>
-            )}
-          </span>
-        ))}
-      </p>
-      <p className="text-lg">
-        <span className="font-bold text-muted">Pista: </span>
-        <span className="font-bold text-primary">{exercise.prompt.meaningEs}</span>
-      </p>
+      {sentence !== null ? (
+        <>
+          <p className="font-bold text-muted">Completa la frase</p>
+          <WordTags partOfSpeech={exercise.word.partOfSpeech} cefrLevel={exercise.word.cefrLevel} />
+          <SentenceWithBlank sentence={sentence} />
+          <p className="text-lg">
+            <span className="font-bold text-muted">Pista: </span>
+            <span className="font-bold text-primary">{exercise.prompt.meaningEs}</span>
+          </p>
+        </>
+      ) : (
+        <>
+          <WordTags partOfSpeech={exercise.word.partOfSpeech} cefrLevel={exercise.word.cefrLevel} />
+          <p className="rounded-2xl border-l-4 border-primary/50 bg-background px-4 py-3 text-xl font-bold text-foreground">
+            {instruction}
+          </p>
+        </>
+      )}
 
       <form onSubmit={submit} className="flex flex-col gap-3 sm:flex-row">
         <label htmlFor={inputId} className="sr-only">
-          Palabra que falta
+          {sentence !== null ? 'Palabra que falta' : 'Palabra en inglés'}
         </label>
         <input
           ref={inputRef}
@@ -79,5 +83,27 @@ export function WriteExercise({ exercise, submitting, error, onAnswer }: WriteEx
 
       {error && !submitting && <AnswerErrorAlert error={error} onRetry={() => onAnswer(text)} />}
     </Card>
+  );
+}
+
+/** Frase en inglés con los `____` como un hueco subrayado. */
+function SentenceWithBlank({ sentence }: { sentence: string }) {
+  const parts = sentence.split(BLANK);
+  return (
+    <p
+      lang="en"
+      className="rounded-2xl border-l-4 border-primary/50 bg-background px-4 py-3 text-xl font-semibold"
+    >
+      {parts.map((part, index) => (
+        <span key={index}>
+          {part}
+          {index < parts.length - 1 && (
+            <span className="mx-1 inline-block min-w-16 border-b-4 border-dashed border-primary align-baseline">
+              <span className="sr-only">(hueco)</span>
+            </span>
+          )}
+        </span>
+      ))}
+    </p>
   );
 }

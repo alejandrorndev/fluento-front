@@ -75,6 +75,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/my-words": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Palabras propias del usuario, con su progreso
+         * @description Paginadas y ordenadas como `GET /words`, con los mismos filtros salvo el tema (todas están en "Mis palabras"). Cada una trae `isMine: true`.
+         */
+        get: operations["MyWordsController_list"];
+        put?: never;
+        /**
+         * Agrega una palabra propia
+         * @description Va al tema "Mis palabras" (`my-words`) y entra al estudio con prioridad sobre las palabras nuevas del seed. Máximo 500 por usuario.
+         */
+        post: operations["MyWordsController_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/my-words/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Borra una palabra propia y su progreso
+         * @description Borra también su progreso (`user_words`). Los intentos históricos de sesiones pasadas se conservan sin la palabra; en esas sesiones se muestra como "(palabra borrada)".
+         */
+        delete: operations["MyWordsController_remove"];
+        options?: never;
+        head?: never;
+        /**
+         * Edita una palabra propia
+         * @description Solo cambian los campos enviados. El progreso de la palabra se conserva.
+         */
+        patch: operations["MyWordsController_update"];
+        trace?: never;
+    };
+    "/api/v1/achievements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Catálogo de logros con el estado y el avance del usuario
+         * @description Evalúa primero: desbloquea los logros que el usuario ya merecía (retroactivos). Los logros no dan puntos.
+         */
+        get: operations["AchievementsController_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/me/stats": {
         parameters: {
             query?: never;
@@ -177,6 +245,177 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/grammar/lessons": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Camino de lecciones de gramática, con su estado
+         * @description Lecciones ordenadas por `order`. La primera está abierta; cada una se abre al aprobar la anterior (70 % de aciertos o más).
+         */
+        get: operations["GrammarController_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/grammar/lessons/{slug}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Una lección: explicación, tabla y ejemplos */
+        get: operations["GrammarController_detail"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/grammar/lessons/{slug}/attempts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Empieza un intento de la lección
+         * @description Devuelve los ejercicios sin respuestas: las opciones de `choice` y las palabras de `order` van barajadas y con ids opacos propios del intento. Cada llamada crea un intento nuevo.
+         */
+        post: operations["GrammarController_startAttempt"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/grammar/attempts/{id}/submit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Envía las respuestas del intento y lo corrige
+         * @description Una respuesta por ejercicio: `optionId` en `choice`; `wordIds` en `order`, con todas las palabras en el orden armado. Un `order` es correcto si la frase (en minúsculas, con espacios simples y sin puntuación final) es la esperada u otro orden aceptado. Se aprueba con 70 % o más. Puntos: 5 por acierto, más 20 la primera vez que se aprueba la lección.
+         */
+        post: operations["GrammarController_submit"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/survival": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Estado de Supervivencia: desbloqueo, récord y partida abierta
+         * @description El modo se desbloquea con 20 palabras empezadas.
+         */
+        get: operations["SurvivalController_status"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/survival-runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Empieza una partida de Supervivencia, o devuelve la abierta
+         * @description Una partida empieza con 5 vidas. Los ejercicios salen, uno a la vez y sin repetir, de las palabras que el usuario ya empezó: `choice` en cajas 1–2 y `write` en cajas 3–5.
+         */
+        post: operations["SurvivalRunsController_start"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/survival-runs/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Una partida de Supervivencia */
+        get: operations["SurvivalRunsController_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/survival-runs/{id}/answers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Responde el ejercicio vigente de la partida
+         * @description Mismo cuerpo que en la sesión de estudio: en `choice`, `answer` es el `id` de la opción; en `write`, el texto. Un fallo quita una vida; con 0 vidas la partida termina (`lost`), y si ya salieron todas las palabras empezadas termina como `cleared`. Al terminar se suman los puntos y se actualiza el récord.
+         */
+        post: operations["SurvivalRunsController_answer"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/survival-runs/{id}/abandon": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Termina la partida (`abandoned`) y otorga los puntos ganados */
+        post: operations["SurvivalRunsController_abandon"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -250,7 +489,10 @@ export interface components {
         TopicDto: {
             /** Format: uuid */
             id: string;
-            /** @example meetings */
+            /**
+             * @description Identificador estable. `my-words` es el tema "Mis palabras" con las palabras propias del usuario: va primero y solo aparece si el usuario tiene alguna.
+             * @example meetings
+             */
             slug: string;
             /** @example Reuniones */
             name: string;
@@ -259,7 +501,10 @@ export interface components {
              * @enum {string}
              */
             category: "general" | "work";
-            /** @example 35 */
+            /**
+             * @description Palabras del tema que ve el usuario actual: las del seed y, en `my-words`, las suyas propias.
+             * @example 35
+             */
             totalWords: number;
             /**
              * @description Palabras del tema que el usuario actual ya empezó (con fila en `user_words`).
@@ -306,10 +551,15 @@ export interface components {
             /** @example posponer */
             meaningEs: string;
             /**
-             * @description Frase de ejemplo, sin marcas.
+             * @description Frase de ejemplo, sin marcas. Siempre presente en las palabras del seed; null en una palabra propia sin ejemplo.
              * @example We had to postpone the meeting until Friday.
              */
-            exampleEn: string;
+            exampleEn: string | null;
+            /**
+             * @description Traducción del ejemplo. Siempre presente en las palabras del seed; null en una palabra propia sin ella.
+             * @example Tuvimos que posponer la reunión hasta el viernes.
+             */
+            exampleEs: string | null;
             /**
              * @example verb
              * @enum {string}
@@ -321,6 +571,11 @@ export interface components {
              */
             cefrLevel: "A1" | "A2" | "B1" | "B2" | "C1" | "C2";
             topic: components["schemas"]["WordTopicDto"];
+            /**
+             * @description Palabra propia del usuario actual (tema `my-words`); se puede editar y borrar en `/my-words`.
+             * @example false
+             */
+            isMine: boolean;
             /** @description Progreso del usuario actual con la palabra; null si nunca la estudió. */
             progress: components["schemas"]["WordProgressDto"] | null;
         };
@@ -335,6 +590,172 @@ export interface components {
             page: number;
             /** @example 20 */
             pageSize: number;
+        };
+        CreateMyWordDto: {
+            /**
+             * @description Palabra o expresión en inglés. Única entre las palabras propias del usuario, sin distinguir mayúsculas. Sin llaves.
+             * @example kettle
+             */
+            term: string;
+            /**
+             * @description Significado en español.
+             * @example tetera
+             */
+            meaningEs: string;
+            /**
+             * @example noun
+             * @enum {string}
+             */
+            partOfSpeech: "noun" | "verb" | "adjective" | "adverb" | "phrase";
+            /**
+             * @description Nivel; si no se envía al crear, el del usuario.
+             * @example A2
+             * @enum {string}
+             */
+            cefrLevel?: "A1" | "A2" | "B1" | "B2" | "C1" | "C2";
+            /**
+             * @description Frase de ejemplo en inglés, sin llaves. Debe contener `term` (sin distinguir mayúsculas); se guarda marcando su primera aparición. Vacía o null: sin ejemplo (los ejercicios `write` piden escribir la palabra a partir de su significado).
+             * @example Put the kettle on, please.
+             */
+            exampleEn?: string | null;
+            /**
+             * @description Traducción del ejemplo. Vacía o null: sin traducción.
+             * @example Pon la tetera, por favor.
+             */
+            exampleEs?: string | null;
+        };
+        AchievementDto: {
+            /**
+             * @example first-session
+             * @enum {string}
+             */
+            code: "first-session" | "words-10" | "words-50" | "words-100" | "words-250" | "mastered-10" | "mastered-50" | "streak-3" | "streak-7" | "streak-30" | "level-5" | "level-10" | "perfect-session" | "survival-10" | "survival-25" | "own-words-5" | "grammar-first" | "grammar-a1" | "grammar-all" | "topic-complete";
+            /** @example Primer paso */
+            name: string;
+            /** @example Completa tu primera sesión de estudio. */
+            description: string;
+            /**
+             * @description Emoji del logro.
+             * @example 👣
+             */
+            icon: string;
+        };
+        CreatedMyWordDto: {
+            /** Format: uuid */
+            id: string;
+            /** @example postpone */
+            term: string;
+            /** @example posponer */
+            meaningEs: string;
+            /**
+             * @description Frase de ejemplo, sin marcas. Siempre presente en las palabras del seed; null en una palabra propia sin ejemplo.
+             * @example We had to postpone the meeting until Friday.
+             */
+            exampleEn: string | null;
+            /**
+             * @description Traducción del ejemplo. Siempre presente en las palabras del seed; null en una palabra propia sin ella.
+             * @example Tuvimos que posponer la reunión hasta el viernes.
+             */
+            exampleEs: string | null;
+            /**
+             * @example verb
+             * @enum {string}
+             */
+            partOfSpeech: "noun" | "verb" | "adjective" | "adverb" | "phrase";
+            /**
+             * @example B1
+             * @enum {string}
+             */
+            cefrLevel: "A1" | "A2" | "B1" | "B2" | "C1" | "C2";
+            topic: components["schemas"]["WordTopicDto"];
+            /**
+             * @description Palabra propia del usuario actual (tema `my-words`); se puede editar y borrar en `/my-words`.
+             * @example false
+             */
+            isMine: boolean;
+            /** @description Progreso del usuario actual con la palabra; null si nunca la estudió. */
+            progress: components["schemas"]["WordProgressDto"] | null;
+            /** @description Logros que desbloqueó esta acción, en el orden del catálogo. Vacío si ninguno. */
+            newAchievements: components["schemas"]["AchievementDto"][];
+        };
+        UpdateMyWordDto: {
+            /**
+             * @description Palabra o expresión en inglés. Única entre las palabras propias del usuario, sin distinguir mayúsculas. Sin llaves.
+             * @example kettle
+             */
+            term?: string;
+            /**
+             * @description Significado en español.
+             * @example tetera
+             */
+            meaningEs?: string;
+            /**
+             * @example noun
+             * @enum {string}
+             */
+            partOfSpeech?: "noun" | "verb" | "adjective" | "adverb" | "phrase";
+            /**
+             * @example A2
+             * @enum {string}
+             */
+            cefrLevel?: "A1" | "A2" | "B1" | "B2" | "C1" | "C2";
+            /**
+             * @description Frase de ejemplo en inglés, sin llaves. Debe contener `term` (sin distinguir mayúsculas); se guarda marcando su primera aparición. Vacía o null: sin ejemplo (los ejercicios `write` piden escribir la palabra a partir de su significado).
+             * @example Put the kettle on, please.
+             */
+            exampleEn?: string | null;
+            /**
+             * @description Traducción del ejemplo. Vacía o null: sin traducción.
+             * @example Pon la tetera, por favor.
+             */
+            exampleEs?: string | null;
+        };
+        AchievementProgressDto: {
+            /**
+             * @description Lo logrado, sin pasar de `target`.
+             * @example 7
+             */
+            current: number;
+            /** @example 10 */
+            target: number;
+        };
+        AchievementItemDto: {
+            /**
+             * @example first-session
+             * @enum {string}
+             */
+            code: "first-session" | "words-10" | "words-50" | "words-100" | "words-250" | "mastered-10" | "mastered-50" | "streak-3" | "streak-7" | "streak-30" | "level-5" | "level-10" | "perfect-session" | "survival-10" | "survival-25" | "own-words-5" | "grammar-first" | "grammar-a1" | "grammar-all" | "topic-complete";
+            /** @example Primer paso */
+            name: string;
+            /** @example Completa tu primera sesión de estudio. */
+            description: string;
+            /**
+             * @description Emoji del logro.
+             * @example 👣
+             */
+            icon: string;
+            /**
+             * Format: date-time
+             * @description Cuándo se desbloqueó; null si aún no.
+             * @example null
+             */
+            unlockedAt: string | null;
+            /** @description Avance en los logros de umbral (palabras, racha, nivel, lecciones…). null en los binarios (primera sesión, sesión sin errores, primera lección). */
+            progress: components["schemas"]["AchievementProgressDto"] | null;
+        };
+        AchievementsDto: {
+            /**
+             * @description Logros desbloqueados.
+             * @example 7
+             */
+            unlocked: number;
+            /**
+             * @description Logros del catálogo.
+             * @example 20
+             */
+            total: number;
+            /** @description Todo el catálogo, en su orden. */
+            items: components["schemas"]["AchievementItemDto"][];
         };
         MeStatsDto: {
             /** @example 420 */
@@ -398,10 +819,10 @@ export interface components {
         };
         ChoicePromptDto: {
             /**
-             * @description Frase de ejemplo, sin marcas.
+             * @description Frase de ejemplo, sin marcas; null en una palabra propia sin ejemplo (se muestra solo `word.term`).
              * @example We had to postpone the meeting.
              */
-            exampleEn: string;
+            exampleEn: string | null;
         };
         ExerciseOptionDto: {
             /**
@@ -415,10 +836,16 @@ export interface components {
         PresentationDto: {
             /** @example posponer */
             meaningEs: string;
-            /** @example We had to postpone the meeting. */
-            exampleEn: string;
-            /** @example Tuvimos que posponer la reunión. */
-            exampleEs: string;
+            /**
+             * @description Frase de ejemplo, sin marcas; null en una palabra propia sin ejemplo.
+             * @example We had to postpone the meeting.
+             */
+            exampleEn: string | null;
+            /**
+             * @description Traducción del ejemplo; null en una palabra propia sin ella.
+             * @example Tuvimos que posponer la reunión.
+             */
+            exampleEs: string | null;
         };
         AnswerWordDto: {
             /** Format: uuid */
@@ -428,12 +855,15 @@ export interface components {
             /** @example posponer */
             meaningEs: string;
             /**
-             * @description Frase de ejemplo, sin marcas.
+             * @description Frase de ejemplo, sin marcas; null en una palabra propia sin ejemplo.
              * @example We had to postpone the meeting.
              */
-            exampleEn: string;
-            /** @example Tuvimos que posponer la reunión. */
-            exampleEs: string;
+            exampleEn: string | null;
+            /**
+             * @description Traducción del ejemplo; null en una palabra propia sin ella.
+             * @example Tuvimos que posponer la reunión.
+             */
+            exampleEs: string | null;
         };
         AnswerPointsDto: {
             /**
@@ -474,7 +904,7 @@ export interface components {
              */
             answerGiven: string;
             /**
-             * @description En `choice`, el significado correcto; en `write`, el texto esperado.
+             * @description En `choice`, el significado correcto; en `write`, el texto esperado: el marcado en el ejemplo, o `term` si la palabra no tiene ejemplo.
              * @example posponer
              */
             correctAnswer: string;
@@ -521,15 +951,20 @@ export interface components {
         };
         WritePromptDto: {
             /**
-             * @description Frase con la palabra reemplazada por `____`.
+             * @description Frase con la palabra reemplazada por `____`; null si la palabra no tiene ejemplo (ver `instruction`).
              * @example The ____ is on Friday.
              */
-            exampleEnWithBlank: string;
+            exampleEnWithBlank: string | null;
             /**
              * @description Pista en español.
              * @example fecha límite
              */
             meaningEs: string;
+            /**
+             * @description Solo si la palabra no tiene ejemplo (`exampleEnWithBlank` null): "Escribe en inglés: {meaningEs}". La respuesta se compara con `term`. null cuando hay frase con hueco.
+             * @example null
+             */
+            instruction: string | null;
         };
         WriteExerciseDto: {
             /** Format: uuid */
@@ -697,7 +1132,7 @@ export interface components {
              */
             answerGiven: string;
             /**
-             * @description En `choice`, el significado correcto; en `write`, el texto esperado.
+             * @description En `choice`, el significado correcto; en `write`, el texto esperado: el marcado en el ejemplo, o `term` si la palabra no tiene ejemplo.
              * @example posponer
              */
             correctAnswer: string;
@@ -713,6 +1148,8 @@ export interface components {
         };
         CompleteSessionResponseDto: {
             summary: components["schemas"]["SessionSummaryDto"];
+            /** @description Logros que desbloqueó completar la sesión, en el orden del catálogo. Vacío si ninguno, y siempre vacío si la sesión ya estaba completada. */
+            newAchievements: components["schemas"]["AchievementDto"][];
         };
         DashboardUserDto: {
             /** @example Estudiante */
@@ -740,7 +1177,7 @@ export interface components {
              */
             newWordsAvailable: number;
             /**
-             * @description Palabras del contenido que el usuario nunca vio, sin filtro de tema y sin mirar el cupo diario. Si es mayor que 0 se puede pedir una sesión `extra` para aprender más.
+             * @description Palabras que el usuario nunca vio (las del seed y sus palabras propias), sin filtro de tema y sin mirar el cupo diario. Si es mayor que 0 se puede pedir una sesión `extra` para aprender más.
              * @example 335
              */
             unseenWords: number;
@@ -759,7 +1196,7 @@ export interface components {
         };
         DashboardVocabularyDto: {
             /**
-             * @description Palabras del contenido.
+             * @description Vocabulario del usuario: las palabras del seed más sus palabras propias.
              * @example 420
              */
             total: number;
@@ -774,12 +1211,448 @@ export interface components {
              */
             mastered: number;
         };
+        DashboardGrammarNextLessonDto: {
+            /** @example articles */
+            slug: string;
+            /** @example Artículos a / an / the */
+            title: string;
+            /**
+             * @example A1
+             * @enum {string}
+             */
+            cefrLevel: "A1" | "A2" | "B1" | "B2" | "C1" | "C2";
+            /** @example 2 */
+            order: number;
+        };
+        DashboardGrammarDto: {
+            /** @description La primera lección disponible sin aprobar (por `order`); null si las aprobó todas o si no hay lecciones. */
+            nextLesson: components["schemas"]["DashboardGrammarNextLessonDto"] | null;
+            /**
+             * @description Lecciones aprobadas.
+             * @example 1
+             */
+            passed: number;
+            /**
+             * @description Lecciones en total.
+             * @example 12
+             */
+            total: number;
+        };
+        DashboardAchievementsDto: {
+            /** @example 7 */
+            unlocked: number;
+            /** @example 20 */
+            total: number;
+        };
         DashboardDto: {
             user: components["schemas"]["DashboardUserDto"];
             /** @description Lo mismo que `GET /me/stats`. */
             stats: components["schemas"]["MeStatsDto"];
             today: components["schemas"]["DashboardTodayDto"];
             vocabulary: components["schemas"]["DashboardVocabularyDto"];
+            /** @description Gramática: próxima lección para practicar y avance. */
+            grammar: components["schemas"]["DashboardGrammarDto"];
+            /** @description Logros desbloqueados del catálogo. Solo lee: no evalúa ni desbloquea. */
+            achievements: components["schemas"]["DashboardAchievementsDto"];
+        };
+        GrammarLessonSummaryDto: {
+            /** @example verb-to-be */
+            slug: string;
+            /**
+             * @description Posición en el camino (1..N). La N se abre al aprobar la N−1.
+             * @example 1
+             */
+            order: number;
+            /** @example El verbo to be */
+            title: string;
+            /**
+             * @example A1
+             * @enum {string}
+             */
+            cefrLevel: "A1" | "A2" | "B1" | "B2" | "C1" | "C2";
+            /** @example Úsalo para decir quién eres, cómo estás y dónde estás. */
+            summaryEs: string;
+            /**
+             * @description `passed`: el usuario ya la aprobó. `available`: es la primera o la anterior está aprobada. `locked`: aún no se aprobó la anterior.
+             * @example available
+             * @enum {string}
+             */
+            status: "locked" | "available" | "passed";
+            /**
+             * @description Mejor puntaje (aciertos) de los intentos enviados; null si nunca envió uno.
+             * @example null
+             */
+            bestScore: number | null;
+            /**
+             * @description Ejercicios de la lección (10 en el contenido real).
+             * @example 10
+             */
+            total: number;
+        };
+        GrammarTableDto: {
+            /**
+             * @example [
+             *       "Sujeto",
+             *       "Afirmativo"
+             *     ]
+             */
+            headers: string[];
+            /**
+             * @example [
+             *       [
+             *         "I",
+             *         "am"
+             *       ]
+             *     ]
+             */
+            rows: string[][];
+        };
+        GrammarExampleDto: {
+            /**
+             * @description Frase en inglés con la parte clave entre `{{` y `}}`.
+             * @example She {{is}} a developer.
+             */
+            en: string;
+            /** @example Ella es desarrolladora. */
+            es: string;
+        };
+        GrammarLessonDto: {
+            /** @example verb-to-be */
+            slug: string;
+            /**
+             * @description Posición en el camino (1..N). La N se abre al aprobar la N−1.
+             * @example 1
+             */
+            order: number;
+            /** @example El verbo to be */
+            title: string;
+            /**
+             * @example A1
+             * @enum {string}
+             */
+            cefrLevel: "A1" | "A2" | "B1" | "B2" | "C1" | "C2";
+            /** @example Úsalo para decir quién eres, cómo estás y dónde estás. */
+            summaryEs: string;
+            /**
+             * @description `passed`: el usuario ya la aprobó. `available`: es la primera o la anterior está aprobada. `locked`: aún no se aprobó la anterior.
+             * @example available
+             * @enum {string}
+             */
+            status: "locked" | "available" | "passed";
+            /**
+             * @description Mejor puntaje (aciertos) de los intentos enviados; null si nunca envió uno.
+             * @example null
+             */
+            bestScore: number | null;
+            /**
+             * @description Ejercicios de la lección (10 en el contenido real).
+             * @example 10
+             */
+            total: number;
+            /** @description Párrafos de la explicación, en español. */
+            explanationEs: string[];
+            /** @description Tabla de la lección; null si no tiene. */
+            table: components["schemas"]["GrammarTableDto"] | null;
+            examples: components["schemas"]["GrammarExampleDto"][];
+        };
+        GrammarTokenDto: {
+            /**
+             * Format: uuid
+             * @description Id opaco, propio del intento: es lo que se envía como `optionId` o en `wordIds`.
+             */
+            id: string;
+            /** @example are */
+            text: string;
+        };
+        GrammarChoiceExerciseDto: {
+            /** Format: uuid */
+            exerciseId: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "choice";
+            /**
+             * @description Frase con un único hueco `___`.
+             * @example They ___ at the office.
+             */
+            promptEn: string;
+            /** @description Cuatro opciones, barajadas en cada intento. */
+            options: components["schemas"]["GrammarTokenDto"][];
+        };
+        GrammarOrderExerciseDto: {
+            /** Format: uuid */
+            exerciseId: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "order";
+            /** @example Ordena: Ella está cansada. */
+            promptEs: string;
+            /** @description Palabras barajadas (de 3 a 8). Pueden repetirse textos: cada ficha tiene su id. */
+            words: components["schemas"]["GrammarTokenDto"][];
+        };
+        GrammarAttemptDto: {
+            /** Format: uuid */
+            id: string;
+            /** @example verb-to-be */
+            lessonSlug: string;
+            /**
+             * @description Ejercicios del intento (10 en el contenido real).
+             * @example 10
+             */
+            total: number;
+            /** @description Ejercicios en el orden de la lección, sin respuestas. Hay que responderlos todos en un solo envío. */
+            exercises: (components["schemas"]["GrammarChoiceExerciseDto"] | components["schemas"]["GrammarOrderExerciseDto"])[];
+        };
+        GrammarAnswerDto: {
+            /**
+             * Format: uuid
+             * @description Ejercicio del intento.
+             */
+            exerciseId: string;
+            /**
+             * Format: uuid
+             * @description Solo en `choice` (y obligatorio ahí): el `id` de la opción elegida.
+             */
+            optionId?: string;
+            /** @description Solo en `order` (y obligatorio ahí): los `id` de las palabras en el orden armado, usando cada palabra exactamente una vez. */
+            wordIds?: string[];
+        };
+        SubmitGrammarAttemptDto: {
+            /** @description Exactamente una respuesta por cada ejercicio del intento. */
+            answers: components["schemas"]["GrammarAnswerDto"][];
+        };
+        GrammarUnlockedLessonDto: {
+            /** @example articles */
+            slug: string;
+            /** @example Artículos a / an / the */
+            title: string;
+        };
+        GrammarExerciseResultDto: {
+            /** Format: uuid */
+            exerciseId: string;
+            /**
+             * @example choice
+             * @enum {string}
+             */
+            type: "choice" | "order";
+            correct: boolean;
+            /**
+             * @description Lo que respondió el usuario, como texto: la opción elegida o la frase armada con las palabras.
+             * @example is
+             */
+            answerGiven: string;
+            /**
+             * @description En `choice`, la opción correcta; en `order`, la frase esperada (`answer` del contenido).
+             * @example are
+             */
+            correctAnswer: string;
+            /**
+             * @description Por qué es así. Siempre presente en `choice`; en `order` puede ser null.
+             * @example Con they se usa are.
+             */
+            explanationEs: string | null;
+        };
+        GrammarAttemptResultDto: {
+            /**
+             * @description Aciertos del intento.
+             * @example 8
+             */
+            score: number;
+            /** @example 10 */
+            total: number;
+            /**
+             * @description Aprobado: 70 % de aciertos o más.
+             * @example true
+             */
+            passed: boolean;
+            /**
+             * @description Puntos sumados al total del usuario: 5 por acierto, más 20 si es la primera vez que aprueba la lección.
+             * @example 60
+             */
+            pointsAwarded: number;
+            /**
+             * @description Es la primera vez que el usuario aprueba esta lección (lleva el bono).
+             * @example true
+             */
+            firstPass: boolean;
+            /**
+             * @description Mejor puntaje de la lección, contando este intento.
+             * @example 8
+             */
+            bestScore: number;
+            /** @description Lección siguiente, que se abrió con esta aprobación. null si no se aprobó por primera vez o si era la última. */
+            unlockedLesson: components["schemas"]["GrammarUnlockedLessonDto"] | null;
+            /** @description Un resultado por ejercicio, en el orden del intento. */
+            results: components["schemas"]["GrammarExerciseResultDto"][];
+            /** @description Puntos totales y nivel del usuario tras sumar los puntos. */
+            stats: components["schemas"]["AnswerStatsDto"];
+            /** @description Logros que desbloqueó esta acción, en el orden del catálogo. Vacío si ninguno. */
+            newAchievements: components["schemas"]["AchievementDto"][];
+        };
+        SurvivalStatusDto: {
+            /**
+             * @description El usuario ya empezó al menos 20 palabras.
+             * @example false
+             */
+            unlocked: boolean;
+            /**
+             * @description Palabras empezadas (con al menos una respuesta).
+             * @example 12
+             */
+            startedWords: number;
+            /**
+             * @description Palabras empezadas necesarias para desbloquear el modo.
+             * @example 20
+             */
+            requiredWords: number;
+            /**
+             * @description Récord: aciertos de la mejor partida terminada del usuario.
+             * @example 12
+             */
+            bestScore: number;
+            /**
+             * Format: uuid
+             * @description Partida abierta, para retomarla; null si no hay.
+             * @example null
+             */
+            openRunId: string | null;
+        };
+        SurvivalRunDto: {
+            /** Format: uuid */
+            id: string;
+            /**
+             * @example open
+             * @enum {string}
+             */
+            status: "open" | "finished";
+            /**
+             * @description `lost`: se quedó sin vidas. `cleared`: respondió todas sus palabras empezadas. `abandoned`: la terminó el usuario. null mientras está abierta.
+             * @example null
+             * @enum {string|null}
+             */
+            finishedReason: "lost" | "cleared" | "abandoned" | null;
+            /**
+             * @description Vidas que quedan.
+             * @example 4
+             */
+            lives: number;
+            /**
+             * @description Vidas al empezar.
+             * @example 5
+             */
+            maxLives: number;
+            /**
+             * @description Aciertos de la partida.
+             * @example 7
+             */
+            score: number;
+            /**
+             * @description Récord: aciertos de la mejor partida terminada del usuario.
+             * @example 12
+             */
+            bestScore: number;
+            /** @description Ejercicio vigente, sin responder (mismo formato que en la sesión de estudio; `isNew` e `isRetry` siempre false, `presentation` y `result` siempre null). null si la partida terminó. */
+            exercise: (components["schemas"]["ChoiceExerciseDto"] | components["schemas"]["WriteExerciseDto"]) | null;
+            /**
+             * @description Puntos sumados al total del usuario al terminar la partida (5 por acierto). 0 mientras está abierta.
+             * @example 0
+             */
+            pointsAwarded: number;
+        };
+        SurvivalCorrectAnswerDto: {
+            /** @example postpone */
+            term: string;
+            /** @example posponer */
+            meaningEs: string;
+            /**
+             * @description Lo que había que responder: en `choice`, el significado (igual a `meaningEs`); en `write`, el texto esperado en la frase (puede ser una forma de `term`, p. ej. "postponed") o `term` si la palabra no tiene ejemplo.
+             * @example posponer
+             */
+            text: string;
+        };
+        SurvivalAnswerResultDto: {
+            /** @description La respuesta fue correcta. */
+            correct: boolean;
+            correctAnswer: components["schemas"]["SurvivalCorrectAnswerDto"];
+            /**
+             * @description Vidas que quedan tras esta respuesta.
+             * @example 4
+             */
+            lives: number;
+            /**
+             * @description Aciertos de la partida tras esta respuesta.
+             * @example 7
+             */
+            score: number;
+            /** @description La partida terminó con esta respuesta. */
+            finished: boolean;
+            /**
+             * @description `lost`: se quedó sin vidas. `cleared`: respondió todas sus palabras empezadas. `abandoned`: la terminó el usuario. null mientras está abierta.
+             * @example null
+             * @enum {string|null}
+             */
+            finishedReason: "lost" | "cleared" | "abandoned" | null;
+            /**
+             * @description Puntos sumados al total del usuario al terminar la partida (5 por acierto). 0 mientras está abierta.
+             * @example 0
+             */
+            pointsAwarded: number;
+            /**
+             * @description La partida terminó y su puntaje supera el récord anterior (empatarlo no cuenta). false si no terminó.
+             * @example false
+             */
+            isNewRecord: boolean;
+            /** @description Siguiente ejercicio (el nuevo vigente); null si la partida terminó. */
+            nextExercise: (components["schemas"]["ChoiceExerciseDto"] | components["schemas"]["WriteExerciseDto"]) | null;
+            /** @description Logros que desbloqueó terminar la partida, en el orden del catálogo. Vacío si ninguno o si la partida no terminó. */
+            newAchievements: components["schemas"]["AchievementDto"][];
+        };
+        SurvivalAbandonResultDto: {
+            /** Format: uuid */
+            id: string;
+            /**
+             * @example open
+             * @enum {string}
+             */
+            status: "open" | "finished";
+            /**
+             * @description `lost`: se quedó sin vidas. `cleared`: respondió todas sus palabras empezadas. `abandoned`: la terminó el usuario. null mientras está abierta.
+             * @example null
+             * @enum {string|null}
+             */
+            finishedReason: "lost" | "cleared" | "abandoned" | null;
+            /**
+             * @description Vidas que quedan.
+             * @example 4
+             */
+            lives: number;
+            /**
+             * @description Vidas al empezar.
+             * @example 5
+             */
+            maxLives: number;
+            /**
+             * @description Aciertos de la partida.
+             * @example 7
+             */
+            score: number;
+            /**
+             * @description Récord: aciertos de la mejor partida terminada del usuario.
+             * @example 12
+             */
+            bestScore: number;
+            /** @description Ejercicio vigente, sin responder (mismo formato que en la sesión de estudio; `isNew` e `isRetry` siempre false, `presentation` y `result` siempre null). null si la partida terminó. */
+            exercise: (components["schemas"]["ChoiceExerciseDto"] | components["schemas"]["WriteExerciseDto"]) | null;
+            /**
+             * @description Puntos sumados al total del usuario al terminar la partida (5 por acierto). 0 mientras está abierta.
+             * @example 0
+             */
+            pointsAwarded: number;
+            /** @description Logros que desbloqueó terminar la partida, en el orden del catálogo. Vacío si ninguno. */
+            newAchievements: components["schemas"]["AchievementDto"][];
         };
     };
     responses: never;
@@ -923,6 +1796,202 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    MyWordsController_list: {
+        parameters: {
+            query?: {
+                /** @description Solo palabras de este nivel. */
+                cefrLevel?: "A1" | "A2" | "B1" | "B2" | "C1" | "C2";
+                /** @description Solo palabras en esta caja (`1`–`5`) o `new`: las que el usuario nunca estudió. */
+                box?: "1" | "2" | "3" | "4" | "5" | "new";
+                /** @description Página, desde 1. */
+                page?: number;
+                /** @description Palabras por página. */
+                pageSize?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WordPageDto"];
+                };
+            };
+            /** @description VALIDATION_ERROR: parámetros inválidos. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    MyWordsController_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateMyWordDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreatedMyWordDto"];
+                };
+            };
+            /** @description VALIDATION_ERROR: datos inválidos (campos, largos, llaves en `term` o `exampleEn`, o un `exampleEn` que no contiene `term`). */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description WORD_ALREADY_EXISTS: el usuario ya tiene una palabra propia con ese `term` (sin distinguir mayúsculas). MY_WORDS_LIMIT_REACHED: el usuario ya tiene 500 palabras propias. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    MyWordsController_remove: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Borrada. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description VALIDATION_ERROR: `id` no es un UUID. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description WORD_NOT_FOUND: la palabra no existe, es del seed o es de otro usuario. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description WORD_IN_USE: la palabra está en la sesión de estudio abierta o en el ejercicio vigente de la partida de Supervivencia abierta. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    MyWordsController_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateMyWordDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WordDto"];
+                };
+            };
+            /** @description VALIDATION_ERROR: datos inválidos (campos, largos, llaves en `term` o `exampleEn`, o un `exampleEn` que no contiene `term`). */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description WORD_NOT_FOUND: la palabra no existe, es del seed o es de otro usuario. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description WORD_ALREADY_EXISTS: el usuario ya tiene una palabra propia con ese `term` (sin distinguir mayúsculas). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    AchievementsController_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AchievementsDto"];
                 };
             };
         };
@@ -1174,6 +2243,369 @@ export interface operations {
             };
             /** @description INTERNAL_ERROR: falta el usuario predeterminado o su fila de estadísticas (ejecuta `pnpm seed`). */
             500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    GrammarController_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GrammarLessonSummaryDto"][];
+                };
+            };
+        };
+    };
+    GrammarController_detail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GrammarLessonDto"];
+                };
+            };
+            /** @description VALIDATION_ERROR: `slug` inválido. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description GRAMMAR_LESSON_LOCKED: la lección está bloqueada (aún no se aprobó la anterior). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description GRAMMAR_LESSON_NOT_FOUND: la lección no existe. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    GrammarController_startAttempt: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GrammarAttemptDto"];
+                };
+            };
+            /** @description VALIDATION_ERROR: `slug` inválido. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description GRAMMAR_LESSON_LOCKED: la lección está bloqueada (aún no se aprobó la anterior). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description GRAMMAR_LESSON_NOT_FOUND: la lección no existe. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    GrammarController_submit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SubmitGrammarAttemptDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GrammarAttemptResultDto"];
+                };
+            };
+            /** @description VALIDATION_ERROR: datos inválidos, falta o sobra una respuesta, un id que no es del intento, o un `order` que no usa cada palabra exactamente una vez. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description GRAMMAR_ATTEMPT_NOT_FOUND: el intento no existe o no es del usuario. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description GRAMMAR_ATTEMPT_SUBMITTED: el intento ya se envió. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    SurvivalController_status: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SurvivalStatusDto"];
+                };
+            };
+        };
+    };
+    SurvivalRunsController_start: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Ya había una partida abierta; se devuelve esa. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SurvivalRunDto"];
+                };
+            };
+            /** @description Partida nueva. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SurvivalRunDto"];
+                };
+            };
+            /** @description SURVIVAL_LOCKED: el usuario aún no empieza 20 palabras. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    SurvivalRunsController_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SurvivalRunDto"];
+                };
+            };
+            /** @description VALIDATION_ERROR: datos inválidos. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description SURVIVAL_RUN_NOT_FOUND: la partida no existe o no es del usuario. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    SurvivalRunsController_answer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SubmitAnswerDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SurvivalAnswerResultDto"];
+                };
+            };
+            /** @description VALIDATION_ERROR: datos inválidos, respuesta vacía o, en `choice`, un id que no es una de las opciones. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description SURVIVAL_RUN_NOT_FOUND: la partida no existe o no es del usuario. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description SURVIVAL_RUN_FINISHED: la partida ya terminó. EXERCISE_ALREADY_ANSWERED: `exerciseId` no es el ejercicio vigente (ya se respondió o no es de la partida). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    SurvivalRunsController_abandon: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SurvivalAbandonResultDto"];
+                };
+            };
+            /** @description VALIDATION_ERROR: datos inválidos. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description SURVIVAL_RUN_NOT_FOUND: la partida no existe o no es del usuario. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description SURVIVAL_RUN_FINISHED: la partida ya terminó. */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

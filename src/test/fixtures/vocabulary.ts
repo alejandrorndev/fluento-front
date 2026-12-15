@@ -41,6 +41,8 @@ const handWords: WordDto[] = [
     partOfSpeech: 'verb',
     cefrLevel: 'B1',
     topic: ref(meetings),
+    exampleEs: null,
+    isMine: false,
     progress: progress(2, '2026-12-12'),
   },
   {
@@ -51,6 +53,8 @@ const handWords: WordDto[] = [
     partOfSpeech: 'noun',
     cefrLevel: 'A2',
     topic: ref(meetings),
+    exampleEs: null,
+    isMine: false,
     progress: progress(5, '2027-01-09'),
   },
   {
@@ -61,6 +65,8 @@ const handWords: WordDto[] = [
     partOfSpeech: 'adverb',
     cefrLevel: 'B2',
     topic: ref(meetings),
+    exampleEs: null,
+    isMine: false,
     progress: null,
   },
   {
@@ -71,6 +77,8 @@ const handWords: WordDto[] = [
     partOfSpeech: 'phrase',
     cefrLevel: 'A2',
     topic: ref(dailyRoutine),
+    exampleEs: null,
+    isMine: false,
     progress: progress(1, '2026-12-15'),
   },
   {
@@ -81,6 +89,8 @@ const handWords: WordDto[] = [
     partOfSpeech: 'noun',
     cefrLevel: 'B1',
     topic: ref(travel),
+    exampleEs: null,
+    isMine: false,
     progress: progress(2, '2026-12-10'),
   },
   {
@@ -91,6 +101,8 @@ const handWords: WordDto[] = [
     partOfSpeech: 'adjective',
     cefrLevel: 'B1',
     topic: ref(dailyRoutine),
+    exampleEs: null,
+    isMine: false,
     progress: null,
   },
 ];
@@ -106,6 +118,8 @@ const fillerWords: WordDto[] = Array.from({ length: 20 }, (_, index) => {
     partOfSpeech: 'noun',
     cefrLevel: 'B1',
     topic: ref(dailyRoutine),
+    exampleEs: null,
+    isMine: false,
     progress: null,
   };
 });
@@ -130,43 +144,55 @@ const matchesBox = (word: WordDto, box: string | null) =>
   !box || (box === 'new' ? word.progress === null : word.progress?.box === Number(box));
 
 /**
- * Imitación de `GET /words`: filtra por `topicId`, `cefrLevel` y `box` (`1`–`5` o `new`) y pagina.
- * Las pruebas pueden envolverla para inspeccionar la petición.
+ * Imitación de `GET /words` sobre las palabras y temas dados: filtra por `topicId`, `cefrLevel`,
+ * y `box` (`1`–`5` o `new`), y pagina. También sirve para `GET /my-words` (sin tema).
  */
-export function wordsResolver({ request }: { request: Request }) {
-  const params = new URL(request.url).searchParams;
-  const topicId = params.get('topicId');
-  const cefrLevel = params.get('cefrLevel');
-  const box = params.get('box');
-  const page = Number(params.get('page') ?? 1);
-  const pageSize = Number(params.get('pageSize') ?? 20);
+export function createWordsResolver(
+  getWords: () => WordDto[] = () => fixtureWords,
+  getTopics: () => TopicDto[] = () => fixtureTopics,
+) {
+  return ({ request }: { request: Request }) => {
+    const params = new URL(request.url).searchParams;
+    const topicId = params.get('topicId');
+    const cefrLevel = params.get('cefrLevel');
+    const box = params.get('box');
+    const page = Number(params.get('page') ?? 1);
+    const pageSize = Number(params.get('pageSize') ?? 20);
 
-  if (box !== null && !(BOX_FILTERS as string[]).includes(box)) {
-    return HttpResponse.json(
-      { statusCode: 400, code: 'VALIDATION_ERROR', message: 'Los datos enviados no son válidos.' },
-      { status: 400 },
-    );
-  }
-  if (topicId && !fixtureTopics.some((t) => t.id === topicId)) {
-    return HttpResponse.json(
-      { statusCode: 404, code: 'TOPIC_NOT_FOUND', message: 'El tema no existe.' },
-      { status: 404 },
-    );
-  }
+    if (box !== null && !(BOX_FILTERS as string[]).includes(box)) {
+      return HttpResponse.json(
+        {
+          statusCode: 400,
+          code: 'VALIDATION_ERROR',
+          message: 'Los datos enviados no son válidos.',
+        },
+        { status: 400 },
+      );
+    }
+    if (topicId && !getTopics().some((t) => t.id === topicId)) {
+      return HttpResponse.json(
+        { statusCode: 404, code: 'TOPIC_NOT_FOUND', message: 'El tema no existe.' },
+        { status: 404 },
+      );
+    }
 
-  const filtered = fixtureWords.filter(
-    (word) =>
-      (!topicId || word.topic.id === topicId) &&
-      (!cefrLevel || word.cefrLevel === cefrLevel) &&
-      matchesBox(word, box),
-  );
-  const body: WordsPageDto = {
-    items: filtered.slice((page - 1) * pageSize, page * pageSize),
-    total: filtered.length,
-    page,
-    pageSize,
+    const filtered = getWords().filter(
+      (word) =>
+        (!topicId || word.topic.id === topicId) &&
+        (!cefrLevel || word.cefrLevel === cefrLevel) &&
+        matchesBox(word, box),
+    );
+    const body: WordsPageDto = {
+      items: filtered.slice((page - 1) * pageSize, page * pageSize),
+      total: filtered.length,
+      page,
+      pageSize,
+    };
+    return HttpResponse.json(body);
   };
-  return HttpResponse.json(body);
 }
+
+/** `GET /words` con las palabras de prueba. Las pruebas pueden envolverla para inspeccionar la petición. */
+export const wordsResolver = createWordsResolver();
 
 export const topicsResolver = () => HttpResponse.json(fixtureTopics);

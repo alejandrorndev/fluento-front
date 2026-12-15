@@ -23,8 +23,8 @@ export function LevelProgress({ stats }: LevelProgressProps) {
           Nivel {gameLevel}
         </p>
         <p className="font-bold text-muted">
-          <span className="font-extrabold text-foreground">{totalPoints}</span> /{' '}
-          {pointsForNextLevel} <span aria-hidden="true">⭐</span>
+          <span className="font-extrabold text-gold">{totalPoints}</span> / {pointsForNextLevel}{' '}
+          <span aria-hidden="true">⭐</span>
           <span className="sr-only">puntos</span>
         </p>
       </div>
@@ -38,7 +38,7 @@ export function LevelProgress({ stats }: LevelProgressProps) {
         className="h-5 overflow-hidden rounded-full bg-border"
       >
         <div
-          className="h-full rounded-full bg-primary shadow-[inset_0_-4px_0_0_rgb(0_0_0/0.15)] transition-[width] duration-700 motion-reduce:transition-none"
+          className="h-full rounded-full bg-brand-cool shadow-[inset_0_-4px_0_0_rgb(0_0_0/0.15)] transition-[width] duration-700 motion-reduce:transition-none"
           style={{ width: `${percent}%` }}
         />
       </div>

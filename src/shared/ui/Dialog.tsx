@@ -6,6 +6,11 @@ type DialogProps = {
   onClose: () => void;
   title: ReactNode;
   children: ReactNode;
+  /**
+   * `center` (por defecto): tarjeta centrada (abajo en celular).
+   * `sheet`: hoja inferior a todo el ancho que sube desde abajo y respeta el área segura.
+   */
+  variant?: 'center' | 'sheet';
 };
 
 const FOCUSABLE =
@@ -16,17 +21,18 @@ const FOCUSABLE =
  * Escape, el botón "Cerrar" o un clic fuera lo cierran, y el foco vuelve a donde estaba.
  * No usa `<dialog>` porque jsdom no implementa `showModal()`.
  */
-export function Dialog({ open, onClose, title, children }: DialogProps) {
+export function Dialog({ open, onClose, title, children, variant = 'center' }: DialogProps) {
   if (!open) return null;
   return createPortal(
-    <DialogPanel onClose={onClose} title={title}>
+    <DialogPanel onClose={onClose} title={title} variant={variant}>
       {children}
     </DialogPanel>,
     document.body,
   );
 }
 
-function DialogPanel({ onClose, title, children }: Omit<DialogProps, 'open'>) {
+function DialogPanel({ onClose, title, children, variant }: Omit<DialogProps, 'open'>) {
+  const sheet = variant === 'sheet';
   const titleId = useId();
   const panelRef = useRef<HTMLDivElement>(null);
 
@@ -66,11 +72,15 @@ function DialogPanel({ onClose, title, children }: Omit<DialogProps, 'open'>) {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center p-3 sm:items-center sm:p-6">
+    <div
+      className={`fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-6 ${
+        sheet ? '' : 'p-3'
+      }`}
+    >
       <div
         aria-hidden="true"
         data-testid="dialog-backdrop"
-        className="absolute inset-0 bg-foreground/50 motion-safe:transition-opacity"
+        className="absolute inset-0 bg-[#0b0820]/60 motion-safe:transition-opacity"
         onClick={onClose}
       />
       <div
@@ -80,8 +90,18 @@ function DialogPanel({ onClose, title, children }: Omit<DialogProps, 'open'>) {
         aria-labelledby={titleId}
         tabIndex={-1}
         onKeyDown={onKeyDown}
-        className="relative flex max-h-[calc(100svh-1.5rem)] w-full max-w-lg flex-col gap-4 overflow-y-auto rounded-3xl border-2 border-border bg-surface p-5 shadow-xl outline-none motion-safe:animate-pop sm:p-6"
+        className={`relative flex w-full max-w-lg flex-col gap-4 overflow-y-auto border-2 border-border bg-surface p-5 shadow-xl outline-none sm:rounded-3xl sm:p-6 ${
+          sheet
+            ? 'max-h-[calc(100svh-2rem)] rounded-t-3xl border-b-0 pb-[calc(1.25rem+env(safe-area-inset-bottom))] motion-safe:animate-sheet-up max-sm:max-w-none sm:border-b-2'
+            : 'max-h-[calc(100svh-1.5rem)] rounded-3xl motion-safe:animate-pop'
+        }`}
       >
+        {sheet && (
+          <span
+            aria-hidden="true"
+            className="mx-auto -mt-2 -mb-1 h-1.5 w-10 shrink-0 rounded-full bg-border sm:hidden"
+          />
+        )}
         <div className="flex items-start justify-between gap-3">
           <h2 id={titleId} className="text-2xl font-extrabold text-primary">
             {title}

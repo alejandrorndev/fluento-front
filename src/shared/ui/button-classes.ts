@@ -1,8 +1,10 @@
-export type ButtonVariant = 'primary' | 'secondary';
+/** `danger`: acciones que borran algo. */
+export type ButtonVariant = 'primary' | 'secondary' | 'danger';
 
 const variantClasses: Record<ButtonVariant, string> = {
   primary: 'bg-primary text-on-primary shadow-[0_4px_0_0_rgb(0_0_0/0.2)] hover:brightness-110',
   secondary: 'border-2 border-border bg-surface text-foreground hover:border-primary',
+  danger: 'bg-error text-on-primary shadow-[0_4px_0_0_rgb(0_0_0/0.2)] hover:brightness-110',
 };
 
 /** Clases de botón, compartidas por `Button` y `ButtonLink`. */
