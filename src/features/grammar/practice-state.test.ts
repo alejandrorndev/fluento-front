@@ -1,5 +1,12 @@
 import type { GrammarExerciseDto } from './api';
-import { percentOf, sentenceFrom, toSubmitBody } from './practice-state';
+import {
+  isAnswerComplete,
+  percentOf,
+  resultsById,
+  resumeIndex,
+  sentenceFrom,
+  toAnswerBody,
+} from './practice-state';
 
 const exercises: GrammarExerciseDto[] = [
   {
@@ -24,19 +31,40 @@ const exercises: GrammarExerciseDto[] = [
 ];
 
 describe('práctica de gramática', () => {
-  it('arma el cuerpo del envío en el orden de los ejercicios', () => {
-    expect(
-      toSubmitBody(exercises, { e2: { wordIds: ['w2', 'w3', 'w1'] }, e1: { optionId: 'o1' } }),
-    ).toEqual({
-      answers: [
-        { exerciseId: 'e1', optionId: 'o1' },
-        { exerciseId: 'e2', wordIds: ['w2', 'w3', 'w1'] },
-      ],
+  it('la respuesta está lista con la opción elegida o con todas las fichas puestas', () => {
+    const [choice, order] = exercises;
+    expect(isAnswerComplete(choice, undefined)).toBe(false);
+    expect(isAnswerComplete(choice, { optionId: 'o1' })).toBe(true);
+    expect(isAnswerComplete(order, { wordIds: ['w2', 'w3'] })).toBe(false);
+    expect(isAnswerComplete(order, { wordIds: ['w2', 'w3', 'w1'] })).toBe(true);
+    expect(isAnswerComplete(order, { optionId: 'o1' })).toBe(false);
+  });
+
+  it('arma el cuerpo de una respuesta', () => {
+    expect(toAnswerBody('e2', { wordIds: ['w2', 'w3', 'w1'] })).toEqual({
+      exerciseId: 'e2',
+      wordIds: ['w2', 'w3', 'w1'],
     });
   });
 
-  it('omite los ejercicios sin respuesta', () => {
-    expect(toSubmitBody(exercises, { e1: { optionId: 'o2' } }).answers).toHaveLength(1);
+  it('retoma en el primer ejercicio sin respuesta; con todo respondido, en el último', () => {
+    expect(resumeIndex(exercises, {})).toBe(0);
+    expect(resumeIndex(exercises, { e1: true })).toBe(1);
+    expect(resumeIndex(exercises, { e2: true })).toBe(0);
+    expect(resumeIndex(exercises, { e1: true, e2: true })).toBe(1);
+    expect(resumeIndex([], {})).toBe(0);
+  });
+
+  it('indexa las respuestas guardadas por ejercicio', () => {
+    const result = {
+      exerciseId: 'e1',
+      type: 'choice' as const,
+      correct: true,
+      answerGiven: 'am',
+      correctAnswer: 'am',
+      explanationEs: null,
+    };
+    expect(resultsById([result])).toEqual({ e1: result });
   });
 
   it('sentenceFrom ignora ids desconocidos', () => {

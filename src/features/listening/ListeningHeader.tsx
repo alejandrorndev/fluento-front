@@ -1,6 +1,6 @@
 type ListeningHeaderProps = { answered: number; total: number; points: number };
 
-/** Ítems respondidos con su barra y los puntos de los aciertos (se suman al terminar). */
+/** Ítems respondidos con su barra y los puntos de los aciertos, ya ganados (corte 5.1). */
 export function ListeningHeader({ answered, total, points }: ListeningHeaderProps) {
   const percent = total > 0 ? Math.round((answered / total) * 100) : 0;
 
@@ -15,7 +15,7 @@ export function ListeningHeader({ answered, total, points }: ListeningHeaderProp
         </p>
         <p className="inline-flex items-center gap-1 rounded-full border-2 border-streak/40 bg-streak/10 px-3 py-0.5 font-extrabold">
           <span aria-hidden="true">⭐</span>
-          <span className="sr-only">Puntos: </span>
+          <span className="sr-only">Puntos ganados: </span>
           {points}
         </p>
       </div>

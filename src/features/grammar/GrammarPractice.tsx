@@ -2,90 +2,135 @@ import { useRef, useState } from 'react';
 import { AnswerErrorAlert } from '@/features/study/parts';
 import type { ApiError } from '@/shared/api/api-error';
 import { Button } from '@/shared/ui/Button';
-import type { GrammarAttemptDto, GrammarExerciseDto } from './api';
+import { GrammarErrorCode, type GrammarAttemptDto, type GrammarExerciseResultDto } from './api';
+import { GrammarAnswerFeedback } from './GrammarAnswerFeedback';
 import { GrammarChoiceExercise } from './GrammarChoiceExercise';
 import { GrammarOrderExercise } from './GrammarOrderExercise';
-import type { LocalAnswer, LocalAnswers } from './practice-state';
+import {
+  isAnswerComplete,
+  resultsById,
+  resumeIndex,
+  toAnswerBody,
+  type LocalAnswer,
+} from './practice-state';
+import { useAnswerGrammarExercise } from './queries';
 
 type GrammarPracticeProps = {
+  /** Intento nuevo o retomado: lo ya respondido (`results`) no se vuelve a preguntar. */
   attempt: GrammarAttemptDto;
-  submitting: boolean;
-  error: ApiError | null;
-  /** Se llama al terminar el último ejercicio con todas las respuestas. */
-  onFinish: (answers: LocalAnswers) => void;
+  /** "Ver resultado": termina el intento con las respuestas guardadas. */
+  onFinish: () => void;
+  finishing: boolean;
+  finishError: ApiError | null;
+  /** El intento ya se terminó en otra pestaña. */
+  onSubmittedElsewhere: () => void;
+  /** Este ejercicio ya se había respondido (otra pestaña): hay que volver a traer el intento. */
+  onReload: () => void;
 };
 
-function isComplete(exercise: GrammarExerciseDto, answer: LocalAnswer | undefined): boolean {
-  if (!answer) return false;
-  if (exercise.type === 'choice') return 'optionId' in answer;
-  return 'wordIds' in answer && answer.wordIds.length === exercise.words.length;
-}
-
 /**
- * Práctica: un ejercicio a la vez con barra de progreso. Las respuestas se guardan aquí y se envían
- * juntas al terminar; no hay corrección hasta el resultado. "Anterior" deja revisar las ya dadas.
+ * Práctica (corte 5.1): un ejercicio a la vez. Cada respuesta se comprueba y se guarda al momento,
+ * con su corrección y sus puntos ya sumados; al terminar el último, "Ver resultado" cierra el
+ * intento. Si se sale a medias, "Continuar" retoma donde quedó.
  */
-export function GrammarPractice({ attempt, submitting, error, onFinish }: GrammarPracticeProps) {
-  const [index, setIndex] = useState(0);
-  const [answers, setAnswers] = useState<LocalAnswers>({});
-  const nextRef = useRef<HTMLButtonElement>(null);
+export function GrammarPractice({
+  attempt,
+  onFinish,
+  finishing,
+  finishError,
+  onSubmittedElsewhere,
+  onReload,
+}: GrammarPracticeProps) {
   const { exercises } = attempt;
+  const [results, setResults] = useState<Record<string, GrammarExerciseResultDto>>(() =>
+    resultsById(attempt.results ?? []),
+  );
+  const [index, setIndex] = useState(() => resumeIndex(exercises, results));
+  const [points, setPoints] = useState(attempt.attemptPoints ?? 0);
+  /** Puntos de cada respuesta dada en esta visita (las retomadas no los traen). */
+  const [awarded, setAwarded] = useState<Record<string, number>>({});
+  const [draft, setDraft] = useState<LocalAnswer | undefined>();
+  const checkRef = useRef<HTMLButtonElement>(null);
+  const answer = useAnswerGrammarExercise();
+
   const exercise = exercises[index];
   if (!exercise) return null;
 
   const total = exercises.length;
-  const answer = answers[exercise.exerciseId];
-  const complete = isComplete(exercise, answer);
-  const isLast = index === total - 1;
-  const answered = exercises.filter((item) => isComplete(item, answers[item.exerciseId])).length;
-  const percent = total > 0 ? Math.round((answered / total) * 100) : 0;
+  const answeredCount = exercises.filter((item) => item.exerciseId in results).length;
+  const allAnswered = answeredCount === total;
+  const percent = total > 0 ? Math.round((answeredCount / total) * 100) : 0;
+  const result = results[exercise.exerciseId];
+  const complete = isAnswerComplete(exercise, draft);
 
-  const setAnswer = (value: LocalAnswer) =>
-    setAnswers((current) => ({ ...current, [exercise.exerciseId]: value }));
+  const check = () => {
+    if (!draft || !complete || answer.isPending) return;
+    answer.mutate(
+      { attemptId: attempt.id, body: toAnswerBody(exercise.exerciseId, draft) },
+      {
+        onSuccess: (response) => {
+          setResults((current) => ({ ...current, [exercise.exerciseId]: response.result }));
+          setAwarded((current) => ({ ...current, [exercise.exerciseId]: response.pointsAwarded }));
+          setPoints(response.attemptPoints);
+        },
+        onError: (error) => {
+          if (error.code === GrammarErrorCode.AttemptSubmitted) onSubmittedElsewhere();
+          else if (error.code === GrammarErrorCode.ExerciseAlreadyAnswered) onReload();
+        },
+      },
+    );
+  };
 
   const next = () => {
-    if (!complete || submitting) return;
-    if (isLast) onFinish(answers);
-    else setIndex(index + 1);
+    answer.reset();
+    setDraft(undefined);
+    setIndex(resumeIndex(exercises, results));
   };
 
   const footer = (
-    <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-between">
-      {index > 0 ? (
-        <Button variant="secondary" disabled={submitting} onClick={() => setIndex(index - 1)}>
-          <span aria-hidden="true">←</span> Anterior
-        </Button>
-      ) : (
-        <span />
-      )}
+    <div className="flex flex-col gap-3 sm:flex-row sm:justify-end">
       <Button
-        ref={nextRef}
+        ref={checkRef}
         data-primary-action
-        disabled={!complete || submitting}
-        onClick={next}
+        disabled={!complete || answer.isPending}
+        onClick={check}
         className="text-lg"
       >
-        {submitting ? 'Corrigiendo…' : isLast ? 'Terminar y ver resultado' : 'Siguiente'}
+        {answer.isPending ? 'Comprobando…' : 'Comprobar'}
       </Button>
     </div>
   );
 
+  const answerError =
+    answer.error &&
+    answer.error.code !== GrammarErrorCode.AttemptSubmitted &&
+    answer.error.code !== GrammarErrorCode.ExerciseAlreadyAnswered
+      ? answer.error
+      : null;
+
   return (
     <section aria-label="Práctica" className="flex flex-col gap-6">
       <div className="flex flex-col gap-3">
-        <p className="font-bold text-muted">
-          Ejercicio{' '}
-          <span className="font-extrabold text-foreground">
-            {index + 1} de {total}
-          </span>
-        </p>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="font-bold text-muted">
+            Ejercicio{' '}
+            <span className="font-extrabold text-foreground">
+              {index + 1} de {total}
+            </span>
+          </p>
+          <p className="rounded-full bg-gold-fill/15 px-3 py-1 font-extrabold">
+            <span aria-hidden="true">⭐ </span>
+            {points} <span className="font-bold text-muted">ganados</span>
+            <span className="sr-only"> puntos en este intento</span>
+          </p>
+        </div>
         <div
           role="progressbar"
           aria-label="Ejercicios respondidos"
           aria-valuemin={0}
           aria-valuemax={total}
-          aria-valuenow={answered}
-          aria-valuetext={`${answered} de ${total}`}
+          aria-valuenow={answeredCount}
+          aria-valuetext={`${answeredCount} de ${total}`}
           className="h-4 overflow-hidden rounded-full bg-border"
         >
           <div
@@ -95,15 +140,24 @@ export function GrammarPractice({ attempt, submitting, error, onFinish }: Gramma
         </div>
       </div>
 
-      {exercise.type === 'choice' ? (
+      {result ? (
+        <GrammarAnswerFeedback
+          key={exercise.exerciseId}
+          exercise={exercise}
+          result={result}
+          pointsAwarded={awarded[exercise.exerciseId] ?? null}
+          onNext={next}
+          finish={allAnswered ? { onFinish, finishing, error: finishError } : null}
+        />
+      ) : exercise.type === 'choice' ? (
         <GrammarChoiceExercise
           key={exercise.exerciseId}
           exercise={exercise}
-          selected={answer && 'optionId' in answer ? answer.optionId : null}
+          selected={draft && 'optionId' in draft ? draft.optionId : null}
           onSelect={(optionId) => {
-            setAnswer({ optionId });
-            // Tras elegir, Enter sigue: el foco pasa a "Siguiente" (ya activo en el próximo render).
-            requestAnimationFrame(() => nextRef.current?.focus());
+            setDraft({ optionId });
+            // Tras elegir, Enter comprueba: el foco pasa a "Comprobar" (ya activo en el próximo render).
+            requestAnimationFrame(() => checkRef.current?.focus());
           }}
           footer={footer}
         />
@@ -111,13 +165,13 @@ export function GrammarPractice({ attempt, submitting, error, onFinish }: Gramma
         <GrammarOrderExercise
           key={exercise.exerciseId}
           exercise={exercise}
-          placed={answer && 'wordIds' in answer ? answer.wordIds : []}
-          onChange={(wordIds) => setAnswer({ wordIds })}
+          placed={draft && 'wordIds' in draft ? draft.wordIds : []}
+          onChange={(wordIds) => setDraft({ wordIds })}
           footer={footer}
         />
       )}
 
-      {error && !submitting && <AnswerErrorAlert error={error} onRetry={() => onFinish(answers)} />}
+      {answerError && !answer.isPending && <AnswerErrorAlert error={answerError} onRetry={check} />}
     </section>
   );
 }

@@ -12,6 +12,7 @@ import type {
 } from '@/features/pronunciation/api';
 import { scorePronunciation } from '@/shared/speech/score';
 import { apiUrl } from '@/test/server';
+import { progressFixture } from './progress';
 
 /* Imitación de `/pronunciation` (diseño de la fase 4, corte 13). Solo para las pruebas. */
 
@@ -53,6 +54,8 @@ type PronunciationApiOptions = {
   pointsBeforeToday?: number;
   /** Logros que desbloquea terminar la sesión. */
   newAchievements?: AchievementDto[];
+  /** Racha que avanza con el primer intento (corte 5.1): `progress.streakExtended` y el bono diario. */
+  streakOnFirstAttempt?: { currentStreak: number; dailyBonus: number };
 };
 
 /**
@@ -64,8 +67,13 @@ export function createPronunciationApi({
   existingSession = false,
   pointsBeforeToday = 0,
   newAchievements = [],
+  streakOnFirstAttempt,
 }: PronunciationApiOptions = {}) {
   let session: PronunciationSessionDto | null = null;
+  /** Corte 5.1: puntos de pronunciación acreditados hoy (para el tope) y en la sesión. */
+  let awardedToday = pointsBeforeToday;
+  let awardedInSession = 0;
+  let totalPoints = 420;
   const attemptBodies: CreatePronunciationAttemptDto[] = [];
   const skipped: string[] = [];
   let completions = 0;
@@ -124,12 +132,30 @@ export function createPronunciationApi({
       bestWords: isBest ? scored.words : item.bestWords,
     };
     replaceItem(updated);
+    // Corte 5.1: el ítem acredita sus puntos la primera vez y, si mejora, solo la diferencia, con
+    // el tope diario.
+    const before = item.bestQuality ? POINTS_BY_QUALITY[item.bestQuality] : 0;
+    const improvement = POINTS_BY_QUALITY[updated.bestQuality!] - before;
+    const pointsAwarded = Math.max(0, Math.min(improvement, DAILY_CAP - awardedToday));
+    awardedToday += pointsAwarded;
+    awardedInSession += pointsAwarded;
+    totalPoints += pointsAwarded;
+    const streak = streakOnFirstAttempt && attemptBodies.length <= 1 ? streakOnFirstAttempt : null;
     return {
       itemId: item.itemId,
       ...scored,
       attemptsLeft,
       bestScore: updated.bestScore!,
       bestQuality: updated.bestQuality!,
+      pointsAwarded,
+      progress: progressFixture({
+        pointsAwarded,
+        dailyBonus: streak?.dailyBonus ?? 0,
+        totalPoints,
+        gameLevel: 3,
+        currentStreak: streak?.currentStreak ?? 3,
+        streakExtended: streak !== null,
+      }),
     };
   }
 
@@ -143,7 +169,8 @@ export function createPronunciationApi({
     const excellent = count('excellent');
     const good = count('good');
     const pointsEarned = excellent * POINTS_BY_QUALITY.excellent + good * POINTS_BY_QUALITY.good;
-    const pointsAwarded = Math.max(0, Math.min(pointsEarned, DAILY_CAP - pointsBeforeToday));
+    // Corte 5.1: lo acreditado en los intentos; completar no suma nada.
+    const pointsAwarded = awardedInSession;
     const summary: PronunciationSummaryDto = {
       excellent,
       good,
@@ -151,12 +178,23 @@ export function createPronunciationApi({
       skipped: session.items.filter((item) => item.bestQuality === null).length,
       pointsEarned,
       pointsAwarded,
-      capReached: pointsBeforeToday + pointsAwarded >= DAILY_CAP,
+      capReached: awardedToday >= DAILY_CAP,
       dailyPointsCap: DAILY_CAP,
     };
     session = { ...session, status: 'completed' };
     completions += 1;
-    return { summary, stats: { totalPoints: 420 + pointsAwarded, gameLevel: 3 }, newAchievements };
+    const progress = progressFixture({
+      pointsAwarded: 0,
+      totalPoints,
+      gameLevel: 3,
+      newAchievements,
+    });
+    return {
+      summary,
+      stats: { totalPoints, gameLevel: 3 },
+      newAchievements,
+      progress,
+    };
   }
 
   const findSession = (id: unknown) => (session && session.id === id ? session : null);

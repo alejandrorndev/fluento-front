@@ -60,12 +60,14 @@ export const defaultDashboardAchievements: DashboardAchievementsDto = { unlocked
 export const defaultDashboardPronunciation: DashboardPronunciationDto = {
   sessionsCompleted: 3,
   excellentTotal: 14,
+  activeSessionId: null,
 };
 
 /** Bloque `listening` del panel por defecto (corte 12). */
 export const defaultDashboardListening: DashboardListeningDto = {
   sessionsCompleted: 4,
   bestScore: 8,
+  activeSessionId: null,
 };
 
 export type DashboardOverrides = {

@@ -1,10 +1,10 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { http } from 'msw';
+import { http, HttpResponse } from 'msw';
 import { routes } from '@/app/routes';
 import { achievement } from '@/test/fixtures/achievements';
 import { dashboardResolver } from '@/test/fixtures/dashboard';
-import { createGrammarApi } from '@/test/fixtures/grammar';
+import { ATTEMPT_ID, createGrammarApi } from '@/test/fixtures/grammar';
 import { renderWithProviders } from '@/test/render';
 import { apiUrl, server } from '@/test/server';
 import {
@@ -23,13 +23,30 @@ function setupApi(options: Parameters<typeof createGrammarApi>[0] = {}) {
 
 type User = ReturnType<typeof userEvent.setup>;
 
-/** Abre la práctica de la lección 1 y responde el `choice` con la tecla dada. */
+const feedback = () => screen.findByRole('region', { name: 'Corrección' });
+const toastRegion = () => screen.getByRole('region', { name: 'Avisos' });
+const pointsChip = () => screen.getByText(/puntos en este intento/).parentElement!;
+
+/** Abre la práctica de la lección 1, elige con la tecla dada y comprueba. */
 async function answerChoice(user: User, key: string) {
   await user.click(await screen.findByRole('button', { name: 'Practicar' }));
   await screen.findByRole('region', { name: 'Completa la frase' });
   await user.keyboard(key);
+  await user.click(screen.getByRole('button', { name: 'Comprobar' }));
+  await feedback();
   await user.click(screen.getByRole('button', { name: 'Siguiente' }));
   return screen.findByRole('region', { name: 'Ordena la frase' });
+}
+
+/** Arma la frase con las fichas dadas, comprueba y pulsa "Ver resultado". */
+async function orderAndFinish(user: User, order: HTMLElement, words = ['she', 'is', 'tired']) {
+  const pool = within(order).getByRole('group', { name: 'Palabras disponibles' });
+  for (const word of words) {
+    await user.click(within(pool).getByRole('button', { name: word }));
+  }
+  await user.click(within(order).getByRole('button', { name: 'Comprobar' }));
+  await feedback();
+  await user.click(screen.getByRole('button', { name: 'Ver resultado' }));
 }
 
 describe('gramática', () => {
@@ -92,7 +109,7 @@ describe('gramática', () => {
     ).toBeInTheDocument();
   });
 
-  it('practica, envía todo junto, aprueba y desbloquea la siguiente', async () => {
+  it('practica ejercicio a ejercicio: guarda y corrige cada respuesta, y al terminar aprueba', async () => {
     const api = setupApi();
     const user = userEvent.setup();
     renderAt('/grammar/verb-to-be');
@@ -100,47 +117,62 @@ describe('gramática', () => {
     await user.click(await screen.findByRole('button', { name: 'Practicar' }));
     expect(await screen.findByRole('region', { name: 'Completa la frase' })).toBeInTheDocument();
     expect(screen.getByText('1 de 2')).toBeInTheDocument();
-    const next = screen.getByRole('button', { name: 'Siguiente' });
-    expect(next).toBeDisabled();
+    expect(pointsChip()).toHaveTextContent('0 ganados');
+    const check = screen.getByRole('button', { name: 'Comprobar' });
+    expect(check).toBeDisabled();
 
     await user.keyboard('1');
     expect(screen.getByRole('button', { name: /am/ })).toHaveAttribute('aria-pressed', 'true');
-    await user.click(next);
+    await user.click(check);
+
+    // La respuesta se guarda y se corrige al momento, con sus puntos ya ganados.
+    let result = await feedback();
+    expect(within(result).getByText('¡Correcto!')).toBeInTheDocument();
+    expect(within(result).getByText(/\+5/)).toHaveTextContent('+5 ⭐puntos ganados');
+    expect(within(result).getByText('Con I siempre se usa am.')).toBeInTheDocument();
+    expect(api.answered).toEqual([{ exerciseId: 'g1', optionId: 'g1-a' }]);
+    expect(pointsChip()).toHaveTextContent('5 ganados');
+    expect(screen.getByRole('progressbar', { name: 'Ejercicios respondidos' })).toHaveAttribute(
+      'aria-valuenow',
+      '1',
+    );
+    await user.click(within(result).getByRole('button', { name: 'Siguiente' }));
 
     // Ordenar: tocar fichas, quitar una y deshacer.
     const order = await screen.findByRole('region', { name: 'Ordena la frase' });
-    const finish = within(order).getByRole('button', { name: 'Terminar y ver resultado' });
+    const orderCheck = within(order).getByRole('button', { name: 'Comprobar' });
     const pool = () => within(order).getByRole('group', { name: 'Palabras disponibles' });
     await user.click(within(pool()).getByRole('button', { name: 'tired' }));
     await user.click(within(order).getByRole('button', { name: 'Deshacer' }));
     await user.click(within(pool()).getByRole('button', { name: 'she' }));
     await user.click(within(pool()).getByRole('button', { name: 'tired' }));
     await user.click(within(order).getByRole('button', { name: 'Quitar «tired»' }));
-    expect(finish).toBeDisabled();
+    expect(orderCheck).toBeDisabled();
     await user.click(within(pool()).getByRole('button', { name: 'is' }));
     await user.click(within(pool()).getByRole('button', { name: 'tired' }));
     expect(within(order).getByRole('group', { name: 'Tu frase' })).toHaveTextContent('sheistired');
+    await user.click(orderCheck);
+
+    result = await feedback();
+    expect(within(result).getByText('¡Correcto!')).toBeInTheDocument();
+    expect(api.answered[1]).toEqual({ exerciseId: 'g2', wordIds: ['g2-c', 'g2-b', 'g2-a'] });
     expect(api.submitted).toHaveLength(0);
-    await user.click(finish);
+    await user.click(within(result).getByRole('button', { name: 'Ver resultado' }));
 
     expect(await screen.findByRole('heading', { name: '¡Lección aprobada!' })).toBeInTheDocument();
-    expect(api.submitted).toEqual([
-      {
-        answers: [
-          { exerciseId: 'g1', optionId: 'g1-a' },
-          { exerciseId: 'g2', wordIds: ['g2-c', 'g2-b', 'g2-a'] },
-        ],
-      },
-    ]);
+    // Terminar no reenvía las respuestas: ya están guardadas.
+    expect(api.submitted).toEqual([{}]);
     expect(screen.getByRole('status')).toHaveTextContent('Desbloqueaste: Artículos a / an / the');
-    expect(screen.getByText('30')).toBeInTheDocument();
+    // 5 + 5 por los aciertos (ya sumados) + 20 de bono por aprobarla por primera vez.
+    expect(screen.getByText('Puntos ganados').nextSibling).toHaveTextContent('30');
+    expect(api.totalPoints()).toBe(450);
     expect(screen.getByRole('link', { name: /Siguiente lección/ })).toHaveAttribute(
       'href',
       '/grammar/articles',
     );
   });
 
-  it('no aprobado: muestra la respuesta correcta y la explicación de cada fallo', async () => {
+  it('no aprobado: cada fallo muestra al momento la respuesta correcta y la explicación', async () => {
     setupApi();
     const user = userEvent.setup();
     renderAt('/grammar/verb-to-be');
@@ -148,12 +180,19 @@ describe('gramática', () => {
     await user.click(await screen.findByRole('button', { name: 'Practicar' }));
     await screen.findByRole('region', { name: 'Completa la frase' });
     await user.keyboard('2');
-    await user.click(screen.getByRole('button', { name: 'Siguiente' }));
-    const order = await screen.findByRole('region', { name: 'Ordena la frase' });
-    for (const word of ['she', 'is', 'tired']) {
-      await user.click(within(order).getByRole('button', { name: word }));
-    }
-    await user.click(within(order).getByRole('button', { name: 'Terminar y ver resultado' }));
+    await user.click(screen.getByRole('button', { name: 'Comprobar' }));
+
+    const result = await feedback();
+    expect(within(result).getByText('¡Casi!')).toBeInTheDocument();
+    expect(within(result).getByText(/Respuesta correcta/)).toHaveTextContent(
+      'Respuesta correcta: am',
+    );
+    expect(within(result).getByText(/Tu respuesta/)).toHaveTextContent('Tu respuesta: is');
+    expect(within(result).getByText('Con I siempre se usa am.')).toBeInTheDocument();
+    expect(within(result).queryByText(/\+\d/)).not.toBeInTheDocument();
+    expect(pointsChip()).toHaveTextContent('0 ganados');
+    await user.click(within(result).getByRole('button', { name: 'Siguiente' }));
+    await orderAndFinish(user, await screen.findByRole('region', { name: 'Ordena la frase' }));
 
     expect(await screen.findByRole('heading', { name: 'Aún no la apruebas' })).toBeInTheDocument();
     const wrong = screen.getByRole('listitem', { name: 'Ejercicio 1: incorrecto' });
@@ -161,11 +200,29 @@ describe('gramática', () => {
     expect(wrong).toHaveTextContent('Correcta: am');
     expect(wrong).toHaveTextContent('Con I siempre se usa am.');
     expect(screen.getByRole('listitem', { name: 'Ejercicio 2: correcto' })).toBeInTheDocument();
+    expect(screen.getByText('Puntos ganados').nextSibling).toHaveTextContent('5');
     expect(screen.queryByText(/Desbloqueaste/)).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /Siguiente lección/ })).not.toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Repetir' }));
     expect(await screen.findByRole('region', { name: 'Completa la frase' })).toBeInTheDocument();
+    expect(pointsChip()).toHaveTextContent('0 ganados');
+  });
+
+  it('la primera respuesta del día avisa la racha y el bono diario', async () => {
+    setupApi({ studiedToday: false });
+    const user = userEvent.setup();
+    renderAt('/grammar/verb-to-be');
+
+    await user.click(await screen.findByRole('button', { name: 'Practicar' }));
+    await screen.findByRole('region', { name: 'Completa la frase' });
+    await user.keyboard('2'); // aunque falle, practicar cuenta para la racha
+    await user.click(screen.getByRole('button', { name: 'Comprobar' }));
+    await feedback();
+
+    expect(within(toastRegion()).getByRole('status')).toHaveTextContent(
+      '¡Racha de 5 días! +30 bono diario',
+    );
   });
 
   it('arma la frase de `order` solo con el teclado', async () => {
@@ -175,7 +232,11 @@ describe('gramática', () => {
 
     await user.click(await screen.findByRole('button', { name: 'Practicar' }));
     await screen.findByRole('region', { name: 'Completa la frase' });
-    await user.keyboard('1'); // elige "am" y el foco pasa a "Siguiente" (en el próximo frame)
+    await user.keyboard('1'); // elige "am" y el foco pasa a "Comprobar" (en el próximo frame)
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Comprobar' })).toHaveFocus());
+    await user.keyboard('{Enter}');
+    // La corrección deja el foco en "Siguiente".
+    await feedback();
     await waitFor(() => expect(screen.getByRole('button', { name: 'Siguiente' })).toHaveFocus());
     await user.keyboard('{Enter}');
 
@@ -201,18 +262,20 @@ describe('gramática', () => {
     await user.keyboard(' ');
     expect(live()).toHaveTextContent('Tu frase: she is tired');
 
-    // La reserva quedó vacía: el foco pasa a "Terminar y ver resultado".
-    const finish = within(order).getByRole('button', { name: 'Terminar y ver resultado' });
-    expect(finish).toBeEnabled();
-    await waitFor(() => expect(finish).toHaveFocus());
+    // La reserva quedó vacía: el foco pasa a "Comprobar".
+    const check = within(order).getByRole('button', { name: 'Comprobar' });
+    expect(check).toBeEnabled();
+    await waitFor(() => expect(check).toHaveFocus());
+    await user.keyboard('{Enter}');
+    await feedback();
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Ver resultado' })).toHaveFocus(),
+    );
     await user.keyboard('{Enter}');
 
     const heading = await screen.findByRole('heading', { name: '¡Lección aprobada!' });
     await waitFor(() => expect(heading).toHaveFocus());
-    expect(api.submitted[0]?.answers[1]).toEqual({
-      exerciseId: 'g2',
-      wordIds: ['g2-c', 'g2-b', 'g2-a'],
-    });
+    expect(api.answered[1]).toEqual({ exerciseId: 'g2', wordIds: ['g2-c', 'g2-b', 'g2-a'] });
   });
 
   it('quitar una ficha con el teclado devuelve el foco a la frase', async () => {
@@ -233,19 +296,15 @@ describe('gramática', () => {
     expect(within(sentence).getByRole('button', { name: 'Quitar «tired»' })).toHaveFocus();
   });
 
-  it('409: si el intento ya se había enviado, avisa y deja empezar otro', async () => {
+  it('409: si el intento ya se había terminado, avisa y deja empezar otro', async () => {
     const api = setupApi({ alreadySubmitted: true });
     const user = userEvent.setup();
     renderAt('/grammar/verb-to-be');
-    const order = await answerChoice(user, '1');
-    for (const word of ['she', 'is', 'tired']) {
-      await user.click(within(order).getByRole('button', { name: word }));
-    }
-    await user.click(within(order).getByRole('button', { name: 'Terminar y ver resultado' }));
+    await orderAndFinish(user, await answerChoice(user, '1'));
 
     const alert = await screen.findByRole('alert');
-    expect(alert).toHaveTextContent('Este intento ya se había enviado.');
-    expect(screen.queryByRole('region', { name: 'Ordena la frase' })).not.toBeInTheDocument();
+    expect(alert).toHaveTextContent('Este intento ya se había terminado.');
+    expect(screen.queryByRole('region', { name: 'Corrección' })).not.toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: /aprobada|apruebas/ })).not.toBeInTheDocument();
     expect(api.started()).toBe(1);
 
@@ -261,12 +320,7 @@ describe('gramática', () => {
     const { queryClient } = renderAt('/grammar/verb-to-be');
     const invalidate = jest.spyOn(queryClient, 'invalidateQueries');
 
-    const order = await answerChoice(user, '1');
-    const pool = within(order).getByRole('group', { name: 'Palabras disponibles' });
-    for (const word of ['she', 'is', 'tired']) {
-      await user.click(within(pool).getByRole('button', { name: word }));
-    }
-    await user.click(within(order).getByRole('button', { name: 'Terminar y ver resultado' }));
+    await orderAndFinish(user, await answerChoice(user, '1'));
 
     expect(await screen.findByRole('heading', { name: '¡Lección aprobada!' })).toBeInTheDocument();
     // Bajo el h2 del resultado, el título de los logros es un h3.
@@ -274,10 +328,10 @@ describe('gramática', () => {
     const cards = screen.getByRole('region', { name: '¡Logro desbloqueado!' });
     expect(within(cards).getByText('Gramático I')).toBeInTheDocument();
     expect(within(cards).getByText('Aprueba tu primera lección de gramática.')).toBeInTheDocument();
-    const toasts = screen.getByRole('region', { name: 'Avisos' });
-    expect(within(toasts).getByRole('status')).toHaveTextContent(
-      /¡Logro desbloqueado!\s*Gramático I/,
-    );
+    // Un solo aviso: `progress.newAchievements` y `newAchievements` son el mismo logro.
+    const toasts = within(toastRegion()).getAllByRole('status');
+    expect(toasts).toHaveLength(1);
+    expect(toasts[0]).toHaveTextContent(/¡Logro desbloqueado!\s*Gramático I/);
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ['achievements'] });
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ['dashboard'] });
   });
@@ -287,12 +341,7 @@ describe('gramática', () => {
     const user = userEvent.setup();
     renderAt('/grammar/verb-to-be');
 
-    const order = await answerChoice(user, '2');
-    const pool = within(order).getByRole('group', { name: 'Palabras disponibles' });
-    for (const word of ['she', 'is', 'tired']) {
-      await user.click(within(pool).getByRole('button', { name: word }));
-    }
-    await user.click(within(order).getByRole('button', { name: 'Terminar y ver resultado' }));
+    await orderAndFinish(user, await answerChoice(user, '2'));
 
     expect(await screen.findByRole('heading', { name: 'Aún no la apruebas' })).toBeInTheDocument();
     expect(
@@ -300,6 +349,103 @@ describe('gramática', () => {
     ).not.toBeInTheDocument();
     const toasts = screen.getByRole('region', { name: 'Avisos' });
     expect(within(toasts).queryByRole('status')).not.toBeInTheDocument();
+  });
+
+  it('"Continuar" retoma el intento a medias con lo ya respondido y sus puntos', async () => {
+    const api = setupApi({ openAttemptAnswers: [{ exerciseId: 'g1', optionId: 'g1-a' }] });
+    const user = userEvent.setup();
+    renderAt('/grammar/verb-to-be');
+
+    expect(
+      await screen.findByText(
+        'Tienes un intento a medias: lo que respondiste y sus puntos ya están guardados.',
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Practicar' })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Continuar' }));
+
+    // Sigue en el segundo ejercicio, sin volver a preguntar el primero.
+    const order = await screen.findByRole('region', { name: 'Ordena la frase' });
+    expect(api.fetched).toEqual([ATTEMPT_ID]);
+    expect(api.started()).toBe(1);
+    expect(screen.getByText('2 de 2')).toBeInTheDocument();
+    expect(screen.getByRole('progressbar', { name: 'Ejercicios respondidos' })).toHaveAttribute(
+      'aria-valuenow',
+      '1',
+    );
+    expect(pointsChip()).toHaveTextContent('5 ganados');
+
+    await orderAndFinish(user, order);
+    expect(await screen.findByRole('heading', { name: '¡Lección aprobada!' })).toBeInTheDocument();
+    expect(api.answered).toEqual([{ exerciseId: 'g2', wordIds: ['g2-c', 'g2-b', 'g2-a'] }]);
+    expect(screen.getByText('Puntos ganados').nextSibling).toHaveTextContent('30');
+  });
+
+  it('con todo respondido, "Continuar" muestra la última corrección y "Ver resultado"', async () => {
+    setupApi({
+      openAttemptAnswers: [
+        { exerciseId: 'g1', optionId: 'g1-b' },
+        { exerciseId: 'g2', wordIds: ['g2-c', 'g2-b', 'g2-a'] },
+      ],
+    });
+    const user = userEvent.setup();
+    renderAt('/grammar/verb-to-be');
+
+    await user.click(await screen.findByRole('button', { name: 'Continuar' }));
+
+    const result = await feedback();
+    expect(within(result).getByText('¡Correcto!')).toBeInTheDocument();
+    // Retomada: sus puntos ya estaban sumados, no se vuelven a mostrar como nuevos.
+    expect(within(result).queryByText(/\+\d/)).not.toBeInTheDocument();
+    await user.click(within(result).getByRole('button', { name: 'Ver resultado' }));
+    expect(await screen.findByRole('heading', { name: 'Aún no la apruebas' })).toBeInTheDocument();
+  });
+
+  it('el camino marca la lección con un intento a medias', async () => {
+    setupApi({ openAttemptAnswers: [{ exerciseId: 'g1', optionId: 'g1-a' }] });
+    renderAt('/grammar');
+
+    expect(await screen.findByRole('link', { name: /El verbo to be/ })).toHaveTextContent(
+      'Intento a medias · Continuar',
+    );
+  });
+
+  it('si el ejercicio ya se respondió en otra pestaña, vuelve a traer el intento y sigue', async () => {
+    const api = setupApi();
+    const user = userEvent.setup();
+    renderAt('/grammar/verb-to-be');
+
+    await user.click(await screen.findByRole('button', { name: 'Practicar' }));
+    await screen.findByRole('region', { name: 'Completa la frase' });
+    api.answerElsewhere({ exerciseId: 'g1', optionId: 'g1-a' });
+    await user.keyboard('1');
+    await user.click(screen.getByRole('button', { name: 'Comprobar' }));
+
+    expect(await screen.findByRole('region', { name: 'Ordena la frase' })).toBeInTheDocument();
+    expect(api.fetched).toEqual([ATTEMPT_ID]);
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('un error al comprobar deja la respuesta y permite reintentar', async () => {
+    const api = setupApi();
+    const user = userEvent.setup();
+    renderAt('/grammar/verb-to-be');
+    await user.click(await screen.findByRole('button', { name: 'Practicar' }));
+    await screen.findByRole('region', { name: 'Completa la frase' });
+    server.use(
+      http.post(apiUrl('/grammar/attempts/:id/answers'), () => HttpResponse.error(), {
+        once: true,
+      }),
+    );
+
+    await user.keyboard('1');
+    await user.click(screen.getByRole('button', { name: 'Comprobar' }));
+    const alert = await screen.findByRole('alert');
+    expect(screen.getByRole('button', { name: /am/ })).toHaveAttribute('aria-pressed', 'true');
+
+    await user.click(within(alert).getByRole('button', { name: 'Reintentar' }));
+    expect(await feedback()).toHaveTextContent('¡Correcto!');
+    expect(api.answered).toEqual([{ exerciseId: 'g1', optionId: 'g1-a' }]);
   });
 
   it('una lección que no existe muestra el aviso', async () => {

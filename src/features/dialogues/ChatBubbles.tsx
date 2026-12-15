@@ -2,7 +2,7 @@ import { useId, useState, type Ref } from 'react';
 import { SpeakButton } from '@/shared/speech/SpeakButton';
 import { Button } from '@/shared/ui/Button';
 import type { DialogueCharacterDto, DialogueQuality, DialogueTurnResultDto } from './api';
-import { pointsLabel, qualityInfo } from './labels';
+import { earnedLabel, qualityInfo } from './labels';
 
 /** Avatar del personaje: el emoji en un círculo con el aro de marca. */
 export function CharacterAvatar({
@@ -123,7 +123,7 @@ export function TurnFeedback({ result, onContinue, continueRef }: TurnFeedbackPr
             {info.title}
           </p>
           <span className="rounded-full bg-surface px-3 py-0.5 text-sm font-extrabold text-foreground ring-2 ring-border">
-            +{pointsLabel(result.pointsAwarded)}
+            {earnedLabel(result.pointsAwarded)}
           </span>
         </div>
         <p className="break-words">{result.feedbackEs}</p>

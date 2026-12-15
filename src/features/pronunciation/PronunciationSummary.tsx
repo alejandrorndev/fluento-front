@@ -61,6 +61,7 @@ export function PronunciationSummary({
             de {summary.pointsEarned} conseguidos en la sesión
           </p>
         )}
+        <p className="text-sm font-semibold text-muted">Sumados en cada intento.</p>
       </div>
 
       {summary.capReached && (

@@ -112,6 +112,8 @@ describe('supervivencia', () => {
     let result = await feedback();
     expect(within(result).getByText('¡Correcto!')).toBeInTheDocument();
     expect(gameState()).toHaveTextContent('Aciertos: 1');
+    // Los puntos del acierto ya son tuyos (corte 5.1).
+    expect(gameState()).toHaveTextContent('Puntos ganados: 5');
     await user.keyboard('{Enter}');
     await user.keyboard('Deadline{Enter}');
     result = await feedback();
@@ -185,6 +187,26 @@ describe('supervivencia', () => {
       `/survival/${RUN_ID}`,
     );
     expect(screen.queryByRole('button', { name: 'Empezar' })).not.toBeInTheDocument();
+  });
+
+  it('cada respuesta suma sus puntos al momento: pone al día los totales y avisa la racha', async () => {
+    setupApi({ streakOnFirstAnswer: { currentStreak: 9, dailyBonus: 5 } });
+    const user = userEvent.setup();
+    const { queryClient } = renderAt('/survival');
+    await user.click(await screen.findByRole('button', { name: 'Empezar' }));
+    await screen.findByRole('region', { name: 'Elige el significado' });
+    const invalidate = jest.spyOn(queryClient, 'invalidateQueries');
+
+    await user.keyboard('1');
+
+    await feedback();
+    const toasts = within(screen.getByRole('region', { name: 'Avisos' }));
+    expect(await toasts.findByText('¡Racha de 9 días!')).toBeInTheDocument();
+    expect(toasts.getByText('+5 bono diario')).toBeInTheDocument();
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ['me', 'stats'] });
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ['dashboard'] });
+    // La partida sigue abierta: el estado de Supervivencia no cambia todavía.
+    expect(invalidate).not.toHaveBeenCalledWith({ queryKey: ['survival'] });
   });
 
   it('si la partida ya terminó en el servidor, al responder muestra el final', async () => {

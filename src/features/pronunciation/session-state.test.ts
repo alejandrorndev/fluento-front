@@ -1,3 +1,4 @@
+import { progressFixture } from '@/test/fixtures/progress';
 import type { PronunciationItemDto, PronunciationSessionDto } from './api';
 import { applyAttempt, applySkip, attemptsUsed, itemPoints, resumeIndex } from './session-state';
 
@@ -48,6 +49,8 @@ describe('estado de la sesión de pronunciación', () => {
       attemptsLeft: 1,
       bestScore: 1,
       bestQuality: 'excellent',
+      pointsAwarded: 0,
+      progress: progressFixture({ pointsAwarded: 0 }),
     });
     expect(after.items[0]).toMatchObject({
       attemptsLeft: 1,

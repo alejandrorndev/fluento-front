@@ -2,6 +2,7 @@ import { http, HttpResponse } from 'msw';
 import type { AchievementDto } from '@/features/achievements/api';
 import type {
   ListeningAnswerBody,
+  ListeningAnswerResponseDto,
   ListeningAnswerResultDto,
   ListeningCompleteResultDto,
   ListeningItemDto,
@@ -10,6 +11,7 @@ import type {
   ListeningSummaryDto,
 } from '@/features/listening/api';
 import { apiUrl } from '@/test/server';
+import { progressFixture } from './progress';
 
 /* Imitación de `/listening` (diseño de la fase 4, corte 12). Solo para las pruebas. */
 
@@ -170,6 +172,8 @@ type ListeningApiOptions = {
   notEnoughWords?: boolean;
   /** El primer envío responde 409 `LISTENING_ITEM_ALREADY_ANSWERED` (respondido en otra pestaña). */
   answeredElsewhereOnce?: boolean;
+  /** Racha que avanza con la primera respuesta (corte 5.1): `progress.streakExtended` y el bono diario. */
+  streakOnFirstAnswer?: { currentStreak: number; dailyBonus: number };
 };
 
 /** Sesión del servidor con los ítems de `fixtureItems`, sin responder. */
@@ -189,6 +193,7 @@ export function createListeningApi({
   newAchievements = [],
   notEnoughWords = false,
   answeredElsewhereOnce = false,
+  streakOnFirstAnswer,
 }: ListeningApiOptions = {}) {
   const serverSessions = new Map(sessions.map((session) => [session.id, session]));
   const answersSent: ListeningAnswerBody[] = [];
@@ -256,7 +261,18 @@ export function createListeningApi({
         return error(409, 'LISTENING_ITEM_ALREADY_ANSWERED', 'Ya respondiste este ítem.');
       }
       item.answer = grade(item, body);
-      return HttpResponse.json(item.answer);
+      // Corte 5.1: cada respuesta acredita sus puntos al momento.
+      totalPoints += item.answer.pointsAwarded;
+      const streak = streakOnFirstAnswer && answersSent.length === 1 ? streakOnFirstAnswer : null;
+      const progress = progressFixture({
+        pointsAwarded: item.answer.pointsAwarded,
+        dailyBonus: streak?.dailyBonus ?? 0,
+        totalPoints,
+        gameLevel: 3,
+        currentStreak: streak?.currentStreak ?? 3,
+        streakExtended: streak !== null,
+      });
+      return HttpResponse.json({ ...item.answer, progress } satisfies ListeningAnswerResponseDto);
     }),
     http.post(apiUrl('/listening/sessions/:id/complete'), ({ params }) => {
       const session = serverSessions.get(String(params.id));
@@ -266,13 +282,21 @@ export function createListeningApi({
       }
       completed += 1;
       const summary = summarize(session.items);
-      totalPoints += summary.pointsAwarded;
+      // Corte 5.1: los ítems ya se acreditaron; completar solo suma el bono de sesión perfecta.
+      totalPoints += summary.perfectBonus;
       session.status = 'completed';
       session.summary = summary;
+      const progress = progressFixture({
+        pointsAwarded: summary.perfectBonus,
+        totalPoints,
+        gameLevel: 3,
+        newAchievements,
+      });
       const result: ListeningCompleteResultDto = {
         summary,
         stats: { totalPoints, gameLevel: 3 },
         newAchievements,
+        progress,
       };
       return HttpResponse.json(result);
     }),

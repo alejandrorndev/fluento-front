@@ -1,9 +1,9 @@
+import { earnedLabel } from '@/features/dialogues/labels';
 import { FeedbackCard } from '@/features/study/parts';
 import { useFocusOnMount } from '@/features/study/use-focus-on-mount';
 import { SpeakButton } from '@/shared/speech/SpeakButton';
 import { Button } from '@/shared/ui/Button';
 import type { ListeningAnswerResultDto, ListeningItemDto } from './api';
-import { pointsLabel } from './session-state';
 
 type ListeningFeedbackProps = {
   item: ListeningItemDto;
@@ -58,7 +58,7 @@ export function ListeningFeedback({
           </p>
           {result.pointsAwarded > 0 && (
             <span className="rounded-full bg-success-strong px-3 py-1 font-extrabold text-on-primary shadow-[0_3px_0_0_rgb(0_0_0/0.2)] motion-safe:animate-float-up">
-              +{pointsLabel(result.pointsAwarded)}
+              {earnedLabel(result.pointsAwarded)}
             </span>
           )}
         </div>

@@ -1,5 +1,6 @@
+import { progressFixture } from '@/test/fixtures/progress';
 import type { SurvivalAnswerResultDto, SurvivalExerciseDto, SurvivalRunDto } from './api';
-import { applySurvivalAnswer, isNewRecord, livesLabel } from './survival-state';
+import { applySurvivalAnswer, isNewRecord, livesLabel, runOf } from './survival-state';
 
 const exercise = (exerciseId: string): SurvivalExerciseDto => ({
   exerciseId,
@@ -37,6 +38,7 @@ const result = (overrides: Partial<SurvivalAnswerResultDto>): SurvivalAnswerResu
   isNewRecord: false,
   nextExercise: exercise('ex-2'),
   newAchievements: [],
+  progress: progressFixture({ pointsAwarded: 0 }),
   ...overrides,
 });
 
@@ -98,5 +100,24 @@ describe('livesLabel', () => {
   it('describe las vidas para lectores de pantalla', () => {
     expect(livesLabel(3, 5)).toBe('3 de 5 vidas');
     expect(livesLabel(0, 1)).toBe('0 de 1 vida');
+  });
+});
+
+describe('runOf', () => {
+  it('deja solo la partida de la respuesta de "Terminar partida", sin logros ni progress', () => {
+    const finished: SurvivalRunDto = {
+      ...run,
+      status: 'finished',
+      finishedReason: 'abandoned',
+      exercise: null,
+      pointsAwarded: 20,
+    };
+    const response = {
+      ...finished,
+      newAchievements: [],
+      progress: progressFixture({ pointsAwarded: 0 }),
+    };
+
+    expect(runOf(response)).toEqual(finished);
   });
 });

@@ -9,7 +9,7 @@ import { ErrorState } from '@/shared/ui/ErrorState';
 import { StudyErrorCode, type SessionSummaryDto } from './api';
 import { AllWordsLearned, ExtraSessionNote } from './LearnMore';
 import { useStartSession } from './queries';
-import { DailyBonus, LevelUpCard, StreakCard, SummaryLevelProgress } from './SummaryGameCards';
+import { LevelUpCard, StreakCard, SummaryLevelProgress } from './SummaryGameCards';
 
 type Stat = { label: string; value: number; icon: string; className: string };
 
@@ -20,8 +20,9 @@ type SessionSummaryProps = {
 };
 
 /**
- * Resumen de una sesión completada: puntos (con el bono del día), logros ganados, racha, nivel y
- * palabras falladas.
+ * Resumen de una sesión completada: puntos ganados, logros, racha, nivel y palabras falladas.
+ * Desde el corte 5.1 los puntos, la racha y el bono diario se ganan al responder (el bono y la racha
+ * se avisan entonces con un toast): el resumen los recuerda, no los presenta como premio del cierre.
  */
 export function SessionSummary({ summary, topicId }: SessionSummaryProps) {
   const userStats = useStats();
@@ -29,7 +30,12 @@ export function SessionSummary({ summary, topicId }: SessionSummaryProps) {
   const statsLoading = userStats.isPending || (userStats.isFetching && userStats.isStale);
   const leveledUp = summary.levelAfter > summary.levelBefore;
   const stats: Stat[] = [
-    { label: 'Puntos', value: summary.pointsEarned, icon: '⭐', className: 'bg-gold-fill/15' },
+    {
+      label: 'Puntos ganados',
+      value: summary.pointsEarned,
+      icon: '⭐',
+      className: 'bg-gold-fill/15',
+    },
     { label: 'Aciertos', value: summary.correctCount, icon: '✅', className: 'bg-success/15' },
     { label: 'Fallos', value: summary.wrongCount, icon: '❌', className: 'bg-error/10' },
     { label: 'Palabras nuevas', value: summary.newWords, icon: '✨', className: 'bg-primary/15' },
@@ -64,10 +70,8 @@ export function SessionSummary({ summary, topicId }: SessionSummaryProps) {
         ))}
       </dl>
 
-      {summary.dailyBonus > 0 && <DailyBonus bonus={summary.dailyBonus} />}
-
       <div className="grid gap-6 @2xl:grid-cols-2 @2xl:items-stretch">
-        <StreakCard summary={summary} />
+        <StreakCard streak={summary.streakAfter} />
         <SummaryLevelProgress stats={userStats.data} loading={statsLoading} />
       </div>
 

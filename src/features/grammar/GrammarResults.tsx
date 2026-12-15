@@ -39,8 +39,9 @@ export function GrammarResults({
       className: 'bg-success/15',
     },
     {
+      // Todo el intento (aciertos, ya sumados al responder, + bono); no solo lo de este cierre.
       label: 'Puntos ganados',
-      value: result.pointsAwarded,
+      value: result.attemptPoints,
       icon: '⭐',
       className: 'bg-gold-fill/15',
     },

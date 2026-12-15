@@ -2,7 +2,7 @@ import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { delay, http, HttpResponse } from 'msw';
 import { routes } from '@/app/routes';
-import { createStoriesApi } from '@/test/fixtures/stories';
+import { createStoriesApi, midStoryRun, STORY_RUN_ID } from '@/test/fixtures/stories';
 import { renderWithProviders } from '@/test/render';
 import { apiUrl, server } from '@/test/server';
 
@@ -65,6 +65,36 @@ describe('lista de historias', () => {
     expect(dublin).toHaveTextContent('¡Todos!');
     expect(screen.getAllByText('¡Todos!')).toHaveLength(1);
     expect(screen.getByText('3 de 18 finales descubiertos')).toBeInTheDocument();
+  });
+
+  it('una lectura en curso tiene "Continuar", que lleva directo a ella', async () => {
+    const user = userEvent.setup();
+    setupApi({ runs: [midStoryRun] });
+    const { router } = renderList();
+
+    const card = await screen.findByRole('link', {
+      name: 'El portátil perdido, A2, recomendada, 1 de 3 finales, lectura en curso',
+    });
+    expect(card).toHaveAttribute('href', '/stories/the-lost-laptop');
+    const continueLinks = screen.getAllByRole('link', { name: /^Continuar/ });
+    expect(continueLinks).toHaveLength(1);
+    const [resume] = continueLinks;
+    expect(resume).toHaveAccessibleName('Continuar: El portátil perdido');
+    expect(resume).toHaveAttribute('href', `/stories/the-lost-laptop?run=${STORY_RUN_ID}`);
+    expect(card).not.toContainElement(resume);
+
+    await user.click(resume);
+
+    expect(router.state.location.search).toBe(`?run=${STORY_RUN_ID}`);
+    expect(await screen.findByRole('heading', { name: 'Donde lo dejaste' })).toBeInTheDocument();
+  });
+
+  it('sin lecturas en curso no hay "Continuar"', async () => {
+    setupApi();
+    renderList();
+
+    await screen.findByRole('link', { name: /^El portátil perdido,/ });
+    expect(screen.queryByRole('link', { name: /^Continuar/ })).not.toBeInTheDocument();
   });
 
   it('al abrir una tarjeta lleva a la lectura', async () => {

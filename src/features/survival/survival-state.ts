@@ -1,4 +1,4 @@
-import type { SurvivalAnswerResultDto, SurvivalRunDto } from './api';
+import type { SurvivalAbandonResultDto, SurvivalAnswerResultDto, SurvivalRunDto } from './api';
 
 /**
  * Aplica a la partida la respuesta del servidor, sin volver a pedirla: vidas, aciertos, el siguiente
@@ -18,6 +18,13 @@ export function applySurvivalAnswer(
     exercise: result.finished ? null : result.nextExercise,
     pointsAwarded: result.pointsAwarded,
   };
+}
+
+/** La partida de la respuesta de "Terminar partida", sin los logros ni el `progress` que la acompañan. */
+export function runOf(result: SurvivalAbandonResultDto): SurvivalRunDto {
+  const { id, status, finishedReason, lives, maxLives, score, bestScore, exercise, pointsAwarded } =
+    result;
+  return { id, status, finishedReason, lives, maxLives, score, bestScore, exercise, pointsAwarded };
 }
 
 /** Superar (no empatar) el récord que había al empezar la acción que terminó la partida. */

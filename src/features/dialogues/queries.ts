@@ -1,8 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useAchievementsReceived } from '@/features/achievements/queries';
-import { invalidateDashboard } from '@/features/dashboard/queries';
-import { invalidateStats } from '@/features/gamification/queries';
 import type { ApiError } from '@/shared/api/api-error';
+import { useProgressUpdate } from '@/shared/progress/use-progress-update';
 import {
   fetchDialogue,
   fetchDialogueRun,
@@ -49,23 +47,31 @@ export function useDialogueRun(id: string | null) {
   });
 }
 
-/** Crea una partida nueva ("Empezar" o "Repetir"); abandona la abierta si la había. */
+/**
+ * Crea una partida nueva ("Empezar", "Empezar de nuevo" o "Repetir"); abandona la abierta si la
+ * había. La lista y el detalle cambian de partida en curso (`activeRunId`, para "Continuar").
+ */
 export function useStartDialogueRun(slug: string) {
   const queryClient = useQueryClient();
   return useMutation<DialogueRunDto, ApiError, void>({
     mutationFn: () => startDialogueRun(slug),
-    onSuccess: (run) => queryClient.setQueryData(dialogueRunQueryKey(run.id), run),
+    onSuccess: (run) => {
+      queryClient.setQueryData(dialogueRunQueryKey(run.id), run);
+      void queryClient.invalidateQueries({ queryKey: dialoguesQueryKey });
+      void queryClient.invalidateQueries({ queryKey: dialogueQueryKey(slug) });
+    },
   });
 }
 
 /**
  * Envía la opción elegida. La partida en caché avanza al siguiente nodo (para retomarla al
- * recargar). Al terminar cambian los puntos, el panel y las estrellas de la lista; los logros
- * ganados se avisan con un toast.
+ * recargar). Cada turno acredita sus puntos al momento (corte 5.1): `progress` pone al día los
+ * totales y el panel y avisa la racha y los logros. Al terminar cambian además las estrellas y la
+ * partida en curso de la lista y del detalle.
  */
 export function useSubmitDialogueChoice(runId: string) {
   const queryClient = useQueryClient();
-  const achievementsReceived = useAchievementsReceived();
+  const progressUpdate = useProgressUpdate();
   return useMutation<DialogueTurnResultDto, ApiError, string>({
     mutationFn: (choiceId) => submitDialogueChoice(runId, { choiceId }),
     onSuccess: (result) => {
@@ -79,13 +85,10 @@ export function useSubmitDialogueChoice(runId: string) {
             }
           : run,
       );
-      // Los puntos se suman al total solo al terminar la partida.
+      progressUpdate(result.progress);
       if (!result.finished) return;
-      void invalidateStats(queryClient);
-      void invalidateDashboard(queryClient);
       void queryClient.invalidateQueries({ queryKey: dialoguesQueryKey });
       void queryClient.invalidateQueries({ queryKey: ['dialogue'] });
-      achievementsReceived(result.newAchievements);
     },
   });
 }

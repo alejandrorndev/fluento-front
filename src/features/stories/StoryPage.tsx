@@ -36,8 +36,11 @@ function StoryScreen({ slug }: { slug: string }) {
   const runId = searchParams.get('run');
   const run = useStoryRun(runId);
   const start = useStartStoryRun(slug);
-  /** La lectura venía en la URL al abrir la página: se retoma en vez de empezar. */
-  const [resumedRunId, setResumedRunId] = useState(runId);
+  /**
+   * Lectura empezada en esta página. Cualquier otra (la de la URL al abrir o la de "Continuar") se
+   * retoma en vez de empezar.
+   */
+  const [startedRunId, setStartedRunId] = useState<string | null>(null);
   /** Sube al volver a pedir la lectura: monta de nuevo el lector con el estado del servidor. */
   const [version, setVersion] = useState(0);
   const [runFinished, setRunFinished] = useState(false);
@@ -48,7 +51,7 @@ function StoryScreen({ slug }: { slug: string }) {
       onSuccess: (created) => {
         setRunFinished(false);
         setSyncNotice(null);
-        setResumedRunId(null);
+        setStartedRunId(created.id);
         setSearchParams({ run: created.id }, { replace: true });
       },
     });
@@ -86,6 +89,9 @@ function StoryScreen({ slug }: { slug: string }) {
         story={data}
         starting={start.isPending}
         onStart={begin}
+        continueTo={
+          data.activeRunId && data.activeRunId !== runId ? `?run=${data.activeRunId}` : null
+        }
         notice={runIsMissing ? 'No encontramos esa lectura. Empieza una nueva.' : null}
       />
     );
@@ -101,7 +107,7 @@ function StoryScreen({ slug }: { slug: string }) {
         key={`${run.data.id}-${version}`}
         story={data}
         run={run.data}
-        resumed={resumedRunId === run.data.id || version > 0}
+        resumed={startedRunId !== run.data.id || version > 0}
         rereading={start.isPending}
         onReread={begin}
         onRunFinished={() => setRunFinished(true)}
@@ -192,10 +198,12 @@ type StoryIntroProps = {
   story: StoryDetailDto;
   starting: boolean;
   onStart: () => void;
+  /** Lectura en curso (`?run=<id>`) para "Continuar"; con ella, empezar pasa a "Empezar de nuevo". */
+  continueTo: string | null;
   notice: string | null;
 };
 
-function StoryIntro({ story, starting, onStart, notice }: StoryIntroProps) {
+function StoryIntro({ story, starting, onStart, continueTo, notice }: StoryIntroProps) {
   return (
     <>
       {notice && (
@@ -225,12 +233,35 @@ function StoryIntro({ story, starting, onStart, notice }: StoryIntroProps) {
         </ul>
         <EndingsFound endings={story.endings} total={story.endingsTotal} headingLevel={2} />
         <div className="flex flex-col gap-3 border-t-2 border-border pt-5 sm:flex-row sm:items-center sm:justify-between">
-          <p className="text-sm font-semibold text-muted">
-            Los puntos se suman al llegar a un final.
-          </p>
-          <Button onClick={onStart} disabled={starting} className="w-full text-lg sm:w-auto">
-            {starting ? 'Preparando…' : story.endingsFound > 0 ? 'Leer otra vez' : 'Empezar a leer'}
-          </Button>
+          {continueTo ? (
+            <>
+              <p className="font-bold text-primary">
+                <span aria-hidden="true">⏸️ </span>Tienes una lectura a medias: sigue donde la
+                dejaste.
+              </p>
+              <div className="flex w-full flex-col gap-3 sm:w-auto sm:flex-row-reverse">
+                <ButtonLink to={continueTo} className="text-lg">
+                  Continuar <span aria-hidden="true">→</span>
+                </ButtonLink>
+                <Button variant="secondary" onClick={onStart} disabled={starting}>
+                  {starting ? 'Preparando…' : 'Empezar de nuevo'}
+                </Button>
+              </div>
+            </>
+          ) : (
+            <>
+              <p className="text-sm font-semibold text-muted">
+                Cada acierto suma sus puntos al momento.
+              </p>
+              <Button onClick={onStart} disabled={starting} className="w-full text-lg sm:w-auto">
+                {starting
+                  ? 'Preparando…'
+                  : story.endingsFound > 0
+                    ? 'Leer otra vez'
+                    : 'Empezar a leer'}
+              </Button>
+            </>
+          )}
         </div>
       </Card>
     </>

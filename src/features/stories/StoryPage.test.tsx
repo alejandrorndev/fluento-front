@@ -85,7 +85,7 @@ describe('historias: lectura', () => {
     await user.keyboard('2');
 
     await waitFor(() => expect(feedback()).toHaveTextContent('¡Correcto!'));
-    expect(feedback()).toHaveTextContent('+5 puntos');
+    expect(feedback()).toHaveTextContent('+5 puntos ganados');
     expect(feedback()).toHaveTextContent('El texto dice: “She has a big presentation today.”');
     expect(api.answersSent).toEqual([{ optionId: 'q1-b' }]);
     expect(within(group).getByRole('button', { name: /Opción 2.*\(correcta\)/ })).toBeDisabled();
@@ -115,7 +115,7 @@ describe('historias: lectura', () => {
     await user.click(within(group).getByRole('button', { name: /It is her birthday/ }));
 
     await waitFor(() => expect(feedback()).toHaveTextContent('No es correcto'));
-    expect(feedback()).toHaveTextContent('+0 puntos');
+    expect(feedback()).toHaveTextContent('Sin puntos');
     expect(feedback()).toHaveTextContent('Respuesta correcta: She has a big presentation');
     expect(
       within(group).getByRole('button', { name: /It is her birthday \(tu respuesta\)/ }),
@@ -238,6 +238,58 @@ describe('historias: lectura', () => {
     expect(
       screen.queryByRole('heading', { name: 'Final feliz', level: 2 }),
     ).not.toBeInTheDocument();
+  });
+
+  it('cada respuesta suma sus puntos al momento: pone al día los totales y avisa la racha', async () => {
+    setupApi({ streakOnFirstAnswer: { currentStreak: 2, dailyBonus: 5 } });
+    const user = userEvent.setup();
+    const { queryClient } = renderAt(`/stories/${SLUG}`);
+    await startReading(user);
+    const invalidate = jest.spyOn(queryClient, 'invalidateQueries');
+
+    await user.keyboard('2');
+
+    await waitFor(() => expect(feedback()).toHaveTextContent('+5 puntos ganados'));
+    const toasts = within(screen.getByRole('region', { name: 'Avisos' }));
+    expect(await toasts.findByText('¡Racha de 2 días!')).toBeInTheDocument();
+    expect(toasts.getByText('+5 bono diario')).toBeInTheDocument();
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ['me', 'stats'] });
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ['dashboard'] });
+
+    // Una decisión que no llega a un final no puntúa: no hay nada que poner al día.
+    invalidate.mockClear();
+    await user.click(decisionButton('Run back to the station.'));
+    await screen.findByRole('heading', { name: 'Lo que pasa después' });
+    expect(invalidate).not.toHaveBeenCalledWith({ queryKey: ['me', 'stats'] });
+  });
+
+  it('con una lectura a medias, la presentación ofrece "Continuar" y "Empezar de nuevo"', async () => {
+    const api = setupApi({ runs: [midStoryRun] });
+    const user = userEvent.setup();
+    const { router } = renderAt(`/stories/${SLUG}`);
+
+    expect(await screen.findByText(/Tienes una lectura a medias/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Leer otra vez' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Empezar de nuevo' })).toBeInTheDocument();
+
+    await user.click(screen.getByRole('link', { name: 'Continuar' }));
+
+    expect(router.state.location.search).toBe(`?run=${STORY_RUN_ID}`);
+    expect(await screen.findByRole('heading', { name: 'Donde lo dejaste' })).toBeInTheDocument();
+    expect(decisionButton('Take a taxi to Northgate.')).toBeDisabled();
+    expect(api.created()).toBe(0);
+  });
+
+  it('"Empezar de nuevo" abandona la lectura a medias y empieza otra', async () => {
+    const api = setupApi({ runs: [midStoryRun] });
+    const user = userEvent.setup();
+    const { router } = renderAt(`/stories/${SLUG}`);
+
+    await user.click(await screen.findByRole('button', { name: 'Empezar de nuevo' }));
+
+    expect(await questionGroup()).toBeInTheDocument();
+    expect(api.created()).toBe(1);
+    expect(router.state.location.search).toBe('?run=story-run-1');
   });
 
   it('al recargar a mitad de la lectura la retoma en el nodo actual', async () => {

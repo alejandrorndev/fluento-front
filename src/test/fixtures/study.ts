@@ -7,6 +7,7 @@ import type {
   SessionSummaryDto,
   StudySessionDto,
 } from '@/features/study/api';
+import type { ProgressUpdateDto } from '@/shared/progress/api-types';
 import { apiUrl } from '@/test/server';
 import { toDashboard } from './dashboard';
 import { defaultGameState, levelForPoints, toStats, type UserGameState } from './gamification';
@@ -146,7 +147,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const normalize = (text: string) => text.trim().replace(/\s+/g, ' ').toLowerCase();
 
-/** Bono de la primera sesión completada del día (plan del corte 4, J3). */
+/** Bono diario: desde el corte 5.1 lo da la primera respuesta del día, no el cierre. */
 export const DAILY_BONUS = 30;
 
 /** Fecha del primer repaso de las palabras de la sesión (la de `review.nextReviewOn`). */
@@ -265,36 +266,54 @@ export function createStudyApi(
       pointsEarned: progress.pointsEarned + base + streakBonus,
     };
     session = { ...session, exercises, progress: sessionProgress };
-    user.totalPoints += base + streakBonus;
+    const progressUpdate = award(base + streakBonus);
     const stats = { totalPoints: user.totalPoints, gameLevel: levelForPoints(user.totalPoints) };
-    return { ...result, retryExercise, sessionProgress, stats };
+    return { ...result, retryExercise, sessionProgress, stats, progress: progressUpdate };
   }
 
-  /** Cierra la sesión: bono del día, racha y nivel, como J3. */
+  /**
+   * Como `ProgressAwardService.award` (corte 5.1): la primera actividad del día mueve la racha y
+   * da el bono diario; luego suma los puntos.
+   */
+  function award(points: number, achievements: AchievementDto[] = []): ProgressUpdateDto {
+    const firstToday = !user.studiedToday;
+    const dailyBonus = firstToday ? DAILY_BONUS : 0;
+    if (firstToday) {
+      user.currentStreak += 1;
+      user.longestStreak = Math.max(user.longestStreak, user.currentStreak);
+      user.studiedToday = true;
+    }
+    user.totalPoints += points + dailyBonus;
+    return {
+      pointsAwarded: points,
+      dailyBonus,
+      totalPoints: user.totalPoints,
+      gameLevel: levelForPoints(user.totalPoints),
+      currentStreak: user.currentStreak,
+      streakExtended: firstToday,
+      newAchievements: achievements,
+    };
+  }
+
+  /**
+   * Cierra la sesión (corte 5.1): los puntos, la racha y el bono ya se dieron al responder, así que
+   * el resumen informa los valores actuales, con bono 0 y la racha sin cambios.
+   */
   function summary(): SessionSummaryDto {
-    const dailyBonus = user.studiedToday ? 0 : DAILY_BONUS;
-    const pointsEarned = session.progress.pointsEarned + dailyBonus;
-    const streakBefore = user.currentStreak;
-    const longestBefore = user.longestStreak;
-    user.totalPoints += dailyBonus;
-    if (!user.studiedToday) user.currentStreak += 1;
-    user.longestStreak = Math.max(user.longestStreak, user.currentStreak);
-    // Plan del corte 5, P3: solo superar el récord anterior cuenta; empatarlo, no.
-    const isNewStreakRecord = user.currentStreak > longestBefore;
-    user.studiedToday = true;
+    const pointsEarned = session.progress.pointsEarned;
     return {
       pointsEarned,
-      dailyBonus,
+      dailyBonus: 0,
       levelBefore: levelForPoints(user.totalPoints - pointsEarned),
       levelAfter: levelForPoints(user.totalPoints),
-      streakBefore,
+      streakBefore: user.currentStreak,
       streakAfter: user.currentStreak,
       totalPoints: user.totalPoints,
       correctCount,
       wrongCount: firstTryWrong.length,
       newWords: session.exercises.filter((e) => e.isNew && !e.isRetry).length,
       missedWords: firstTryWrong.map(({ term, meaningEs }) => ({ term, meaningEs })),
-      isNewStreakRecord,
+      isNewStreakRecord: false,
     };
   }
 
@@ -342,6 +361,8 @@ export function createStudyApi(
       }
       // Los logros solo vienen en el cierre que los desbloquea, no al repetirlo.
       const unlocked = session.status === 'open' ? newAchievements : [];
+      // El cierre no suma puntos en Estudio; cuenta como actividad y evalúa logros.
+      const progress = award(0, unlocked);
       if (session.status === 'open') {
         session = {
           ...session,
@@ -350,7 +371,7 @@ export function createStudyApi(
           summary: summary(),
         };
       }
-      return HttpResponse.json({ summary: session.summary, newAchievements: unlocked });
+      return HttpResponse.json({ summary: session.summary, newAchievements: unlocked, progress });
     }),
     http.get(apiUrl('/me/stats'), () => HttpResponse.json(toStats(user))),
     http.get(apiUrl('/dashboard'), () => {

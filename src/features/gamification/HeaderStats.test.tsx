@@ -50,12 +50,14 @@ describe('estadísticas en la cabecera', () => {
   it('se actualiza sin recargar tras cada respuesta y al completar la sesión', async () => {
     const api = createStudyApi({ totalPoints: 420, currentStreak: 0, longestStreak: 2 });
     server.use(...api.handlers);
+    // La primera respuesta del día ya dio la racha y el bono (corte 5.1): 420 + 30 + 10 + 10.
     api.answerInOrder([true, true]);
     const user = userEvent.setup();
     renderAt(`/study/${SESSION_ID}`);
 
     let stats = await headerStats();
-    expect(points(stats)).toHaveTextContent('Puntos: 440');
+    expect(points(stats)).toHaveTextContent('Puntos: 470');
+    expect(streak(stats)).toHaveTextContent('Racha: 1 día');
 
     // Respuesta: +15 al total.
     await user.type(
@@ -64,9 +66,9 @@ describe('estadísticas en la cabecera', () => {
     );
     await screen.findByRole('region', { name: 'Corrección' });
     stats = await headerStats();
-    await within(stats).findByText((_, el) => el?.textContent === '⭐Puntos: 455, nivel 3Nv. 3');
+    await within(stats).findByText((_, el) => el?.textContent === '⭐Puntos: 485, nivel 3Nv. 3');
 
-    // Completar: +30 de bono y la racha empieza en 1.
+    // Completar ya no suma bono ni mueve la racha: los totales siguen al día.
     await user.click(screen.getByRole('button', { name: 'Terminar sesión' }));
     await screen.findByRole('heading', { name: '¡Sesión completada!' });
     stats = await headerStats();

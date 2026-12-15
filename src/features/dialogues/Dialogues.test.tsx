@@ -72,7 +72,7 @@ describe('diálogos: conversación', () => {
 
     const status = await feedback();
     expect(status).toHaveTextContent('¡La mejor respuesta!');
-    expect(status).toHaveTextContent('+5 puntos');
+    expect(status).toHaveTextContent('+5 puntos ganados');
     expect(status).toHaveTextContent('Natural y claro');
     expect(status).not.toHaveTextContent('Mejor respuesta:');
     expect(api.choicesSent).toEqual([{ choiceId: 'c1-best' }]);
@@ -110,7 +110,7 @@ describe('diálogos: conversación', () => {
 
     const status = await feedback();
     expect(status).toHaveTextContent('👍 Aceptable');
-    expect(status).toHaveTextContent('+2 puntos');
+    expect(status).toHaveTextContent('+2 puntos ganados');
     expect(status).toHaveTextContent('falta el artículo');
     expect(status).toHaveTextContent(
       "Mejor respuesta: Sure! I'm a QA engineer with five years of experience.",
@@ -127,7 +127,7 @@ describe('diálogos: conversación', () => {
 
     const status = await feedback();
     expect(status).toHaveTextContent('❌ No adecuada');
-    expect(status).toHaveTextContent('+0 puntos');
+    expect(status).toHaveTextContent('Sin puntos');
     expect(status).toHaveTextContent('Suena a que rechazas la pregunta.');
     expect(status).toHaveTextContent("Mejor respuesta: Sure! I'm a QA engineer");
   });
@@ -172,12 +172,13 @@ describe('diálogos: conversación', () => {
     expect(conversation()).toHaveTextContent("Great talking to you! We'll be in touch soon.");
     expect(screen.queryByRole('group', { name: 'Elige tu respuesta' })).not.toBeInTheDocument();
 
-    // 5 de 10 → 1 estrella; 5 puntos de turnos + 10 de bono.
+    // 5 de 10 → 1 estrella; 5 puntos de turnos (ya sumados) + 10 de bono, aparte.
     const summary = heading.closest('section')!;
     expect(within(summary).getByRole('img', { name: 'Ganaste 1 de 3 estrellas' })).toBeVisible();
     expect(summary).toHaveTextContent('¡Primera vez que lo completas!');
     expect(within(summary).getByText('Puntos ganados').nextElementSibling).toHaveTextContent('15');
-    expect(summary).toHaveTextContent('+10 de bono por la primera vez');
+    expect(summary).toHaveTextContent('5 puntos ganados en los turnos');
+    expect(summary).toHaveTextContent('+10 de bono por completarlo la primera vez');
     const count = (label: string) => within(summary).getByText(label).closest('div')!;
     expect(count('Mejor')).toHaveTextContent('1');
     expect(count('Aceptable')).toHaveTextContent('0');
@@ -219,6 +220,54 @@ describe('diálogos: conversación', () => {
     // Dos turnos de 5 puntos: 3 estrellas.
     expect(await screen.findByRole('heading', { name: '¡Perfecto!' })).toBeInTheDocument();
     expect(api.created()).toBe(0);
+  });
+
+  it('cada turno suma sus puntos al momento: pone al día los totales y avisa la racha', async () => {
+    setupApi({ streakOnFirstTurn: { currentStreak: 4, dailyBonus: 5 } });
+    const user = userEvent.setup();
+    const { queryClient } = renderAt(`/dialogues/${SLUG}`);
+    const invalidate = jest.spyOn(queryClient, 'invalidateQueries');
+    await startDialogue(user);
+    invalidate.mockClear();
+
+    await user.keyboard('2');
+
+    expect(await feedback()).toHaveTextContent('+5 puntos ganados');
+    const toasts = within(screen.getByRole('region', { name: 'Avisos' }));
+    expect(await toasts.findByText('¡Racha de 4 días!')).toBeInTheDocument();
+    expect(toasts.getByText('+5 bono diario')).toBeInTheDocument();
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ['me', 'stats'] });
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ['dashboard'] });
+  });
+
+  it('con una partida a medias, la presentación ofrece "Continuar" y "Empezar de nuevo"', async () => {
+    const api = setupApi({ runs: [midRun] });
+    const user = userEvent.setup();
+    const { router } = renderAt(`/dialogues/${SLUG}`);
+
+    expect(await screen.findByText(/Tienes una partida a medias/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Empezar' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Empezar de nuevo' })).toBeInTheDocument();
+
+    await user.click(screen.getByRole('link', { name: 'Continuar' }));
+
+    expect(router.state.location.search).toBe(`?run=${RUN_ID}`);
+    expect(await choices()).toBeInTheDocument();
+    expect(turnLabel()).toHaveTextContent('Turno 2');
+    expect(api.created()).toBe(0);
+  });
+
+  it('"Empezar de nuevo" abandona la partida a medias y empieza otra', async () => {
+    const api = setupApi({ runs: [midRun] });
+    const user = userEvent.setup();
+    const { router } = renderAt(`/dialogues/${SLUG}`);
+
+    await user.click(await screen.findByRole('button', { name: 'Empezar de nuevo' }));
+
+    expect(await choices()).toBeInTheDocument();
+    expect(api.created()).toBe(1);
+    expect(router.state.location.search).toBe('?run=run-1');
+    expect(turnLabel()).toHaveTextContent('Turno 1');
   });
 
   it('una partida ya terminada al recargar ofrece repetir', async () => {

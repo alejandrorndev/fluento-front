@@ -1,17 +1,22 @@
 import { http, HttpResponse } from 'msw';
 import type { AchievementDto } from '@/features/achievements/api';
 import type {
+  GrammarAnswerDto,
+  GrammarAnswerResultDto,
   GrammarAttemptDto,
   GrammarAttemptResultDto,
+  GrammarExerciseResultDto,
   GrammarLessonDto,
   GrammarLessonSummaryDto,
-  SubmitGrammarAttemptBody,
 } from '@/features/grammar/api';
+import type { ProgressUpdateDto } from '@/shared/progress/api-types';
 import { apiUrl } from '@/test/server';
 
-/* Imitación de `/grammar` (spec de la fase 2, corte 8). Solo para las pruebas. */
+/* Imitación de `/grammar` (spec de la fase 2, corte 8; respuestas por ejercicio del corte 5.1). */
 
 export const ATTEMPT_ID = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+/** Intento creado con "Repetir" tras terminar el primero. */
+export const SECOND_ATTEMPT_ID = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
 
 const titles: [string, string, 'A1' | 'A2' | 'B1'][] = [
   ['verb-to-be', 'El verbo to be', 'A1'],
@@ -28,50 +33,77 @@ const titles: [string, string, 'A1' | 'A2' | 'B1'][] = [
   ['passive-voice', 'Voz pasiva', 'B1'],
 ];
 
-/** Intento de 2 ejercicios: un `choice` (correcta `am`, opción 1) y un `order`. */
-const attempt: GrammarAttemptDto = {
-  id: ATTEMPT_ID,
-  lessonSlug: 'verb-to-be',
-  total: 2,
-  exercises: [
-    {
-      exerciseId: 'g1',
-      type: 'choice',
-      promptEn: 'I ___ a software tester.',
-      options: [
-        { id: 'g1-a', text: 'am' },
-        { id: 'g1-b', text: 'is' },
-        { id: 'g1-c', text: 'are' },
-        { id: 'g1-d', text: 'be' },
-      ],
-    },
-    {
-      exerciseId: 'g2',
-      type: 'order',
-      promptEs: 'Ordena: Ella está cansada.',
-      words: [
-        { id: 'g2-a', text: 'tired' },
-        { id: 'g2-b', text: 'is' },
-        { id: 'g2-c', text: 'she' },
-      ],
-    },
-  ],
-};
+/** Ejercicios del intento: un `choice` (correcta `am`, opción 1) y un `order`. */
+const exercises: GrammarAttemptDto['exercises'] = [
+  {
+    exerciseId: 'g1',
+    type: 'choice',
+    promptEn: 'I ___ a software tester.',
+    options: [
+      { id: 'g1-a', text: 'am' },
+      { id: 'g1-b', text: 'is' },
+      { id: 'g1-c', text: 'are' },
+      { id: 'g1-d', text: 'be' },
+    ],
+  },
+  {
+    exerciseId: 'g2',
+    type: 'order',
+    promptEs: 'Ordena: Ella está cansada.',
+    words: [
+      { id: 'g2-a', text: 'tired' },
+      { id: 'g2-b', text: 'is' },
+      { id: 'g2-c', text: 'she' },
+    ],
+  },
+];
 
 const correct = { g1: 'g1-a', g2: ['g2-c', 'g2-b', 'g2-a'] };
+const POINTS_PER_CORRECT = 5;
+const FIRST_PASS_BONUS = 20;
+const DAILY_BONUS = 30;
 
 const wordText = (id: string) =>
-  attempt.exercises
+  exercises
     .flatMap((exercise) => (exercise.type === 'choice' ? exercise.options : exercise.words))
     .find((token) => token.id === id)?.text ?? '';
+
+const errorBody = (statusCode: number, code: string, message: string) =>
+  HttpResponse.json({ statusCode, code, message }, { status: statusCode });
+
+/** Corrige una respuesta como el back. */
+function grade(answer: GrammarAnswerDto): GrammarExerciseResultDto {
+  if (answer.exerciseId === 'g1') {
+    return {
+      exerciseId: 'g1',
+      type: 'choice',
+      correct: answer.optionId === correct.g1,
+      answerGiven: wordText(answer.optionId ?? ''),
+      correctAnswer: 'am',
+      explanationEs: 'Con I siempre se usa am.',
+    };
+  }
+  return {
+    exerciseId: 'g2',
+    type: 'order',
+    correct: JSON.stringify(answer.wordIds) === JSON.stringify(correct.g2),
+    answerGiven: (answer.wordIds ?? []).map(wordText).join(' '),
+    correctAnswer: 'she is tired',
+    explanationEs: null,
+  };
+}
 
 type GrammarApiOptions = {
   /** Lecciones ya aprobadas al empezar. */
   passed?: number;
-  /** El envío responde 409 `GRAMMAR_ATTEMPT_SUBMITTED` (el intento ya se envió en otra pestaña). */
+  /** El cierre responde 409 `GRAMMAR_ATTEMPT_SUBMITTED` (el intento ya se terminó en otra pestaña). */
   alreadySubmitted?: boolean;
-  /** Logros que desbloquea enviar el intento (`newAchievements`, corte 9). */
+  /** Logros que desbloquea terminar el intento (`newAchievements`, corte 9). */
   newAchievements?: AchievementDto[];
+  /** Ya hay un intento abierto en la lección 1 con estas respuestas guardadas. */
+  openAttemptAnswers?: GrammarAnswerDto[];
+  /** El usuario ya practicó hoy: ninguna respuesta mueve la racha. */
+  studiedToday?: boolean;
 };
 
 /** Imitación con estado: lección 1 abierta; aprobar (2/2) desbloquea la 2. */
@@ -79,12 +111,62 @@ export function createGrammarApi({
   passed = 0,
   alreadySubmitted = false,
   newAchievements = [],
+  openAttemptAnswers,
+  studiedToday = true,
 }: GrammarApiOptions = {}) {
   let totalPoints = 420;
+  let currentStreak = 4;
+  let practicedToday = studiedToday;
   let started = 0;
   const best = new Map<string, number>();
   let passedCount = passed;
-  const submitted: SubmitGrammarAttemptBody[] = [];
+  /** Cuerpos de `POST /grammar/attempts/:id/answers`, en orden. */
+  const answered: GrammarAnswerDto[] = [];
+  /** Cuerpos de `POST /grammar/attempts/:id/submit`. */
+  const submitted: unknown[] = [];
+  /** `GET /grammar/attempts/:id` pedidos. */
+  const fetched: string[] = [];
+
+  type Attempt = { id: string; status: 'open' | 'submitted'; results: GrammarExerciseResultDto[] };
+  let attempt: Attempt | null = null;
+  const pointsOf = (results: GrammarExerciseResultDto[]) =>
+    results.filter((result) => result.correct).length * POINTS_PER_CORRECT;
+
+  /** Como `ProgressAwardService.award`; terminar con `{}` no cuenta como actividad del día. */
+  function award(points: number, achievements: AchievementDto[] = [], activity = true) {
+    const first = activity && !practicedToday;
+    const dailyBonus = first ? DAILY_BONUS : 0;
+    if (first) currentStreak += 1;
+    if (activity) practicedToday = true;
+    totalPoints += points + dailyBonus;
+    const progress: ProgressUpdateDto = {
+      pointsAwarded: points,
+      dailyBonus,
+      totalPoints,
+      gameLevel: 3,
+      currentStreak,
+      streakExtended: first,
+      newAchievements: achievements,
+    };
+    return progress;
+  }
+
+  if (openAttemptAnswers) {
+    attempt = { id: ATTEMPT_ID, status: 'open', results: openAttemptAnswers.map(grade) };
+    started = 1;
+  }
+
+  const toDto = (current: Attempt, bonus = 0): GrammarAttemptDto => ({
+    id: current.id,
+    lessonSlug: 'verb-to-be',
+    total: exercises.length,
+    status: current.status,
+    exercises,
+    results: current.results,
+    attemptPoints: pointsOf(current.results) + bonus,
+  });
+
+  const openAttemptId = () => (attempt?.status === 'open' ? attempt.id : null);
 
   const summaries = (): GrammarLessonSummaryDto[] =>
     titles.map(([slug, title, cefrLevel], index) => ({
@@ -96,6 +178,7 @@ export function createGrammarApi({
       status: index < passedCount ? 'passed' : index === passedCount ? 'available' : 'locked',
       bestScore: best.get(slug) ?? (index < passedCount ? 10 : null),
       total: index === 0 ? 2 : 10,
+      openAttemptId: index === 0 ? openAttemptId() : null,
     }));
 
   const detail = (summary: GrammarLessonSummaryDto): GrammarLessonDto => ({
@@ -111,80 +194,92 @@ export function createGrammarApi({
     examples: [{ en: 'She {{is}} a developer.', es: 'Ella es desarrolladora.' }],
   });
 
+  const findAttempt = (id: unknown) => (attempt && attempt.id === id ? attempt : null);
+
   const handlers = [
     http.get(apiUrl('/grammar/lessons'), () => HttpResponse.json(summaries())),
     http.get(apiUrl('/grammar/lessons/:slug'), ({ params }) => {
       const summary = summaries().find((lesson) => lesson.slug === params.slug);
-      if (!summary) {
-        return HttpResponse.json(
-          { statusCode: 404, code: 'GRAMMAR_LESSON_NOT_FOUND', message: 'No existe.' },
-          { status: 404 },
-        );
-      }
-      if (summary.status === 'locked') {
-        return HttpResponse.json(
-          { statusCode: 403, code: 'GRAMMAR_LESSON_LOCKED', message: 'Bloqueada.' },
-          { status: 403 },
-        );
-      }
+      if (!summary) return errorBody(404, 'GRAMMAR_LESSON_NOT_FOUND', 'No existe.');
+      if (summary.status === 'locked') return errorBody(403, 'GRAMMAR_LESSON_LOCKED', 'Bloqueada.');
       return HttpResponse.json(detail(summary));
     }),
     http.post(apiUrl('/grammar/lessons/:slug/attempts'), () => {
+      // Con uno abierto, el back devuelve ese (200) con lo ya respondido.
+      if (attempt?.status === 'open') return HttpResponse.json(toDto(attempt), { status: 200 });
       started += 1;
-      return HttpResponse.json(attempt, { status: 201 });
+      attempt = { id: started === 1 ? ATTEMPT_ID : SECOND_ATTEMPT_ID, status: 'open', results: [] };
+      return HttpResponse.json(toDto(attempt), { status: 201 });
     }),
-    http.post(apiUrl('/grammar/attempts/:id/submit'), async ({ request }) => {
-      const body = (await request.json()) as SubmitGrammarAttemptBody;
-      submitted.push(body);
-      if (alreadySubmitted) {
-        return HttpResponse.json(
-          {
-            statusCode: 409,
-            code: 'GRAMMAR_ATTEMPT_SUBMITTED',
-            message: 'Este intento ya se envió.',
-          },
-          { status: 409 },
-        );
+    http.get(apiUrl('/grammar/attempts/:id'), ({ params }) => {
+      fetched.push(String(params.id));
+      const current = findAttempt(params.id);
+      if (!current) return errorBody(404, 'GRAMMAR_ATTEMPT_NOT_FOUND', 'El intento no existe.');
+      return HttpResponse.json(toDto(current));
+    }),
+    http.post(apiUrl('/grammar/attempts/:id/answers'), async ({ params, request }) => {
+      const body = (await request.json()) as GrammarAnswerDto;
+      answered.push(body);
+      const current = findAttempt(params.id);
+      if (!current) return errorBody(404, 'GRAMMAR_ATTEMPT_NOT_FOUND', 'El intento no existe.');
+      if (current.status === 'submitted') {
+        return errorBody(409, 'GRAMMAR_ATTEMPT_SUBMITTED', 'Este intento ya se terminó.');
       }
-      const byId = new Map(body.answers.map((answer) => [answer.exerciseId, answer]));
-      const ok1 = byId.get('g1')?.optionId === correct.g1;
-      const ok2 = JSON.stringify(byId.get('g2')?.wordIds) === JSON.stringify(correct.g2);
-      const score = Number(ok1) + Number(ok2);
-      const isPass = score === 2;
+      if (current.results.some((result) => result.exerciseId === body.exerciseId)) {
+        return errorBody(409, 'EXERCISE_ALREADY_ANSWERED', 'Ya respondiste este ejercicio.');
+      }
+      const result = grade(body);
+      current.results = exercises
+        .map((exercise) =>
+          exercise.exerciseId === body.exerciseId
+            ? result
+            : current.results.find((item) => item.exerciseId === exercise.exerciseId),
+        )
+        .filter((item): item is GrammarExerciseResultDto => item !== undefined);
+      const pointsAwarded = result.correct ? POINTS_PER_CORRECT : 0;
+      const response: GrammarAnswerResultDto = {
+        result,
+        pointsAwarded,
+        answered: current.results.length,
+        total: exercises.length,
+        attemptPoints: pointsOf(current.results),
+        progress: award(pointsAwarded),
+      };
+      return HttpResponse.json(response, { status: 201 });
+    }),
+    http.post(apiUrl('/grammar/attempts/:id/submit'), async ({ params, request }) => {
+      submitted.push(await request.json());
+      const current = findAttempt(params.id);
+      if (alreadySubmitted || current?.status === 'submitted') {
+        if (current) current.status = 'submitted';
+        return errorBody(409, 'GRAMMAR_ATTEMPT_SUBMITTED', 'Este intento ya se terminó.');
+      }
+      if (!current) return errorBody(404, 'GRAMMAR_ATTEMPT_NOT_FOUND', 'El intento no existe.');
+      if (current.results.length < exercises.length) {
+        return errorBody(400, 'VALIDATION_ERROR', 'Falta la respuesta de un ejercicio.');
+      }
+      current.status = 'submitted';
+      const score = current.results.filter((result) => result.correct).length;
+      const isPass = score === exercises.length;
       const firstPass = isPass && passedCount === 0;
       if (firstPass) passedCount = 1;
       const bestScore = Math.max(best.get('verb-to-be') ?? 0, score);
       best.set('verb-to-be', bestScore);
-      const pointsAwarded = score * 5 + (firstPass ? 20 : 0);
-      totalPoints += pointsAwarded;
+      const bonus = firstPass ? FIRST_PASS_BONUS : 0;
+      const progress = award(bonus, newAchievements, false);
       const result: GrammarAttemptResultDto = {
         score,
-        total: 2,
+        total: exercises.length,
         passed: isPass,
-        pointsAwarded,
+        pointsAwarded: bonus,
+        attemptPoints: pointsOf(current.results) + bonus,
         firstPass,
         bestScore,
         unlockedLesson: firstPass ? { slug: 'articles', title: 'Artículos a / an / the' } : null,
-        results: [
-          {
-            exerciseId: 'g1',
-            type: 'choice',
-            correct: ok1,
-            answerGiven: wordText(byId.get('g1')?.optionId ?? ''),
-            correctAnswer: 'am',
-            explanationEs: 'Con I siempre se usa am.',
-          },
-          {
-            exerciseId: 'g2',
-            type: 'order',
-            correct: ok2,
-            answerGiven: (byId.get('g2')?.wordIds ?? []).map(wordText).join(' '),
-            correctAnswer: 'she is tired',
-            explanationEs: null,
-          },
-        ],
+        results: current.results,
         stats: { totalPoints, gameLevel: 3 },
         newAchievements,
+        progress,
       };
       return HttpResponse.json(result);
     }),
@@ -192,8 +287,16 @@ export function createGrammarApi({
 
   return {
     handlers,
+    answered,
     submitted,
+    fetched,
     /** Intentos creados ("Practicar" o "Repetir"). */
     started: () => started,
+    /** Total de puntos del usuario en el "servidor". */
+    totalPoints: () => totalPoints,
+    /** Responde en el "servidor" (como si fuera otra pestaña). */
+    answerElsewhere(body: GrammarAnswerDto) {
+      if (attempt) attempt.results = [...attempt.results, grade(body)];
+    },
   };
 }

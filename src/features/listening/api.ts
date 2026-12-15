@@ -4,6 +4,8 @@ import type { components } from '@/shared/api/schema';
 type Schemas = components['schemas'];
 export type ListeningOptionDto = Schemas['ListeningOptionDto'];
 export type ListeningAnswerResultDto = Schemas['ListeningAnswerResultDto'];
+/** `POST /answers`: la corrección (lo que queda en el ítem) más el `progress` acreditado (corte 5.1). */
+export type ListeningAnswerResponseDto = Schemas['ListeningAnswerResponseDto'];
 export type ListeningItemDto = Schemas['ListeningItemDto'];
 export type ListeningSummaryDto = Schemas['ListeningSummaryDto'];
 export type ListeningSessionDto = Schemas['ListeningSessionDto'];
@@ -38,7 +40,7 @@ export function fetchListeningSession(id: string): Promise<ListeningSessionDto> 
 export function answerListeningItem(
   sessionId: string,
   body: ListeningAnswerBody,
-): Promise<ListeningAnswerResultDto> {
+): Promise<ListeningAnswerResponseDto> {
   return request(() =>
     apiClient.POST('/api/v1/listening/sessions/{id}/answers', {
       ...sessionPath(sessionId),
