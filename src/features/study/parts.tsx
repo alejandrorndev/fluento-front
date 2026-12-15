@@ -5,6 +5,7 @@ import type { ReactNode } from 'react';
 import type { ApiError } from '@/shared/api/api-error';
 import { Button } from '@/shared/ui/Button';
 import { Card } from '@/shared/ui/Card';
+import { SpeakButton } from '@/shared/speech/SpeakButton';
 
 /** Tipo de palabra y nivel, con los mismos colores que "Mi vocabulario". */
 export function WordTags({
@@ -55,6 +56,28 @@ export function HighlightedSentence({
         ),
       )}
     </p>
+  );
+}
+
+/** Frase de ejemplo resaltada con su 🔊 al lado. */
+export function SpokenSentence({ sentence, term }: { sentence: string; term?: string }) {
+  return (
+    <div className="flex items-start gap-2">
+      <HighlightedSentence sentence={sentence} term={term} className="min-w-0 flex-1" />
+      <SpeakButton text={sentence} size="sm" className="mt-2" />
+    </div>
+  );
+}
+
+/** Término grande con su 🔊 al lado. */
+export function SpokenTerm({ term, className }: { term: string; className: string }) {
+  return (
+    <div className="flex items-center gap-3">
+      <h2 lang="en" className={`min-w-0 font-extrabold break-words text-foreground ${className}`}>
+        {term}
+      </h2>
+      <SpeakButton text={term} />
+    </div>
   );
 }
 

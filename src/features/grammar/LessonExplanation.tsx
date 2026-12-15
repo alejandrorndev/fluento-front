@@ -1,5 +1,6 @@
 import type { GrammarExampleDto, GrammarLessonDto, GrammarTableDto } from './api';
-import { parseMarkedText } from './marked-text';
+import { SpeakButton } from '@/shared/speech/SpeakButton';
+import { parseMarkedText, stripMarkers } from './marked-text';
 
 /** Explicación de la lección: párrafos, tabla (si la hay) y ejemplos con la parte clave resaltada. */
 export function LessonExplanation({ lesson }: { lesson: GrammarLessonDto }) {
@@ -104,20 +105,23 @@ function Examples({ examples }: { examples: GrammarExampleDto[] }) {
             key={example.en}
             className="flex flex-col gap-1 rounded-2xl border-l-4 border-primary/50 bg-background px-4 py-3"
           >
-            <p lang="en" className="text-lg font-semibold break-words">
-              {parseMarkedText(example.en).map((segment, index) =>
-                segment.highlighted ? (
-                  <mark
-                    key={index}
-                    className="rounded-md bg-streak/25 px-1 font-extrabold text-foreground"
-                  >
-                    {segment.text}
-                  </mark>
-                ) : (
-                  <span key={index}>{segment.text}</span>
-                ),
-              )}
-            </p>
+            <div className="flex items-start gap-2">
+              <p lang="en" className="min-w-0 flex-1 text-lg font-semibold break-words">
+                {parseMarkedText(example.en).map((segment, index) =>
+                  segment.highlighted ? (
+                    <mark
+                      key={index}
+                      className="rounded-md bg-streak/25 px-1 font-extrabold text-foreground"
+                    >
+                      {segment.text}
+                    </mark>
+                  ) : (
+                    <span key={index}>{segment.text}</span>
+                  ),
+                )}
+              </p>
+              <SpeakButton text={stripMarkers(example.en)} size="sm" />
+            </div>
             <p className="text-muted">{example.es}</p>
           </li>
         ))}

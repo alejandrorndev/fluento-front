@@ -1,4 +1,5 @@
 import { useId, useState, type Ref } from 'react';
+import { SpeakButton } from '@/shared/speech/SpeakButton';
 import { Button } from '@/shared/ui/Button';
 import type { DialogueCharacterDto, DialogueQuality, DialogueTurnResultDto } from './api';
 import { pointsLabel, qualityInfo } from './labels';
@@ -52,16 +53,19 @@ export function CharacterBubble({ character, textEn, textEs }: CharacterBubblePr
               {textEs}
             </p>
           )}
-          <button
-            type="button"
-            aria-pressed={translated}
-            aria-controls={translated ? translationId : undefined}
-            onClick={() => setTranslated((value) => !value)}
-            className="-mx-1 inline-flex min-h-8 items-center gap-1 self-start rounded-lg px-1 text-sm font-bold text-primary hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-          >
-            <span aria-hidden="true">🌐</span>
-            Traducir
-          </button>
+          <div className="flex items-center gap-2">
+            <SpeakButton text={textEn} size="sm" />
+            <button
+              type="button"
+              aria-pressed={translated}
+              aria-controls={translated ? translationId : undefined}
+              onClick={() => setTranslated((value) => !value)}
+              className="-mx-1 inline-flex min-h-8 items-center gap-1 self-start rounded-lg px-1 text-sm font-bold text-primary hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+            >
+              <span aria-hidden="true">🌐</span>
+              Traducir
+            </button>
+          </div>
         </div>
       </div>
     </div>

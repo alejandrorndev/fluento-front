@@ -1,6 +1,7 @@
 import { givenAnswerText } from '@/features/study/answer-text';
 import { FeedbackCard, FeedbackStatus } from '@/features/study/parts';
 import { useFocusOnMount } from '@/features/study/use-focus-on-mount';
+import { SpeakButton } from '@/shared/speech/SpeakButton';
 import { Button } from '@/shared/ui/Button';
 import type { SurvivalAnswerResultDto, SurvivalExerciseDto } from './api';
 
@@ -47,15 +48,19 @@ export function SurvivalFeedback({ exercise, answerGiven, result, onNext }: Surv
       >
         {!correct && (
           <>
-            <p className="text-lg">
-              Respuesta correcta:{' '}
-              <strong lang="en" className="font-extrabold">
-                {expected}
-              </strong>{' '}
-              {showsTerm
-                ? `= ${correctAnswer.meaningEs}`
-                : `(${correctAnswer.term} = ${correctAnswer.meaningEs})`}
-            </p>
+            <div className="flex items-center gap-2">
+              <p className="min-w-0 text-lg">
+                Respuesta correcta:{' '}
+                <strong lang="en" className="font-extrabold">
+                  {expected}
+                </strong>{' '}
+                {showsTerm
+                  ? `= ${correctAnswer.meaningEs}`
+                  : `(${correctAnswer.term} = ${correctAnswer.meaningEs})`}
+              </p>
+              {/* Ya se respondió: oír la respuesta no regala nada. */}
+              <SpeakButton text={expected} size="sm" />
+            </div>
             <p className="text-muted">
               Tu respuesta:{' '}
               <span className="line-through">{givenAnswerText(exercise, answerGiven)}</span>
@@ -66,12 +71,15 @@ export function SurvivalFeedback({ exercise, answerGiven, result, onNext }: Surv
       </FeedbackStatus>
 
       {correct && (
-        <p className="text-lg">
-          <strong lang="en" className="text-xl font-extrabold">
-            {correctAnswer.term}
-          </strong>{' '}
-          <span className="text-muted">= {correctAnswer.meaningEs}</span>
-        </p>
+        <div className="flex items-center gap-2">
+          <p className="min-w-0 text-lg">
+            <strong lang="en" className="text-xl font-extrabold">
+              {correctAnswer.term}
+            </strong>{' '}
+            <span className="text-muted">= {correctAnswer.meaningEs}</span>
+          </p>
+          <SpeakButton text={correctAnswer.term} size="sm" />
+        </div>
       )}
 
       <Button ref={buttonRef} onClick={onNext} className="w-full text-lg sm:w-auto sm:self-end">

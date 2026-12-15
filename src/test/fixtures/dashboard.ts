@@ -8,6 +8,8 @@ import type {
 import type { DashboardAchievementsDto } from '@/features/achievements/api';
 import type { DashboardDialoguesDto } from '@/features/dialogues/api';
 import type { DashboardGrammarDto } from '@/features/grammar/api';
+import type { DashboardListeningDto } from '@/features/listening/api';
+import type { DashboardPronunciationDto } from '@/features/pronunciation/api';
 import type { DashboardStoriesDto } from '@/features/stories/api';
 import { defaultGameState, toStats, type UserGameState } from './gamification';
 
@@ -54,11 +56,27 @@ export const defaultDashboardStories: DashboardStoriesDto = {
 /** Bloque `achievements` del panel por defecto (el de `fixtureAchievements`: 7 de 20). */
 export const defaultDashboardAchievements: DashboardAchievementsDto = { unlocked: 7, total: 20 };
 
+/** Bloque `pronunciation` del panel por defecto (corte 13). */
+export const defaultDashboardPronunciation: DashboardPronunciationDto = {
+  sessionsCompleted: 3,
+  excellentTotal: 14,
+};
+
+/** Bloque `listening` del panel por defecto (corte 12). */
+export const defaultDashboardListening: DashboardListeningDto = {
+  sessionsCompleted: 4,
+  bestScore: 8,
+};
+
 export type DashboardOverrides = {
   achievements?: DashboardAchievementsDto;
   grammar?: DashboardGrammarDto;
   dialogues?: DashboardDialoguesDto;
   stories?: DashboardStoriesDto;
+  /** `null`: un back anterior al corte 13, sin el bloque. */
+  pronunciation?: DashboardPronunciationDto;
+  /** `null`: un back anterior al corte 12, sin el bloque. */
+  listening?: DashboardListeningDto;
   user?: Partial<DashboardUserDto>;
   game?: Partial<UserGameState>;
   today?: Partial<DashboardTodayDto>;
@@ -67,7 +85,7 @@ export type DashboardOverrides = {
 
 /** Panel con los valores por defecto (plan del corte 5, P1) y los cambios dados. */
 export function toDashboard(overrides: DashboardOverrides = {}): DashboardDto {
-  return {
+  const dashboard: DashboardDto = {
     stories: overrides.stories ?? defaultDashboardStories,
     dialogues: overrides.dialogues ?? defaultDashboardDialogues,
     achievements: overrides.achievements ?? defaultDashboardAchievements,
@@ -76,7 +94,10 @@ export function toDashboard(overrides: DashboardOverrides = {}): DashboardDto {
     stats: toStats({ ...defaultGameState, ...overrides.game }),
     today: { ...defaultToday, ...overrides.today },
     vocabulary: { ...defaultVocabulary, ...overrides.vocabulary },
+    pronunciation: overrides.pronunciation ?? defaultDashboardPronunciation,
+    listening: overrides.listening ?? defaultDashboardListening,
   };
+  return dashboard;
 }
 
 /** Resolver de `GET /dashboard` con un estado fijo. */

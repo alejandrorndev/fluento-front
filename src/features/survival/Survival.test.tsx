@@ -11,6 +11,11 @@ import {
 } from '@/test/fixtures/survival';
 import { renderWithProviders } from '@/test/render';
 import { apiUrl, server } from '@/test/server';
+import {
+  installSpeechSynthesisMock,
+  uninstallSpeechSynthesisMock,
+  type SpeechSynthesisMock,
+} from '@/test/speech-mocks';
 
 const renderAt = (route: string) => renderWithProviders(null, { route, routes });
 
@@ -339,5 +344,39 @@ describe('supervivencia en el panel', () => {
       '(5/20)',
     );
     expect(screen.queryByRole('button', { name: 'Empezar' })).not.toBeInTheDocument();
+  });
+});
+
+describe('supervivencia: 🔊', () => {
+  let tts: SpeechSynthesisMock;
+  beforeEach(() => {
+    localStorage.clear();
+    tts = installSpeechSynthesisMock();
+  });
+  afterEach(() => uninstallSpeechSynthesisMock());
+
+  it('dice el término visible; en Escribir solo aparece después de responder', async () => {
+    setupApi();
+    const user = userEvent.setup();
+    renderAt('/survival');
+    await user.click(await screen.findByRole('button', { name: 'Empezar' }));
+
+    // Opción múltiple: el término está a la vista; oírlo no responde y la tecla 1 sigue andando.
+    const choice = await screen.findByRole('region', { name: 'Elige el significado' });
+    await user.click(within(choice).getByRole('button', { name: 'Escuchar: postpone' }));
+    expect(tts.current?.text).toBe('postpone');
+    expect(screen.queryByRole('region', { name: 'Corrección' })).not.toBeInTheDocument();
+    await user.keyboard('1');
+    let result = await feedback();
+    expect(within(result).getByRole('button', { name: 'Escuchar: postpone' })).toBeInTheDocument();
+    await user.click(within(result).getByRole('button', { name: 'Siguiente' }));
+
+    // Escribir: se pide el término en inglés; ningún 🔊 hasta responder.
+    await screen.findByRole('textbox', { name: 'Palabra que falta' });
+    expect(screen.queryAllByRole('button', { name: /^Escuchar/ })).toHaveLength(0);
+    await user.keyboard('dedline{Enter}');
+    result = await feedback();
+    await user.click(within(result).getByRole('button', { name: 'Escuchar: deadline' }));
+    expect(tts.current?.text).toBe('deadline');
   });
 });

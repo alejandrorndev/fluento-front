@@ -6,6 +6,11 @@ import { createMyWordsApi, MY_WORDS_TOPIC, ownWord } from '@/test/fixtures/my-wo
 import { fixtureTopics } from '@/test/fixtures/vocabulary';
 import { renderWithProviders } from '@/test/render';
 import { apiUrl, server } from '@/test/server';
+import {
+  installSpeechSynthesisMock,
+  uninstallSpeechSynthesisMock,
+  type SpeechSynthesisMock,
+} from '@/test/speech-mocks';
 import { TopicPicker } from './TopicPicker';
 import { VocabularyPage } from './VocabularyPage';
 
@@ -403,5 +408,33 @@ describe('TopicPicker con palabras propias', () => {
     );
     await user.click(chip);
     expect(onSelect).toHaveBeenCalledWith('my-words');
+  });
+});
+
+describe('🔊 en "Mi vocabulario"', () => {
+  let tts: SpeechSynthesisMock;
+  beforeEach(() => {
+    localStorage.clear();
+    tts = installSpeechSynthesisMock();
+  });
+  afterEach(() => uninstallSpeechSynthesisMock());
+
+  it('cada palabra tiene su 🔊 que dice el término', async () => {
+    setupApi({ initial: [kickoff] });
+    const user = userEvent.setup();
+    renderPage();
+
+    const card = await screen.findByRole('article', { name: 'kickoff' });
+    await user.click(within(card).getByRole('button', { name: 'Escuchar: kickoff' }));
+    expect(tts.current?.text).toBe('kickoff');
+  });
+
+  it('sin síntesis de voz no aparece', async () => {
+    uninstallSpeechSynthesisMock();
+    setupApi({ initial: [kickoff] });
+    renderPage();
+
+    const card = await screen.findByRole('article', { name: 'kickoff' });
+    expect(within(card).queryByRole('button', { name: /^Escuchar/ })).not.toBeInTheDocument();
   });
 });

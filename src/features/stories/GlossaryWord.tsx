@@ -2,6 +2,7 @@ import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from
 import { createPortal } from 'react-dom';
 import { MyWordsErrorCode, type CefrLevel } from '@/features/vocabulary/api';
 import { useCreateMyWord } from '@/features/vocabulary/queries';
+import { SpeakButton } from '@/shared/speech/SpeakButton';
 import { Button } from '@/shared/ui/Button';
 import type { GlossaryTerm } from './glossary-text';
 import { glossaryPartOfSpeechLabels } from './labels';
@@ -201,9 +202,16 @@ function GlossaryPopover({
     >
       <div className="flex items-start justify-between gap-3">
         <div className="flex min-w-0 flex-col gap-1">
-          <p id={titleId} lang="en" className="text-xl leading-tight font-extrabold break-words">
-            {term}
-          </p>
+          <div className="flex items-center gap-2">
+            <p
+              id={titleId}
+              lang="en"
+              className="min-w-0 text-xl leading-tight font-extrabold break-words"
+            >
+              {term}
+            </p>
+            <SpeakButton text={term} size="sm" />
+          </div>
           <span className="self-start rounded-full bg-primary/10 px-2 py-0.5 text-xs font-bold text-primary">
             {glossaryPartOfSpeechLabels[partOfSpeech]}
           </span>

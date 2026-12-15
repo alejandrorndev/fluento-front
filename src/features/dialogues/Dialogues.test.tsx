@@ -4,6 +4,11 @@ import { routes } from '@/app/routes';
 import { createDialoguesApi, dialogueAchievement, midRun, RUN_ID } from '@/test/fixtures/dialogues';
 import { renderWithProviders } from '@/test/render';
 import { server } from '@/test/server';
+import {
+  installSpeechSynthesisMock,
+  uninstallSpeechSynthesisMock,
+  type SpeechSynthesisMock,
+} from '@/test/speech-mocks';
 
 const renderAt = (route: string) => renderWithProviders(null, { route, routes });
 
@@ -253,5 +258,38 @@ describe('diálogos: conversación', () => {
     expect(
       await screen.findByRole('heading', { name: 'No encontramos este diálogo' }),
     ).toBeInTheDocument();
+  });
+});
+
+describe('diálogos: 🔊', () => {
+  let tts: SpeechSynthesisMock;
+  beforeEach(() => {
+    localStorage.clear();
+    tts = installSpeechSynthesisMock();
+  });
+  afterEach(() => uninstallSpeechSynthesisMock());
+
+  it('dice la línea del personaje y cada opción sin elegirla; las teclas 1–3 siguen andando', async () => {
+    setupApi();
+    const user = userEvent.setup();
+    renderAt(`/dialogues/${SLUG}`);
+    const group = await startDialogue(user);
+
+    const line = 'Hi! Thanks for coming in. Could you tell me a bit about yourself?';
+    await user.click(within(conversation()).getByRole('button', { name: `Escuchar: ${line}` }));
+    expect(tts.current?.text).toBe(line);
+
+    // El 🔊 de una opción es su hermano, con otro nombre: oírla no la elige.
+    const speakOption = within(group).getByRole('button', { name: 'Escuchar: No, thank you.' });
+    expect(within(group).getByRole('button', { name: /^Opción 3: No, thank you\.$/ })).not.toBe(
+      speakOption,
+    );
+    await user.click(speakOption);
+    expect(tts.current?.text).toBe('No, thank you.');
+    expect(screen.queryByRole('status', { name: 'Corrección' })).not.toBeInTheDocument();
+
+    // Con el foco en el 🔊, la tecla 2 elige la opción 2.
+    await user.keyboard('2');
+    expect(await feedback()).toHaveTextContent('¡La mejor respuesta!');
   });
 });

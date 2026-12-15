@@ -6,7 +6,12 @@ import { DialoguesPage } from '@/features/dialogues/DialoguesPage';
 import { GrammarLessonPage } from '@/features/grammar/GrammarLessonPage';
 import { GrammarPathPage } from '@/features/grammar/GrammarPathPage';
 import { HealthPage } from '@/features/health/HealthPage';
+import { ListeningSessionPage } from '@/features/listening/ListeningSessionPage';
+import { ListeningStartPage } from '@/features/listening/ListeningStartPage';
 import { NotFoundPage } from '@/features/not-found/NotFoundPage';
+import { PronunciationSessionPage } from '@/features/pronunciation/PronunciationSessionPage';
+import { PronunciationStartPage } from '@/features/pronunciation/PronunciationStartPage';
+import { SettingsPage } from '@/features/settings/SettingsPage';
 import { StoriesPage } from '@/features/stories/StoriesPage';
 import { StoryPage } from '@/features/stories/StoryPage';
 import { StudySessionPage } from '@/features/study/StudySessionPage';
@@ -33,7 +38,12 @@ export const routes: RouteObject[] = [
       { path: 'dialogues/:slug', element: <DialoguePage /> },
       { path: 'stories', element: <StoriesPage /> },
       { path: 'stories/:slug', element: <StoryPage /> },
+      { path: 'listening', element: <ListeningStartPage /> },
+      { path: 'listening/:sessionId', element: <ListeningSessionPage /> },
+      { path: 'pronunciation', element: <PronunciationStartPage /> },
+      { path: 'pronunciation/:sessionId', element: <PronunciationSessionPage /> },
       { path: 'achievements', element: <AchievementsPage /> },
+      { path: 'settings', element: <SettingsPage /> },
       { path: '*', element: <NotFoundPage /> },
     ],
   },

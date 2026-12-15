@@ -1,0 +1,370 @@
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { routes } from '@/app/routes';
+import { MOBILE_TAB_COUNT, NAV_ITEMS } from '@/app/shell/nav-items';
+import {
+  answerFor,
+  createListeningApi,
+  LISTENING_SESSION_ID,
+  listeningAchievement,
+  serverSession,
+} from '@/test/fixtures/listening';
+import { renderWithProviders } from '@/test/render';
+import { server } from '@/test/server';
+import {
+  fakeVoice,
+  installSpeechSynthesisMock,
+  uninstallSpeechSynthesisMock,
+  type SpeechSynthesisMock,
+} from '@/test/speech-mocks';
+
+const renderAt = (route: string) => renderWithProviders(null, { route, routes });
+
+function setupApi(options: Parameters<typeof createListeningApi>[0] = {}) {
+  const api = createListeningApi(options);
+  server.use(...api.handlers);
+  return api;
+}
+
+type User = ReturnType<typeof userEvent.setup>;
+
+const spoken = (tts: SpeechSynthesisMock) => tts.utterances.map((utterance) => utterance.text);
+const feedback = () => screen.findByRole('status', { name: 'Corrección' });
+const chooseRegion = () => screen.findByRole('region', { name: 'Elige lo que oíste' });
+const dictationInput = () => screen.findByRole('textbox', { name: 'Lo que oíste, en inglés' });
+
+/** Sesión en el servidor con el `choose` ya respondido bien: toca el dictado. */
+const chooseAnswered = () => {
+  const session = serverSession();
+  session.items[0].answer = answerFor(session.items[0], { optionId: 'opt-c' });
+  return session;
+};
+
+async function startSession(user: User) {
+  await user.click(await screen.findByRole('button', { name: 'Empezar' }));
+  return chooseRegion();
+}
+
+let tts: SpeechSynthesisMock;
+beforeEach(() => {
+  tts = installSpeechSynthesisMock();
+});
+afterEach(() => uninstallSpeechSynthesisMock());
+
+describe('escuchar: elegir lo que se oyó', () => {
+  it('empieza una sesión, el audio suena solo y sin mostrar el texto; se responde con las teclas 1–4', async () => {
+    const api = setupApi();
+    const user = userEvent.setup();
+    const { router } = renderAt('/listening');
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Escuchar' })).toBeInTheDocument();
+    const region = await startSession(user);
+
+    expect(api.created()).toBe(1);
+    expect(router.state.location.pathname).toBe('/listening/listening-new-1');
+    // Suena una vez al aparecer, a velocidad normal.
+    await waitFor(() => expect(spoken(tts)).toEqual(['apple']));
+    expect(tts.utterances[0].rate).toBe(1);
+    // Los botones no revelan lo que suena y no hay texto fuera de las opciones.
+    expect(within(region).getByRole('button', { name: 'Escuchar el audio' })).toBeVisible();
+    expect(within(region).getByRole('button', { name: 'Escuchar lento' })).toBeVisible();
+    expect(within(region).queryByText('apple', { selector: ':not(button *)' })).toBeNull();
+    expect(screen.getByRole('progressbar', { name: 'Ítems respondidos' })).toHaveAttribute(
+      'aria-valuetext',
+      '0 de 2',
+    );
+
+    const options = within(within(region).getByRole('group', { name: 'Opciones' })).getAllByRole(
+      'button',
+    );
+    expect(options.map((option) => option.textContent)).toEqual([
+      '1apply',
+      '2maple',
+      '3apple',
+      '4chapel',
+    ]);
+    expect(options[2]).toHaveAttribute('aria-keyshortcuts', '3');
+
+    await user.keyboard('3');
+
+    const status = await feedback();
+    expect(status).toHaveTextContent('¡Correcto!');
+    expect(status).toHaveTextContent('+5 puntos');
+    expect(status).toHaveTextContent('Sonó: apple');
+    expect(api.answersSent).toEqual([{ itemId: 'item-1', optionId: 'opt-c' }]);
+    expect(screen.getByRole('progressbar', { name: 'Ítems respondidos' })).toHaveAttribute(
+      'aria-valuetext',
+      '1 de 2',
+    );
+    const next = screen.getByRole('button', { name: 'Siguiente' });
+    await waitFor(() => expect(next).toHaveFocus());
+
+    // Más teclas no envían nada mientras se ve la corrección.
+    await user.keyboard('1');
+    expect(api.answersSent).toHaveLength(1);
+
+    await user.keyboard('{Enter}');
+    expect(await dictationInput()).toHaveFocus();
+    await waitFor(() => expect(spoken(tts)).toEqual(['apple', 'thank you']));
+  });
+
+  it('una opción equivocada revela lo que sonó y tacha lo elegido', async () => {
+    setupApi();
+    const user = userEvent.setup();
+    renderAt('/listening');
+    await startSession(user);
+
+    await user.keyboard('2');
+
+    const status = await feedback();
+    expect(status).toHaveTextContent('No era eso');
+    expect(status).toHaveTextContent('Era: apple');
+    expect(status).toHaveTextContent('Elegiste: maple');
+    expect(status).not.toHaveTextContent('puntos');
+    expect(within(status).getByText('maple')).toHaveClass('line-through');
+  });
+
+  it('🔊 repite el audio y 🐢 lo dice más lento; un clic mientras suena lo detiene', async () => {
+    setupApi();
+    const user = userEvent.setup();
+    renderAt('/listening');
+    const region = await startSession(user);
+    await waitFor(() => expect(spoken(tts)).toEqual(['apple']));
+
+    const replay = within(region).getByRole('button', { name: 'Escuchar el audio' });
+    expect(replay).toHaveAttribute('aria-pressed', 'true');
+    tts.finish();
+    await waitFor(() => expect(replay).toHaveAttribute('aria-pressed', 'false'));
+
+    await user.click(replay);
+    expect(spoken(tts)).toEqual(['apple', 'apple']);
+    expect(tts.utterances[1].rate).toBe(1);
+    await user.click(replay);
+    expect(tts.cancel).toHaveBeenCalled();
+
+    await user.click(within(region).getByRole('button', { name: 'Escuchar lento' }));
+    expect(spoken(tts)).toEqual(['apple', 'apple', 'apple']);
+    expect(tts.utterances[2].rate).toBe(0.75);
+  });
+});
+
+describe('escuchar: dictado', () => {
+  it('retoma la sesión en el primer ítem sin responder, con su progreso', async () => {
+    setupApi({ sessions: [chooseAnswered()] });
+    renderAt(`/listening/${LISTENING_SESSION_ID}`);
+
+    expect(await dictationInput()).toBeInTheDocument();
+    expect(screen.getByRole('progressbar', { name: 'Ítems respondidos' })).toHaveAttribute(
+      'aria-valuetext',
+      '1 de 2',
+    );
+    expect(
+      within(screen.getByRole('region', { name: 'Progreso de la sesión' })).getByText('Puntos:')
+        .parentElement,
+    ).toHaveTextContent('5');
+    await waitFor(() => expect(spoken(tts)).toEqual(['thank you']));
+  });
+
+  it('exacto: se envía con Enter y da los puntos', async () => {
+    const api = setupApi({ sessions: [chooseAnswered()] });
+    const user = userEvent.setup();
+    renderAt(`/listening/${LISTENING_SESSION_ID}`);
+
+    const comprobar = await screen.findByRole('button', { name: 'Comprobar' });
+    expect(comprobar).toBeDisabled();
+    await user.type(await dictationInput(), 'Thank you{Enter}');
+
+    const status = await feedback();
+    expect(status).toHaveTextContent('¡Correcto!');
+    expect(status).toHaveTextContent('+8 puntos');
+    expect(status).toHaveTextContent('Sonó: thank you');
+    expect(status).not.toHaveTextContent('Escribiste');
+    expect(api.answersSent).toEqual([{ itemId: 'item-2', text: 'Thank you' }]);
+    expect(screen.getByRole('button', { name: 'Ver resultado' })).toBeInTheDocument();
+  });
+
+  it('casi: cuenta como correcto y muestra la nota', async () => {
+    setupApi({ sessions: [chooseAnswered()] });
+    const user = userEvent.setup();
+    renderAt(`/listening/${LISTENING_SESSION_ID}`);
+
+    await user.type(await dictationInput(), 'thank yo{Enter}');
+
+    const status = await feedback();
+    expect(status).toHaveTextContent('¡Casi perfecto!');
+    expect(status).toHaveTextContent('+8 puntos');
+    expect(status).toHaveTextContent('Casi: revisa la ortografía.');
+    expect(status).toHaveTextContent('Escribiste: thank yo');
+  });
+
+  it('mal: revela lo que sonó, y "No lo entendí" envía la respuesta vacía', async () => {
+    const api = setupApi({ sessions: [chooseAnswered()] });
+    const user = userEvent.setup();
+    renderAt(`/listening/${LISTENING_SESSION_ID}`);
+
+    await user.click(await screen.findByRole('button', { name: 'No lo entendí' }));
+
+    const status = await feedback();
+    expect(status).toHaveTextContent('No era eso');
+    expect(status).toHaveTextContent('Era: thank you');
+    expect(status).toHaveTextContent('No escribiste nada esta vez.');
+    expect(api.answersSent).toEqual([{ itemId: 'item-2', text: '' }]);
+  });
+
+  it('mal escrito: tacha lo que se escribió', async () => {
+    setupApi({ sessions: [chooseAnswered()] });
+    const user = userEvent.setup();
+    renderAt(`/listening/${LISTENING_SESSION_ID}`);
+
+    await user.type(await dictationInput(), 'tank ewe{Enter}');
+
+    const status = await feedback();
+    expect(status).toHaveTextContent('No era eso');
+    expect(within(status).getByText('tank ewe')).toHaveClass('line-through');
+  });
+});
+
+describe('escuchar: errores y estados', () => {
+  it('409 "ya respondido": vuelve a pedir la sesión y sigue con el siguiente ítem sin error', async () => {
+    const api = setupApi({ sessions: [serverSession()], answeredElsewhereOnce: true });
+    const user = userEvent.setup();
+    renderAt(`/listening/${LISTENING_SESSION_ID}`);
+    await chooseRegion();
+
+    await user.keyboard('1');
+
+    expect(await dictationInput()).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(api.answersSent).toHaveLength(1);
+    expect(screen.getByRole('progressbar', { name: 'Ítems respondidos' })).toHaveAttribute(
+      'aria-valuetext',
+      '1 de 2',
+    );
+  });
+
+  it('409 "sesión terminada" (se empezó otra): muestra la sesión cerrada', async () => {
+    setupApi({ sessions: [serverSession()] });
+    const user = userEvent.setup();
+    renderAt(`/listening/${LISTENING_SESSION_ID}`);
+    await chooseRegion();
+    // Otra pestaña empezó una sesión nueva: esta queda abandonada en el servidor.
+    const other = createListeningApi({ sessions: [serverSession({ status: 'abandoned' })] });
+    server.use(...other.handlers);
+
+    await user.keyboard('1');
+
+    expect(await screen.findByRole('heading', { name: 'Sesión cerrada' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Empezar otra sesión' })).toBeInTheDocument();
+  });
+
+  it('una sesión que no existe enlaza a Escuchar', async () => {
+    setupApi();
+    renderAt('/listening/nope');
+
+    expect(await screen.findByText('No encontramos esta sesión')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Ir a Escuchar' })).toHaveAttribute(
+      'href',
+      '/listening',
+    );
+  });
+
+  it('sin palabras estudiadas, invita a estudiar', async () => {
+    setupApi({ notEnoughWords: true });
+    const user = userEvent.setup();
+    renderAt('/listening');
+
+    await user.click(await screen.findByRole('button', { name: 'Empezar' }));
+
+    expect(
+      await screen.findByText('Aún no hay palabras para escuchar. Estudia algunas primero.'),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Ir a estudiar' })).toHaveAttribute('href', '/study');
+  });
+
+  it('sin síntesis de voz: "Tu navegador no puede leer en voz alta" y no deja empezar', async () => {
+    uninstallSpeechSynthesisMock();
+    setupApi();
+    renderAt('/listening');
+
+    expect(
+      await screen.findByRole('heading', { name: 'Tu navegador no puede leer en voz alta' }),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/Chrome, Edge o Safari/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Empezar' })).not.toBeInTheDocument();
+  });
+
+  it('sin voces en inglés: el mismo aviso, también dentro de una sesión', async () => {
+    uninstallSpeechSynthesisMock();
+    tts = installSpeechSynthesisMock({
+      voices: [fakeVoice({ name: 'Google español', lang: 'es-ES' })],
+    });
+    setupApi({ sessions: [serverSession()] });
+    renderAt(`/listening/${LISTENING_SESSION_ID}`);
+
+    expect(
+      await screen.findByRole('heading', { name: 'Tu navegador no puede leer en voz alta' }),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/ninguna voz en inglés/)).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Elige lo que oíste' })).not.toBeInTheDocument();
+    expect(tts.speak).not.toHaveBeenCalled();
+  });
+});
+
+describe('escuchar: fin de la sesión', () => {
+  it('al terminar completa la sesión, avisa los logros con un toast y pasa al resumen', async () => {
+    const api = setupApi({
+      newAchievements: [
+        listeningAchievement('listening-first'),
+        listeningAchievement('listening-perfect'),
+      ],
+    });
+    const user = userEvent.setup();
+    renderAt('/listening');
+    await startSession(user);
+
+    await user.keyboard('3');
+    await user.click(await screen.findByRole('button', { name: 'Siguiente' }));
+    await user.type(await dictationInput(), 'thank you{Enter}');
+    await user.click(await screen.findByRole('button', { name: 'Ver resultado' }));
+
+    // El contenido del resumen se prueba en ListeningSummary.test.tsx.
+    await waitFor(() => expect(api.completed()).toBe(1));
+    expect(screen.queryByRole('region', { name: 'Corrección' })).not.toBeInTheDocument();
+    expect(await screen.findAllByText('¡Logro desbloqueado!')).toHaveLength(2);
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
+  });
+
+  it('si se recargó tras el último ítem, "Ver resultado" completa la sesión', async () => {
+    const session = chooseAnswered();
+    session.items[1].answer = answerFor(session.items[1], { text: 'thank you' });
+    const api = setupApi({ sessions: [session] });
+    const user = userEvent.setup();
+    renderAt(`/listening/${LISTENING_SESSION_ID}`);
+
+    await user.click(await screen.findByRole('button', { name: 'Ver resultado' }));
+
+    await waitFor(() => expect(api.completed()).toBe(1));
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
+  });
+});
+
+describe('escuchar: navegación', () => {
+  it('"Escuchar" va después de Historias, fuera de las pestañas fijas del celular', () => {
+    const index = NAV_ITEMS.findIndex((item) => item.to === '/listening');
+    const stories = NAV_ITEMS.findIndex((item) => item.to === '/stories');
+    expect(index).toBe(stories + 1);
+    expect(index).toBeGreaterThanOrEqual(MOBILE_TAB_COUNT);
+    expect(NAV_ITEMS[index].label).toBe('Escuchar');
+  });
+
+  it('el enlace "Escuchar" del menú queda activo en la página', async () => {
+    setupApi();
+    renderAt('/listening');
+
+    const nav = await screen.findByRole('navigation', { name: 'Principal' });
+    expect(within(nav).getByRole('link', { name: 'Escuchar' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+  });
+});

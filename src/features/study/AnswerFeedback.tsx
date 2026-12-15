@@ -6,9 +6,10 @@ import {
   AnswerErrorAlert,
   FeedbackCard,
   FeedbackStatus,
-  HighlightedSentence,
   RetryBadge,
+  SpokenSentence,
 } from './parts';
+import { SpeakButton } from '@/shared/speech/SpeakButton';
 import { useFocusOnMount } from './use-focus-on-mount';
 
 type FinishState = { onFinish: () => void; finishing: boolean; error: ApiError | null };
@@ -84,14 +85,18 @@ export function AnswerFeedback({
       </FeedbackStatus>
 
       <div className="flex flex-col gap-2">
-        <p className="text-lg">
-          <strong lang="en" className="text-xl font-extrabold">
-            {word.term}
-          </strong>{' '}
-          <span className="text-muted">= {word.meaningEs}</span>
-        </p>
+        {/* Tras responder ya se puede oír el término (en Escribir era la respuesta). */}
+        <div className="flex items-center gap-2">
+          <p className="min-w-0 text-lg">
+            <strong lang="en" className="text-xl font-extrabold">
+              {word.term}
+            </strong>{' '}
+            <span className="text-muted">= {word.meaningEs}</span>
+          </p>
+          <SpeakButton text={word.term} size="sm" />
+        </div>
         {/* Las palabras propias pueden no tener ejemplo. */}
-        {word.exampleEn && <HighlightedSentence sentence={word.exampleEn} term={word.term} />}
+        {word.exampleEn && <SpokenSentence sentence={word.exampleEn} term={word.term} />}
         {word.exampleEn && word.exampleEs && <p className="px-4 text-muted">{word.exampleEs}</p>}
       </div>
 
