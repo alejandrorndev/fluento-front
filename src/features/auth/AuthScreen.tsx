@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 
 type AuthScreenProps = {
   title: string;
@@ -6,13 +6,20 @@ type AuthScreenProps = {
   children: ReactNode;
   /** Enlaces bajo la tarjeta (p. ej. "Tengo un código"). */
   footer?: ReactNode;
+  /** Lleva el foco al título al montarse (pantallas que aparecen solas, sin acción del usuario). */
+  focusTitle?: boolean;
 };
 
 /**
  * Marco de las pantallas sin sesión (Bienvenida, código, login): pantalla completa, sin el
  * armazón de la app, con el logo y una tarjeta centrada.
  */
-export function AuthScreen({ title, subtitle, children, footer }: AuthScreenProps) {
+export function AuthScreen({ title, subtitle, children, footer, focusTitle }: AuthScreenProps) {
+  const titleRef = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    if (focusTitle) titleRef.current?.focus();
+  }, [focusTitle]);
+
   return (
     <div className="flex min-h-svh flex-col bg-gradient-to-b from-primary/15 via-background to-background">
       <div aria-hidden="true" className="h-1 bg-brand-warm" />
@@ -34,7 +41,12 @@ export function AuthScreen({ title, subtitle, children, footer }: AuthScreenProp
           className="flex flex-col gap-5 rounded-3xl border-2 border-border bg-surface p-5 shadow-sm sm:p-7 motion-safe:animate-page-in"
         >
           <div className="flex flex-col gap-1">
-            <h1 id="auth-title" className="text-2xl font-extrabold text-primary sm:text-3xl">
+            <h1
+              ref={titleRef}
+              id="auth-title"
+              tabIndex={focusTitle ? -1 : undefined}
+              className="text-2xl font-extrabold text-primary outline-none sm:text-3xl"
+            >
               {title}
             </h1>
             {subtitle && <p className="font-semibold text-muted">{subtitle}</p>}

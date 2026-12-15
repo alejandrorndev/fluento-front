@@ -1,6 +1,6 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { http, HttpResponse } from 'msw';
+import { delay, http, HttpResponse } from 'msw';
 import { routes } from '@/app/routes';
 import { dashboardQueryKey } from '@/features/dashboard/queries';
 import {
@@ -14,6 +14,7 @@ import { renderWithProviders } from '@/test/render';
 import { apiUrl, server } from '@/test/server';
 import { LogoutButton } from './LogoutButton';
 import { AuthGate } from './AuthGate';
+import { WAKE_BUDGET_MS, WAKE_SLOW_AFTER_MS } from './server-wake';
 import { meQueryKey } from './session';
 
 const welcomeHeading = () => screen.findByRole('heading', { name: '¿Cómo te llamas?' });
@@ -45,24 +46,133 @@ describe('AuthGate', () => {
     expect(screen.getByRole('navigation', { name: 'Principal' })).toBeInTheDocument();
   });
 
-  it('con un error de red no ofrece la Bienvenida, sino reintentar', async () => {
-    const user = userEvent.setup();
-    let fail = true;
-    server.use(
-      http.get(apiUrl('/me'), () =>
-        fail ? HttpResponse.error() : HttpResponse.json(registeredMe),
-      ),
-    );
-    renderWithProviders(null, { routes, me: 'server' });
+  describe('servidor dormido (Render tarda en despertar)', () => {
+    const wakingHeading = 'Despertando el servidor…';
+    const errorHeading = 'No pudimos conectar con Fluento.';
 
-    expect(
-      await screen.findByRole('heading', { name: 'No pudimos conectar con Fluento.' }),
-    ).toBeInTheDocument();
-    expect(screen.queryByRole('heading', { name: '¿Cómo te llamas?' })).not.toBeInTheDocument();
+    // Se guarda antes de falsear los temporizadores: da una vuelta real del bucle de eventos.
+    const realSetTimeout = globalThis.setTimeout;
+    const realTick = () => new Promise((resolve) => realSetTimeout(resolve, 0));
 
-    fail = false;
-    await user.click(screen.getByRole('button', { name: 'Reintentar' }));
-    expect(await greeting()).toBeInTheDocument();
+    // Temporizadores falsos, salvo las microtareas que necesitan MSW y las promesas.
+    beforeEach(() => jest.useFakeTimers({ doNotFake: ['nextTick', 'queueMicrotask'] }));
+    afterEach(() => jest.useRealTimers());
+
+    /**
+     * Avanza el reloj por pasos: entre paso y paso se deja correr una vuelta real del bucle de
+     * eventos para que MSW conteste la petición en curso antes de que venza el siguiente reintento.
+     */
+    async function advance(ms: number, step = 1000) {
+      for (let elapsed = 0; elapsed <= ms; elapsed += step) {
+        await act(async () => {
+          await jest.advanceTimersByTimeAsync(Math.min(step, ms - elapsed));
+          await realTick();
+        });
+      }
+    }
+    const unavailable = () =>
+      HttpResponse.json(
+        { statusCode: 503, code: 'SERVICE_UNAVAILABLE', message: 'Arrancando' },
+        { status: 503 },
+      );
+
+    /** `GET /me` responde con `respond(n)` en la llamada n (desde 1). */
+    function serveMe(respond: (call: number) => Response | Promise<Response>) {
+      let calls = 0;
+      server.use(http.get(apiUrl('/me'), () => respond(++calls)));
+      renderWithProviders(null, { routes, me: 'server' });
+      return { calls: () => calls };
+    }
+
+    it('si /me tarda, explica que el servidor despierta y luego entra', async () => {
+      serveMe(async () => {
+        await delay(6000);
+        return HttpResponse.json(registeredMe);
+      });
+
+      await advance(WAKE_SLOW_AFTER_MS - 100);
+      expect(screen.queryByRole('heading', { name: wakingHeading })).not.toBeInTheDocument();
+
+      await advance(200);
+      const heading = screen.getByRole('heading', { name: wakingHeading });
+      expect(heading).toHaveFocus();
+      expect(screen.getByText(/La primera visita del día tarda hasta un minuto/)).toBeVisible();
+      expect(screen.getByRole('status')).toHaveAttribute('aria-live', 'polite');
+      expect(screen.getByRole('status')).toHaveTextContent('Conectando con Fluento…');
+
+      await advance(4000);
+      expect(await greeting()).toBeInTheDocument();
+      expect(screen.queryByRole('heading', { name: wakingHeading })).not.toBeInTheDocument();
+    });
+
+    it('un 503 dos veces y luego 200 abre la sesión sin pantalla de error', async () => {
+      const me = serveMe((call) => (call <= 2 ? unavailable() : HttpResponse.json(registeredMe)));
+
+      await advance(0);
+      // Tras el primer fallo ya se explica, sin esperar los 2,5 s.
+      expect(screen.getByRole('heading', { name: wakingHeading })).toBeInTheDocument();
+      expect(screen.getByRole('status')).toHaveTextContent('lo intentamos de nuevo');
+
+      await advance(3000);
+      expect(me.calls()).toBe(2);
+      expect(screen.queryByRole('heading', { name: errorHeading })).not.toBeInTheDocument();
+
+      await advance(4000);
+      expect(await greeting()).toBeInTheDocument();
+      expect(me.calls()).toBe(3);
+      expect(screen.queryByRole('heading', { name: errorHeading })).not.toBeInTheDocument();
+    });
+
+    it('si sigue con 503 pasado el límite, ofrece "Reintentar"', async () => {
+      const me = serveMe(() => unavailable());
+
+      await advance(60_000);
+      expect(screen.getByRole('heading', { name: wakingHeading })).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Reintentar' })).not.toBeInTheDocument();
+
+      await advance(WAKE_BUDGET_MS - 60_000 + 5000);
+      expect(screen.getByRole('heading', { name: errorHeading })).toHaveFocus();
+      expect(screen.getByRole('button', { name: 'Reintentar' })).toBeInTheDocument();
+      expect(screen.queryByRole('heading', { name: wakingHeading })).not.toBeInTheDocument();
+      expect(screen.queryByRole('heading', { name: '¿Cómo te llamas?' })).not.toBeInTheDocument();
+
+      // Sin más reintentos automáticos: espera al usuario.
+      const calls = me.calls();
+      await advance(30_000);
+      expect(me.calls()).toBe(calls);
+    }, 20_000);
+
+    it('con un error de red reintenta y, al agotar el tiempo, "Reintentar" vuelve a pedir la sesión', async () => {
+      const user = userEvent.setup({ advanceTimers: jest.advanceTimersByTime });
+      let fail = true;
+      serveMe(() => (fail ? HttpResponse.error() : HttpResponse.json(registeredMe)));
+
+      await advance(0);
+      expect(screen.getByRole('heading', { name: wakingHeading })).toBeInTheDocument();
+      await advance(WAKE_BUDGET_MS + 5000);
+      expect(screen.getByRole('heading', { name: errorHeading })).toBeInTheDocument();
+
+      fail = false;
+      await user.click(screen.getByRole('button', { name: 'Reintentar' }));
+      expect(await greeting()).toBeInTheDocument();
+    }, 20_000);
+
+    it('un 401 va directo a la Bienvenida, sin pantalla de espera ni reintentos', async () => {
+      const me = serveMe(() => unauthenticatedResponse());
+      server.use(
+        http.get(apiUrl('/auth/default-user'), () =>
+          HttpResponse.json({ available: false, name: null }),
+        ),
+      );
+
+      await advance(0);
+      expect(screen.getByRole('heading', { name: '¿Cómo te llamas?' })).toBeInTheDocument();
+      expect(screen.queryByRole('heading', { name: wakingHeading })).not.toBeInTheDocument();
+
+      await advance(10_000);
+      expect(me.calls()).toBe(1);
+      expect(screen.queryByRole('heading', { name: wakingHeading })).not.toBeInTheDocument();
+    });
   });
 
   it('valida el nombre en línea sin llamar a la API', async () => {

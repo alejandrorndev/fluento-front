@@ -14,6 +14,7 @@ Este repositorio contiene la aplicación React. La API, el contenido y **todos l
 - [Requisitos](#requisitos)
 - [Puesta en marcha](#puesta-en-marcha)
 - [Tipos de la API (`gen:api`)](#tipos-de-la-api-genapi)
+- [Despliegue (Vercel)](#despliegue-vercel)
 - [Scripts](#scripts)
 - [Estructura del proyecto](#estructura-del-proyecto)
 - [Marca](#marca)
@@ -114,9 +115,9 @@ Detalle en la [visión general](https://github.com/alejandrorndev/fluento-back/b
    cp .env.example .env
    ```
 
-   | Variable       | Ejemplo                 | Descripción                                            |
-   | -------------- | ----------------------- | ------------------------------------------------------ |
-   | `VITE_API_URL` | `http://localhost:3000` | URL base del backend, sin `/api/v1` y sin barra final. |
+   | Variable       | Ejemplo                 | Descripción                                                                           |
+   | -------------- | ----------------------- | ------------------------------------------------------------------------------------- |
+   | `VITE_API_URL` | `http://localhost:3000` | URL base del backend, sin `/api/v1` y sin barra final. Vacía = mismo origen (Vercel). |
 
    La variable solo se lee en `src/shared/config/env.ts`; las pruebas sustituyen ese módulo.
 
@@ -153,6 +154,42 @@ Los tipos de cada funcionalidad (`src/features/*/api.ts`) salen de `components['
 Si la API no cambió, `pnpm gen:api` no produce diferencias. El archivo está excluido de Prettier para que quede exactamente como lo genera la herramienta.
 
 El cliente tipado está en `src/shared/api/client.ts` (`openapi-fetch`) y envía la cookie de sesión en todas las llamadas (`credentials: 'include'`). Un 429 trae en `retryAfterSeconds` lo que pide el header `Retry-After`. Todo fallo se convierte en `ApiError` (`statusCode`, `code`, `message`) en `src/shared/api/api-error.ts`; los fallos de red usan el código `NETWORK_ERROR` y se reintentan solos una vez.
+
+## Despliegue (Vercel)
+
+El front se publica en Vercel (plan gratuito) y el back en Render (`https://fluento-back.onrender.com`).
+
+### Por qué hay un proxy
+
+La sesión es una cookie `httpOnly` con `SameSite=Lax`. Si el front (`*.vercel.app`) llamara directamente a `*.onrender.com`, serían sitios distintos y el navegador no enviaría la cookie en las peticiones `fetch`. Por eso, en producción, el front llama a `/api/v1/...` en su **mismo origen**, y Vercel reenvía esas rutas al back (rewrite externo en `vercel.json`). Para el navegador todo es un solo sitio y la cookie funciona.
+
+Esto lo decide `src/shared/config/env.ts`: si `VITE_API_URL` está vacía o sin definir, la base de la API es `''` (rutas relativas). En local, `.env` sigue con `VITE_API_URL=http://localhost:3000`.
+
+### `vercel.json`
+
+- `/api/:path*` → `https://fluento-back.onrender.com/api/:path*` (proxy al back). Es el **único** sitio con la URL de Render.
+- Cualquier otra ruta que no sea un archivo, `/api` ni `/assets/` → `/index.html`, para que recargar `/settings`, `/login`, `/study/:id`, etc. no dé 404. Vercel sirve primero los archivos que existen en `dist/`, así que los estáticos nunca caen en `index.html`.
+- `/assets/*` (archivos con hash de Vite) con caché de un año (`immutable`).
+- Ajustes de build: framework Vite, `pnpm build`, salida `dist`.
+
+### Pasos
+
+1. En Vercel: **Add New → Project** e importar el repo `fluento-front` de GitHub.
+2. Dejar los ajustes que propone (vienen de `vercel.json`): framework **Vite**, build `pnpm build`, salida `dist`. Root Directory: la raíz del repo.
+3. **No hace falta ninguna variable de entorno.** En particular, no definas `VITE_API_URL` (vacía = mismo origen). Opcional: `ENABLE_EXPERIMENTAL_COREPACK=1` para que Vercel use exactamente el pnpm de `packageManager`.
+4. **Deploy.** Al terminar, anotar la URL de producción (p. ej. `https://fluento-front.vercel.app`).
+5. En el servicio del back en Render, poner `CORS_ORIGIN` con esa URL exacta (sin barra final). El back rechaza con 403 los `POST`/`PUT`/`PATCH`/`DELETE` cuyo header `Origin` no coincide, y por el proxy ese `Origin` es el del front en Vercel.
+6. Probar `https://<tu-front>.vercel.app/status`: debe mostrar "Todo listo". La primera llamada puede tardar mientras el plan gratuito de Render despierta el servidor.
+
+### Si Render le da otro nombre al back
+
+Si la URL del servicio no es `https://fluento-back.onrender.com`, cambia el `destination` del primer rewrite en `vercel.json` (JSON no admite comentarios, por eso se explica aquí):
+
+```json
+{ "source": "/api/:path*", "destination": "https://<nombre-en-render>.onrender.com/api/:path*" }
+```
+
+Haz commit y Vercel vuelve a desplegar solo. No hay que tocar código ni variables.
 
 ## Scripts
 
