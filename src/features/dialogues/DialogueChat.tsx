@@ -14,6 +14,8 @@ import { CharacterBubble, TurnFeedback, UserBubble } from './ChatBubbles';
 import { DialogueSummary } from './DialogueSummary';
 import { qualityInfo } from './labels';
 import { useSubmitDialogueChoice } from './queries';
+import { SayYourAnswer } from './SayYourAnswer';
+import { SpeakButton } from '@/shared/speech/SpeakButton';
 
 type Entry =
   | { kind: 'character'; key: string; textEn: string; textEs: string }
@@ -70,6 +72,8 @@ export function DialogueChat({
   const [finished, setFinished] = useState<Finished | null>(null);
   const [announcement, setAnnouncement] = useState('');
   const [lastChoice, setLastChoice] = useState<string | null>(null);
+  /** Opción reconocida con el 🎤; se confirma con un clic. */
+  const [spokenChoice, setSpokenChoice] = useState<string | null>(null);
   const submit = useSubmitDialogueChoice(run.id);
 
   const continueRef = useRef<HTMLButtonElement>(null);
@@ -117,6 +121,7 @@ export function DialogueChat({
       focusChoicesNext.current = true;
     }
     setFeedback(null);
+    setSpokenChoice(null);
     submit.reset();
   };
 
@@ -196,31 +201,43 @@ export function DialogueChat({
               Elige tu respuesta
             </p>
             {choices.map((choice, index) => (
-              <button
-                key={choice.id}
-                type="button"
-                aria-keyshortcuts={String(index + 1)}
-                disabled={submit.isPending}
-                aria-busy={submit.isPending && lastChoice === choice.id}
-                onClick={() => choose(choice.id)}
-                className={`flex min-h-16 items-center gap-3 rounded-2xl border-2 px-4 py-3 text-left text-lg font-bold shadow-[0_4px_0_0_var(--border)] transition hover:-translate-y-0.5 hover:border-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary active:translate-y-0.5 active:shadow-none disabled:cursor-wait disabled:hover:translate-y-0 motion-reduce:transition-none motion-reduce:hover:translate-y-0 ${
-                  submit.isPending && lastChoice === choice.id
-                    ? 'border-primary bg-primary/15'
-                    : 'border-border bg-surface'
-                }`}
-              >
-                <kbd
-                  aria-hidden="true"
-                  className="grid size-8 shrink-0 place-items-center rounded-lg border-2 border-border bg-background font-sans text-sm text-muted"
+              <div key={choice.id} className="flex items-center gap-2">
+                <button
+                  type="button"
+                  aria-keyshortcuts={String(index + 1)}
+                  disabled={submit.isPending}
+                  aria-busy={submit.isPending && lastChoice === choice.id}
+                  onClick={() => choose(choice.id)}
+                  className={`flex min-h-16 min-w-0 flex-1 items-center gap-3 rounded-2xl border-2 px-4 py-3 text-left text-lg font-bold shadow-[0_4px_0_0_var(--border)] transition hover:-translate-y-0.5 hover:border-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary active:translate-y-0.5 active:shadow-none disabled:cursor-wait disabled:hover:translate-y-0 motion-reduce:transition-none motion-reduce:hover:translate-y-0 ${
+                    submit.isPending && lastChoice === choice.id
+                      ? 'border-primary bg-primary/15'
+                      : spokenChoice === choice.id
+                        ? 'border-primary bg-primary/15 ring-4 ring-primary/30'
+                        : 'border-border bg-surface'
+                  }`}
                 >
-                  {index + 1}
-                </kbd>
-                <span className="sr-only">Opción {index + 1}: </span>
-                <span lang="en" className="min-w-0 break-words">
-                  {choice.textEn}
-                </span>
-              </button>
+                  <kbd
+                    aria-hidden="true"
+                    className="grid size-8 shrink-0 place-items-center rounded-lg border-2 border-border bg-background font-sans text-sm text-muted"
+                  >
+                    {index + 1}
+                  </kbd>
+                  <span className="sr-only">Opción {index + 1}: </span>
+                  <span lang="en" className="min-w-0 break-words">
+                    {choice.textEn}
+                  </span>
+                  {spokenChoice === choice.id && <span className="sr-only"> (la que entendí)</span>}
+                </button>
+                {/* Fuera del botón de la opción: oírla no la elige. */}
+                <SpeakButton text={choice.textEn} size="sm" />
+              </div>
             ))}
+            <SayYourAnswer
+              key={node.nodeId}
+              choices={choices}
+              disabled={submit.isPending}
+              onMatch={setSpokenChoice}
+            />
             <p className="hidden text-sm text-muted sm:block">
               Consejo: elige con las teclas 1 a 3 y sigue con Enter.
             </p>

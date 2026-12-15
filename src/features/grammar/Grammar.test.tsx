@@ -7,6 +7,11 @@ import { dashboardResolver } from '@/test/fixtures/dashboard';
 import { createGrammarApi } from '@/test/fixtures/grammar';
 import { renderWithProviders } from '@/test/render';
 import { apiUrl, server } from '@/test/server';
+import {
+  installSpeechSynthesisMock,
+  uninstallSpeechSynthesisMock,
+  type SpeechSynthesisMock,
+} from '@/test/speech-mocks';
 
 const renderAt = (route: string) => renderWithProviders(null, { route, routes });
 
@@ -371,5 +376,28 @@ describe('gramática', () => {
     await user.click(within(nav).getByRole('link', { name: 'Gramática' }));
     expect(router.state.location.pathname).toBe('/grammar');
     expect(await screen.findByText('0 de 12 aprobadas')).toBeInTheDocument();
+  });
+});
+
+describe('gramática: 🔊', () => {
+  let tts: SpeechSynthesisMock;
+  beforeEach(() => {
+    localStorage.clear();
+    tts = installSpeechSynthesisMock();
+  });
+  afterEach(() => uninstallSpeechSynthesisMock());
+
+  it('cada ejemplo se puede oír, sin los marcadores; la práctica no lo trae', async () => {
+    setupApi();
+    const user = userEvent.setup();
+    renderAt('/grammar/verb-to-be');
+
+    await user.click(await screen.findByRole('button', { name: 'Escuchar: She is a developer.' }));
+    expect(tts.current?.text).toBe('She is a developer.');
+
+    // En los ejercicios oír la frase podría dar la respuesta: no hay 🔊.
+    await user.click(screen.getByRole('button', { name: 'Practicar' }));
+    await screen.findByRole('region', { name: 'Completa la frase' });
+    expect(screen.queryAllByRole('button', { name: /^Escuchar/ })).toHaveLength(0);
   });
 });

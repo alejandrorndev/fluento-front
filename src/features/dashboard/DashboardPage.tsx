@@ -4,12 +4,14 @@ import { DialoguesCard } from '@/features/dialogues/DialoguesCard';
 import { GrammarCard } from '@/features/grammar/GrammarCard';
 import { LevelBadge } from '@/features/profile/LevelBadge';
 import { LevelWelcome } from '@/features/profile/LevelWelcome';
+import { PronunciationCard } from '@/features/pronunciation/PronunciationCard';
 import { SurvivalCard } from '@/features/survival/SurvivalCard';
 import { Card } from '@/shared/ui/Card';
 import { ErrorState } from '@/shared/ui/ErrorState';
 import { Skeleton } from '@/shared/ui/Skeleton';
 import type { DashboardUserDto } from './api';
 import { GameCards } from './GameCards';
+import { ListeningCard } from './ListeningCard';
 import { useDashboard } from './queries';
 import { StoriesCard } from './StoriesCard';
 import { TodayCard } from './TodayCard';
@@ -63,6 +65,8 @@ export function DashboardPage() {
           <>
             <GameCards stats={stats} />
             <SurvivalCard />
+            <ListeningCard listening={dashboard.data.listening} />
+            <PronunciationCard pronunciation={dashboard.data.pronunciation} />
             <AchievementsCard summary={achievements} />
             <VocabularyProgress vocabulary={vocabulary} />
           </>

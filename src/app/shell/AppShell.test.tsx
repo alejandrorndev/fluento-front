@@ -19,7 +19,10 @@ function shellRoutes(navItems?: NavItem[]): RouteObject[] {
         { path: 'grammar', element: page('Gramática') },
         { path: 'dialogues', element: page('Diálogos') },
         { path: 'stories', element: page('Historias') },
+        { path: 'listening', element: page('Escuchar') },
+        { path: 'pronunciation', element: page('Pronunciar') },
         { path: 'achievements', element: page('Logros') },
+        { path: 'settings', element: page('Ajustes') },
         { path: 'status', element: page('Estado') },
       ],
     },
@@ -75,7 +78,10 @@ describe('AppShell', () => {
       '/grammar',
       '/dialogues',
       '/stories',
+      '/listening',
+      '/pronunciation',
       '/achievements',
+      '/settings',
     ]);
     // En el celular se ven "Palabras" y "Jugar", pero el nombre accesible sigue siendo el completo.
     expect(within(nav).getByRole('link', { name: 'Mi vocabulario' })).toHaveTextContent('Palabras');
@@ -191,8 +197,8 @@ describe('AppShell', () => {
     const nav = screen.getByRole('navigation', { name: 'Principal' });
 
     // El menú lateral las muestra todas; en el celular las cuatro últimas se ocultan con CSS.
-    expect(within(nav).getAllByRole('link')).toHaveLength(8);
-    for (const name of ['Gramática', 'Diálogos', 'Historias', 'Logros']) {
+    expect(within(nav).getAllByRole('link')).toHaveLength(NAV_ITEMS.length);
+    for (const name of ['Gramática', 'Diálogos', 'Historias', 'Escuchar', 'Pronunciar', 'Logros']) {
       expect(within(nav).getByRole('link', { name }).closest('li')).toHaveClass('max-sm:hidden');
     }
     expect(within(nav).getByRole('link', { name: 'Inicio' }).closest('li')).not.toHaveClass(
@@ -215,6 +221,11 @@ describe('AppShell', () => {
     expect(within(sections).getByRole('link', { name: 'Diálogos' })).toHaveAttribute(
       'href',
       '/dialogues',
+    );
+
+    expect(within(sections).getByRole('link', { name: 'Pronunciar' })).toHaveAttribute(
+      'href',
+      '/pronunciation',
     );
 
     await user.click(within(sections).getByRole('link', { name: 'Historias' }));

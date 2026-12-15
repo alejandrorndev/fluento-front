@@ -10,6 +10,11 @@ import {
 } from '@/test/fixtures/stories';
 import { renderWithProviders } from '@/test/render';
 import { server } from '@/test/server';
+import {
+  installSpeechSynthesisMock,
+  uninstallSpeechSynthesisMock,
+  type SpeechSynthesisMock,
+} from '@/test/speech-mocks';
 
 const SLUG = 'the-lost-laptop';
 const renderAt = (route: string) => renderWithProviders(null, { route, routes });
@@ -349,5 +354,43 @@ describe('historias: lectura', () => {
       await screen.findByRole('heading', { name: 'No encontramos esta historia' }),
     ).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Ver historias' })).toHaveAttribute('href', '/stories');
+  });
+});
+
+describe('historias: 🔊', () => {
+  let tts: SpeechSynthesisMock;
+  beforeEach(() => {
+    localStorage.clear();
+    tts = installSpeechSynthesisMock();
+  });
+  afterEach(() => uninstallSpeechSynthesisMock());
+
+  it('cada párrafo se oye sin marcadores y el glosario dice el término; la pregunta no trae 🔊', async () => {
+    const api = setupApi();
+    server.use(...createMyWordsApi().handlers);
+    const user = userEvent.setup();
+    renderAt(`/stories/${SLUG}`);
+    const group = await startReading(user);
+
+    // Las opciones de la pregunta no se pueden oír (darían pistas al elegir).
+    expect(within(group).queryAllByRole('button', { name: /^Escuchar/ })).toHaveLength(0);
+
+    await user.click(screen.getByRole('button', { name: 'Escuchar el párrafo 1' }));
+    expect(tts.current?.text).toBe(
+      'Ana gets on the train at 8 a.m. She has a big presentation today.',
+    );
+    expect(screen.getByRole('button', { name: 'Escuchar el párrafo 2' })).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'slides: ver traducción' }));
+    const popover = await screen.findByRole('dialog', { name: 'slides' });
+    await user.click(within(popover).getByRole('button', { name: 'Escuchar: slides' }));
+    expect(tts.current?.text).toBe('slides');
+    expect(screen.getByRole('dialog', { name: 'slides' })).toBeInTheDocument();
+    await user.keyboard('{Escape}');
+
+    // Con el foco fuera de la ventanita, las teclas 1–4 siguen respondiendo.
+    await user.click(screen.getByRole('button', { name: 'Escuchar el párrafo 1' }));
+    await user.keyboard('2');
+    await waitFor(() => expect(api.answersSent).toHaveLength(1));
   });
 });

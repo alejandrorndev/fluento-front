@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { ApiError } from '@/shared/api/api-error';
 import { Card } from '@/shared/ui/Card';
 import type { ChoiceExerciseDto } from './api';
-import { AnswerErrorAlert, HighlightedSentence, RetryBadge, WordTags } from './parts';
+import { AnswerErrorAlert, RetryBadge, SpokenSentence, SpokenTerm, WordTags } from './parts';
 import { useFocusOnMount } from './use-focus-on-mount';
 
 type ChoiceExerciseProps = {
@@ -59,13 +59,12 @@ export function ChoiceExercise({ exercise, submitting, error, onAnswer }: Choice
     >
       {exercise.isRetry && <RetryBadge />}
       <p className="font-bold text-muted">¿Qué significa?</p>
-      <h2 lang="en" className="text-4xl font-extrabold break-words text-foreground">
-        {exercise.word.term}
-      </h2>
+      {/* El término ya está a la vista y se responde en español: oírlo no regala la respuesta. */}
+      <SpokenTerm term={exercise.word.term} className="text-4xl" />
       <WordTags partOfSpeech={exercise.word.partOfSpeech} cefrLevel={exercise.word.cefrLevel} />
       {/* Las palabras propias pueden no tener ejemplo. */}
       {exercise.prompt.exampleEn && (
-        <HighlightedSentence sentence={exercise.prompt.exampleEn} term={exercise.word.term} />
+        <SpokenSentence sentence={exercise.prompt.exampleEn} term={exercise.word.term} />
       )}
 
       <div role="group" aria-label="Opciones" className="grid gap-3 sm:grid-cols-2">

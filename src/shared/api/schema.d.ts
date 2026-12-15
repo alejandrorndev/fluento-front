@@ -579,6 +579,183 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/listening/sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Empieza una sesión de Escuchar
+         * @description 10 ítems (6 `choose` y 4 `dictation`, mezclados) con las palabras que el usuario ya estudió (primero las de repaso) y, si faltan, palabras del seed de su nivel. Si había una sesión activa, la abandona sin puntos.
+         */
+        post: operations["ListeningController_start"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/listening/sessions/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Una sesión de Escuchar, para retomarla
+         * @description Los ítems con los mismos ids y, en los ya respondidos, su resultado.
+         */
+        get: operations["ListeningController_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/listening/sessions/{id}/answers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Responde un ítem
+         * @description `optionId` en un `choose` y `text` en un `dictation` (vacío si no lo entendió). Vale 5 (`choose`) u 8 (`dictation`, `almost` incluido) si es correcto; los puntos se suman al completar.
+         */
+        post: operations["ListeningController_answer"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/listening/sessions/{id}/complete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Completa la sesión
+         * @description Se puede en cualquier momento: los ítems sin responder cuentan como incorrectos. Suma los puntos de los ítems más 10 si la sesión es perfecta, y trae los logros nuevos. No toca la racha.
+         */
+        post: operations["ListeningController_complete"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/pronunciation/sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Empieza una sesión de Pronunciar
+         * @description 5 palabras y luego 3 frases de 3 a 8 palabras, del nivel del usuario (términos y ejemplos del vocabulario del seed, y líneas `best` de los diálogos); si falta contenido, se completa con el nivel inferior. La sesión activa anterior queda abandonada, sin puntos.
+         */
+        post: operations["PronunciationController_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/pronunciation/sessions/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Una sesión de Pronunciar, para retomarla */
+        get: operations["PronunciationController_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/pronunciation/sessions/{id}/attempts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Puntúa un intento de un ítem
+         * @description El back normaliza el objetivo y cada alternativa, las alinea por LCS y se queda con la de mayor puntaje (en empate, la primera). Hasta 3 intentos por ítem; cuenta el mejor.
+         */
+        post: operations["PronunciationController_attempt"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/pronunciation/sessions/{id}/items/{itemId}/skip": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * "No puedo hablar ahora": salta un ítem
+         * @description El ítem queda terminado y conserva su mejor intento, si lo hubo; después no admite intentos. Saltar dos veces no cambia nada.
+         */
+        post: operations["PronunciationController_skip"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/pronunciation/sessions/{id}/complete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Completa la sesión y suma los puntos
+         * @description Se puede en cualquier momento; los ítems sin intentos dan 0. Puntos por ítem según su mejor calidad: 5 por `excellent` y 2 por `good`. Tope de 100 puntos de Pronunciar por día local del usuario: se otorga `min(ganados, tope − otorgados hoy)`. No toca la racha.
+         */
+        post: operations["PronunciationController_complete"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/survival": {
         parameters: {
             query?: never;
@@ -886,7 +1063,7 @@ export interface components {
              * @example first-session
              * @enum {string}
              */
-            code: "first-session" | "words-10" | "words-50" | "words-100" | "words-250" | "mastered-10" | "mastered-50" | "streak-3" | "streak-7" | "streak-30" | "level-5" | "level-10" | "perfect-session" | "survival-10" | "survival-25" | "own-words-5" | "grammar-first" | "grammar-a1" | "grammar-all" | "topic-complete" | "dialogue-first" | "dialogue-perfect" | "dialogues-all" | "story-first" | "story-all-endings" | "stories-all";
+            code: "first-session" | "words-10" | "words-50" | "words-100" | "words-250" | "mastered-10" | "mastered-50" | "streak-3" | "streak-7" | "streak-30" | "level-5" | "level-10" | "perfect-session" | "survival-10" | "survival-25" | "own-words-5" | "grammar-first" | "grammar-a1" | "grammar-all" | "topic-complete" | "dialogue-first" | "dialogue-perfect" | "dialogues-all" | "story-first" | "story-all-endings" | "stories-all" | "listening-first" | "listening-perfect" | "dictation-50" | "pronunciation-first" | "pronunciation-excellent-50" | "pronunciation-sessions-10";
             /** @example Primer paso */
             name: string;
             /** @example Completa tu primera sesión de estudio. */
@@ -981,7 +1158,7 @@ export interface components {
              * @example first-session
              * @enum {string}
              */
-            code: "first-session" | "words-10" | "words-50" | "words-100" | "words-250" | "mastered-10" | "mastered-50" | "streak-3" | "streak-7" | "streak-30" | "level-5" | "level-10" | "perfect-session" | "survival-10" | "survival-25" | "own-words-5" | "grammar-first" | "grammar-a1" | "grammar-all" | "topic-complete" | "dialogue-first" | "dialogue-perfect" | "dialogues-all" | "story-first" | "story-all-endings" | "stories-all";
+            code: "first-session" | "words-10" | "words-50" | "words-100" | "words-250" | "mastered-10" | "mastered-50" | "streak-3" | "streak-7" | "streak-30" | "level-5" | "level-10" | "perfect-session" | "survival-10" | "survival-25" | "own-words-5" | "grammar-first" | "grammar-a1" | "grammar-all" | "topic-complete" | "dialogue-first" | "dialogue-perfect" | "dialogues-all" | "story-first" | "story-all-endings" | "stories-all" | "listening-first" | "listening-perfect" | "dictation-50" | "pronunciation-first" | "pronunciation-excellent-50" | "pronunciation-sessions-10";
             /** @example Primer paso */
             name: string;
             /** @example Completa tu primera sesión de estudio. */
@@ -1540,6 +1717,30 @@ export interface components {
             /** @description La primera historia recomendada (del nivel del usuario) sin ningún final, por `order`; si no hay, la que tenga menos finales descubiertos entre las que aún tienen finales por descubrir. null si los descubrió todos o si no hay historias. */
             next: components["schemas"]["DashboardStoryNextDto"] | null;
         };
+        DashboardListeningDto: {
+            /**
+             * @description Sesiones de Escuchar completadas.
+             * @example 3
+             */
+            sessionsCompleted: number;
+            /**
+             * @description Mejor puntaje (ítems correctos, 0–10) de una sesión completada; null si no hay.
+             * @example 9
+             */
+            bestScore: number | null;
+        };
+        DashboardPronunciationDto: {
+            /**
+             * @description Sesiones de Pronunciar completadas.
+             * @example 3
+             */
+            sessionsCompleted: number;
+            /**
+             * @description Ítems `excellent`, sumando las sesiones completadas.
+             * @example 17
+             */
+            excellentTotal: number;
+        };
         DashboardAchievementsDto: {
             /** @example 7 */
             unlocked: number;
@@ -1558,6 +1759,10 @@ export interface components {
             dialogues: components["schemas"]["DashboardDialoguesDto"];
             /** @description Historias: finales descubiertos y la siguiente para leer. */
             stories: components["schemas"]["DashboardStoriesDto"];
+            /** @description Escuchar: sesiones completadas y mejor puntaje. */
+            listening: components["schemas"]["DashboardListeningDto"];
+            /** @description Pronunciar: sesiones completadas e ítems excelentes. */
+            pronunciation: components["schemas"]["DashboardPronunciationDto"];
             /** @description Logros desbloqueados del catálogo. Solo lee: no evalúa ni desbloquea. */
             achievements: components["schemas"]["DashboardAchievementsDto"];
         };
@@ -2299,6 +2504,330 @@ export interface components {
             /** @description Puntos totales y nivel del usuario (con los puntos de la lectura sumados si terminó). */
             stats: components["schemas"]["AnswerStatsDto"];
             /** @description Logros que desbloqueó la lectura, en el orden del catálogo. Solo en el `decide` que llega a un final; vacío en los demás. */
+            newAchievements: components["schemas"]["AchievementDto"][];
+        };
+        ListeningOptionDto: {
+            /**
+             * Format: uuid
+             * @description Id opaco, propio de la sesión.
+             */
+            id: string;
+            /**
+             * @description Término en inglés.
+             * @example postpone
+             */
+            text: string;
+        };
+        ListeningAnswerResultDto: {
+            /** Format: uuid */
+            itemId: string;
+            /**
+             * @description Correcto; un `almost` también cuenta como correcto.
+             * @example true
+             */
+            correct: boolean;
+            /**
+             * @description Solo en un `dictation`: aceptado con pequeños errores (distancia de Levenshtein entre los textos normalizados, mayor que 0 y hasta `floor(largo del esperado / 6)`). Cuenta como correcto.
+             * @example false
+             */
+            almost: boolean;
+            /**
+             * @description Lo que se oía: el término (`choose`) o el texto del dictado (`dictation`).
+             * @example We had to postpone the meeting until Friday.
+             */
+            expected: string;
+            /**
+             * @description Lo que vale el ítem: 5 por `choose` correcto y 8 por `dictation` correcto; 0 si es incorrecto. Se suma al total al completar la sesión.
+             * @example 8
+             */
+            pointsAwarded: number;
+            /**
+             * @description Nota en español. Solo en un `almost`: "Casi: revisa la ortografía.".
+             * @example Casi: revisa la ortografía.
+             */
+            feedbackEs?: string;
+            /**
+             * Format: uuid
+             * @description La opción correcta en un `choose`; null en un `dictation`.
+             */
+            correctOptionId: string | null;
+            /**
+             * @description El término de la palabra.
+             * @example postpone
+             */
+            term: string;
+            /**
+             * @description Traducción del término.
+             * @example posponer
+             */
+            meaningEs: string;
+            /**
+             * Format: uuid
+             * @description La opción elegida (`choose`); null en un `dictation`.
+             */
+            optionId: string | null;
+            /** @description Lo que escribió el usuario (`dictation`, puede ser vacío); null en un `choose`. */
+            text: string | null;
+        };
+        ListeningItemDto: {
+            /** Format: uuid */
+            itemId: string;
+            /**
+             * @example choose
+             * @enum {string}
+             */
+            type: "choose" | "dictation";
+            /**
+             * @description Texto para el TTS; **no se muestra**. En un `choose` es el término; en un `dictation`, la frase de ejemplo si tiene 8 palabras o menos, si no el término.
+             * @example postpone
+             */
+            audioText: string;
+            /** @description 4 opciones barajadas en un `choose` (sin decir cuál es la correcta); vacío en un `dictation`. */
+            options: components["schemas"]["ListeningOptionDto"][];
+            /** @description El resultado si ya se respondió (para retomar); null si no. */
+            answer: components["schemas"]["ListeningAnswerResultDto"] | null;
+        };
+        ListeningSummaryDto: {
+            /**
+             * @description Ítems correctos (incluidos los `almost`; los no respondidos cuentan como incorrectos).
+             * @example 9
+             */
+            correct: number;
+            /** @example 10 */
+            total: number;
+            /** @example 6 */
+            chooseCorrect: number;
+            /** @example 6 */
+            chooseTotal: number;
+            /** @example 3 */
+            dictationCorrect: number;
+            /** @example 4 */
+            dictationTotal: number;
+            /**
+             * @description Dictados aceptados como `almost`.
+             * @example 1
+             */
+            almostCount: number;
+            /**
+             * @description Puntos de los ítems, sin el bono.
+             * @example 54
+             */
+            points: number;
+            /**
+             * @description Bono de 10 si la sesión es perfecta; 0 si no.
+             * @example 0
+             */
+            perfectBonus: number;
+            /**
+             * @description `points + perfectBonus`: lo que se sumó al total.
+             * @example 54
+             */
+            pointsAwarded: number;
+            /**
+             * @description Todos los ítems correctos (10/10).
+             * @example false
+             */
+            perfect: boolean;
+        };
+        ListeningSessionDto: {
+            /** Format: uuid */
+            id: string;
+            /**
+             * @example active
+             * @enum {string}
+             */
+            status: "active" | "completed" | "abandoned";
+            /** @description Los 10 ítems (6 `choose` y 4 `dictation`), en el orden de la sesión. */
+            items: components["schemas"]["ListeningItemDto"][];
+            /** @example 3 */
+            answeredCount: number;
+            /**
+             * @description Ítems correctos hasta ahora.
+             * @example 2
+             */
+            correctCount: number;
+            /** @example 10 */
+            total: number;
+            /** @description El cierre, si la sesión está completada; null si no. */
+            summary: components["schemas"]["ListeningSummaryDto"] | null;
+        };
+        SubmitListeningAnswerDto: {
+            /**
+             * Format: uuid
+             * @description El `id` del ítem que se responde.
+             */
+            itemId: string;
+            /**
+             * Format: uuid
+             * @description Ítem `choose`: el `id` de la opción elegida. Obligatorio en un `choose` y prohibido en un `dictation`.
+             */
+            optionId?: string;
+            /**
+             * @description Ítem `dictation`: lo que escribió el usuario. Obligatorio en un `dictation` y prohibido en un `choose`; vacío ("") si no lo entendió.
+             * @example We had to postpone the meeting until Friday.
+             */
+            text?: string;
+        };
+        ListeningCompleteResultDto: {
+            summary: components["schemas"]["ListeningSummaryDto"];
+            /** @description Puntos totales y nivel del usuario, con los de la sesión sumados. */
+            stats: components["schemas"]["AnswerStatsDto"];
+            /** @description Logros que desbloqueó esta acción, en el orden del catálogo. Vacío si ninguno. */
+            newAchievements: components["schemas"]["AchievementDto"][];
+        };
+        ScoredWordDto: {
+            /**
+             * @description La palabra del texto original del objetivo, con su puntuación pegada.
+             * @example tomorrow.
+             */
+            word: string;
+            /**
+             * @description Todos sus tokens normalizados se emparejaron.
+             * @example true
+             */
+            matched: boolean;
+        };
+        PronunciationItemDto: {
+            /**
+             * Format: uuid
+             * @description Id opaco, propio de la sesión.
+             */
+            itemId: string;
+            /**
+             * @example word
+             * @enum {string}
+             */
+            kind: "word" | "phrase";
+            /**
+             * @description Lo que se escucha y se dice, en inglés.
+             * @example luggage
+             */
+            textEn: string;
+            /**
+             * @description Significado (palabra) o traducción (ejemplo del vocabulario); null si no se conoce (líneas de diálogo).
+             * @example equipaje
+             */
+            textEs: string | null;
+            /**
+             * @description Intentos que quedan (3 por ítem); 0 si se saltó.
+             * @example 3
+             */
+            attemptsLeft: number;
+            /**
+             * @description Puntaje del mejor intento; null sin intentos.
+             * @example null
+             */
+            bestScore: number | null;
+            /**
+             * @description Calidad del mejor intento; null sin intentos. `excellent` con 0.9 o más, `good` con 0.6 o más, si no `retry`.
+             * @example null
+             * @enum {string|null}
+             */
+            bestQuality: "excellent" | "good" | "retry" | null;
+            /** @description Palabras coloreadas del mejor intento, para retomar; null sin intentos. */
+            bestWords: components["schemas"]["ScoredWordDto"][] | null;
+            /**
+             * @description "No puedo hablar ahora": el ítem quedó terminado (conserva su mejor intento, si lo hubo).
+             * @example false
+             */
+            skipped: boolean;
+        };
+        PronunciationSessionDto: {
+            /** Format: uuid */
+            id: string;
+            /**
+             * @example active
+             * @enum {string}
+             */
+            status: "active" | "completed" | "abandoned";
+            /** @description Hasta 5 palabras y luego 3 frases (8 con contenido suficiente). */
+            items: components["schemas"]["PronunciationItemDto"][];
+        };
+        CreatePronunciationAttemptDto: {
+            /**
+             * Format: uuid
+             * @description El `itemId` de un ítem de la sesión.
+             */
+            itemId: string;
+            /**
+             * @description Lo que reconoció el navegador: de 1 a 5 alternativas (la más probable primero), cada una de 1 a 200 caracteres y con algo de texto (no solo espacios).
+             * @example [
+             *       "I need to book a hotel room",
+             *       "I need to look a hotel room"
+             *     ]
+             */
+            alternatives: string[];
+        };
+        PronunciationAttemptResultDto: {
+            /** Format: uuid */
+            itemId: string;
+            /**
+             * @description Palabras del objetivo emparejadas / palabras del objetivo, con 2 decimales. De este intento (su mejor alternativa).
+             * @example 0.83
+             */
+            score: number;
+            /**
+             * @description Calidad de este intento. `excellent` con 0.9 o más, `good` con 0.6 o más, si no `retry`.
+             * @example good
+             * @enum {string}
+             */
+            quality: "excellent" | "good" | "retry";
+            /** @description Las palabras del objetivo en este intento. */
+            words: components["schemas"]["ScoredWordDto"][];
+            /**
+             * @description La alternativa ganadora tal como llegó ("Lo que entendí: …").
+             * @example could you tell me about your self
+             */
+            transcript: string;
+            /** @example 2 */
+            attemptsLeft: number;
+            /**
+             * @description Puntaje del mejor intento del ítem hasta ahora.
+             * @example 0.83
+             */
+            bestScore: number;
+            /**
+             * @description Calidad del mejor intento del ítem hasta ahora (la que cuenta).
+             * @example good
+             * @enum {string}
+             */
+            bestQuality: "excellent" | "good" | "retry";
+        };
+        PronunciationSummaryDto: {
+            /** @example 4 */
+            excellent: number;
+            /** @example 2 */
+            good: number;
+            /** @example 1 */
+            retry: number;
+            /**
+             * @description Ítems sin ningún intento (saltados o no). `excellent + good + retry + skipped` = ítems de la sesión; un ítem saltado con intentos cuenta por su mejor calidad.
+             * @example 1
+             */
+            skipped: number;
+            /**
+             * @description Puntos ganados antes del tope: 5 por `excellent` y 2 por `good`.
+             * @example 24
+             */
+            pointsEarned: number;
+            /**
+             * @description Puntos sumados al total: `min(pointsEarned, dailyPointsCap − otorgados hoy)`.
+             * @example 24
+             */
+            pointsAwarded: number;
+            /**
+             * @description Con esta sesión, los puntos de Pronunciar del día local llegaron al tope.
+             * @example false
+             */
+            capReached: boolean;
+            /** @example 100 */
+            dailyPointsCap: number;
+        };
+        PronunciationCompleteResultDto: {
+            summary: components["schemas"]["PronunciationSummaryDto"];
+            /** @description Puntos totales y nivel del usuario tras completar. */
+            stats: components["schemas"]["AnswerStatsDto"];
+            /** @description Logros que desbloqueó completar la sesión, en el orden del catálogo. Vacío si ninguno. */
             newAchievements: components["schemas"]["AchievementDto"][];
         };
         SurvivalStatusDto: {
@@ -3742,6 +4271,390 @@ export interface operations {
                 };
             };
             /** @description STORY_RUN_FINISHED: la lectura ya terminó (completada o abandonada). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    ListeningController_start: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListeningSessionDto"];
+                };
+            };
+            /** @description LISTENING_NOT_ENOUGH_WORDS: no hay 10 palabras para la sesión. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    ListeningController_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListeningSessionDto"];
+                };
+            };
+            /** @description VALIDATION_ERROR: `id` inválido. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description LISTENING_SESSION_NOT_FOUND: la sesión no existe o no es del usuario. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    ListeningController_answer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SubmitListeningAnswerDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListeningAnswerResultDto"];
+                };
+            };
+            /** @description VALIDATION_ERROR: datos inválidos, un `itemId` u `optionId` que no son de la sesión, o el campo que no corresponde al tipo del ítem. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description LISTENING_SESSION_NOT_FOUND: la sesión no existe o no es del usuario. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description LISTENING_ITEM_ALREADY_ANSWERED: el ítem ya se respondió. LISTENING_SESSION_FINISHED: la sesión ya terminó. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    ListeningController_complete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListeningCompleteResultDto"];
+                };
+            };
+            /** @description VALIDATION_ERROR: `id` inválido. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description LISTENING_SESSION_NOT_FOUND: la sesión no existe o no es del usuario. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description LISTENING_SESSION_FINISHED: la sesión ya terminó (completada o abandonada). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    PronunciationController_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PronunciationSessionDto"];
+                };
+            };
+            /** @description PRONUNCIATION_NO_CONTENT: no hay contenido para armar la sesión. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    PronunciationController_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PronunciationSessionDto"];
+                };
+            };
+            /** @description VALIDATION_ERROR: id inválido. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description PRONUNCIATION_SESSION_NOT_FOUND: la sesión no existe o no es del usuario. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    PronunciationController_attempt: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreatePronunciationAttemptDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PronunciationAttemptResultDto"];
+                };
+            };
+            /** @description VALIDATION_ERROR: `alternatives` vacías o inválidas (0 o más de 5, cadenas vacías o de más de 200 caracteres), o un `itemId` que no es de la sesión. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description PRONUNCIATION_SESSION_NOT_FOUND: la sesión no existe o no es del usuario. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description PRONUNCIATION_SESSION_FINISHED: la sesión ya terminó (completada o abandonada). PRONUNCIATION_NO_ATTEMPTS_LEFT: el ítem ya usó sus 3 intentos o se saltó. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    PronunciationController_skip: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                /** @description El `itemId` de un ítem. */
+                itemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PronunciationItemDto"];
+                };
+            };
+            /** @description VALIDATION_ERROR: ids inválidos o un `itemId` que no es un ítem de la sesión. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description PRONUNCIATION_SESSION_NOT_FOUND: la sesión no existe o no es del usuario. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description PRONUNCIATION_SESSION_FINISHED: la sesión ya terminó (completada o abandonada). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    PronunciationController_complete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PronunciationCompleteResultDto"];
+                };
+            };
+            /** @description VALIDATION_ERROR: id inválido. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description PRONUNCIATION_SESSION_NOT_FOUND: la sesión no existe o no es del usuario. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description PRONUNCIATION_SESSION_FINISHED: la sesión ya terminó (completada o abandonada). */
             409: {
                 headers: {
                     [name: string]: unknown;

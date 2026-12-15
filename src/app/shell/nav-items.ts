@@ -3,10 +3,13 @@ import {
   BookIcon,
   CardsIcon,
   ChatIcon,
+  GearIcon,
   GrammarIcon,
+  HeadphonesIcon,
   HeartIcon,
   HomeIcon,
   MedalIcon,
+  MicIcon,
   StoryBookIcon,
   type IconProps,
 } from './icons';
@@ -37,7 +40,11 @@ export const NAV_ITEMS: NavItem[] = [
   { to: '/grammar', label: 'Gramática', shortLabel: 'Gramática', icon: GrammarIcon },
   { to: '/dialogues', label: 'Diálogos', shortLabel: 'Diálogos', icon: ChatIcon },
   { to: '/stories', label: 'Historias', shortLabel: 'Historias', icon: StoryBookIcon },
+  { to: '/listening', label: 'Escuchar', shortLabel: 'Escuchar', icon: HeadphonesIcon },
+  { to: '/pronunciation', label: 'Pronunciar', shortLabel: 'Pronunciar', icon: MicIcon },
   { to: '/achievements', label: 'Logros', shortLabel: 'Logros', icon: MedalIcon },
+  // Siempre la última.
+  { to: '/settings', label: 'Ajustes', shortLabel: 'Ajustes', icon: GearIcon },
 ];
 
 /** Pestañas fijas en la barra inferior del celular; la quinta es siempre "Más". */

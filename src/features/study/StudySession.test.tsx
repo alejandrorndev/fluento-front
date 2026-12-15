@@ -7,6 +7,11 @@ import { createStudyApi, EXTRA_SESSION_ID, SESSION_ID } from '@/test/fixtures/st
 import { fixtureTopics } from '@/test/fixtures/vocabulary';
 import { renderWithProviders } from '@/test/render';
 import { apiUrl, server } from '@/test/server';
+import {
+  installSpeechSynthesisMock,
+  uninstallSpeechSynthesisMock,
+  type SpeechSynthesisMock,
+} from '@/test/speech-mocks';
 import { StudySessionPage } from './StudySessionPage';
 import { StudyStartPage } from './StudyStartPage';
 
@@ -509,5 +514,60 @@ describe('invalidación tras estudiar', () => {
     await waitFor(() =>
       expect(queryClient.getQueryData(dashboardQueryKey)).not.toEqual({ cached: true }),
     );
+  });
+});
+
+describe('🔊 en la sesión de estudio', () => {
+  let tts: SpeechSynthesisMock;
+  beforeEach(() => {
+    localStorage.clear();
+    tts = installSpeechSynthesisMock();
+  });
+  afterEach(() => uninstallSpeechSynthesisMock());
+
+  const speakButtons = () => screen.queryAllByRole('button', { name: /^Escuchar/ });
+
+  it('dice el término y el ejemplo; en Escribir solo aparece después de responder', async () => {
+    setupApi();
+    const user = userEvent.setup();
+    renderAt(`/study/${SESSION_ID}`);
+
+    // Presentación: el término y su ejemplo.
+    const presentation = await screen.findByRole('region', { name: 'Palabra nueva' });
+    await user.click(within(presentation).getByRole('button', { name: 'Escuchar: postpone' }));
+    expect(tts.current?.text).toBe('postpone');
+    await user.click(
+      within(presentation).getByRole('button', {
+        name: 'Escuchar: We had to postpone the meeting.',
+      }),
+    );
+    expect(tts.current?.text).toBe('We had to postpone the meeting.');
+    await user.click(screen.getByRole('button', { name: '¡Entendido!' }));
+
+    // Opción múltiple: el término está a la vista y se responde en español; oírlo no responde.
+    const choice = screen.getByRole('region', { name: 'Elige el significado' });
+    await user.click(within(choice).getByRole('button', { name: 'Escuchar: postpone' }));
+    expect(tts.current?.text).toBe('postpone');
+    expect(screen.queryByRole('region', { name: 'Corrección' })).not.toBeInTheDocument();
+    await user.click(option(/posponer/));
+    await feedback();
+    await user.click(screen.getByRole('button', { name: 'Continuar' }));
+
+    // Con el foco en el 🔊, las teclas 1–4 siguen respondiendo.
+    await user.click(screen.getByRole('button', { name: 'Escuchar: agenda' }));
+    await user.keyboard('2');
+    await feedback();
+    await user.click(screen.getByRole('button', { name: 'Continuar' }));
+
+    // Escribir: la respuesta es el término en inglés; no hay 🔊 hasta responder.
+    expect(screen.getByRole('textbox', { name: 'Palabra que falta' })).toBeInTheDocument();
+    expect(speakButtons()).toHaveLength(0);
+    await user.keyboard('dedline{Enter}');
+    const result = await feedback();
+    await user.click(within(result).getByRole('button', { name: 'Escuchar: deadline' }));
+    expect(tts.current?.text).toBe('deadline');
+    expect(
+      within(result).getByRole('button', { name: 'Escuchar: The deadline is on Friday.' }),
+    ).toBeInTheDocument();
   });
 });

@@ -1,4 +1,5 @@
 import { formatCalendarDate, todayCalendarDate } from '@/shared/lib/dates';
+import { SpeakButton } from '@/shared/speech/SpeakButton';
 import { Button } from '@/shared/ui/Button';
 import type { PartOfSpeech, WordDto, WordProgressDto } from './api';
 import { highlightTerm } from './highlight';
@@ -37,13 +38,16 @@ export function WordCard({ word, onEdit, onDelete }: WordCardProps) {
       <span aria-hidden="true" className={`absolute inset-x-0 top-0 h-1.5 ${level.stripe}`} />
 
       <div className="flex items-start justify-between gap-3">
-        <h2
-          id={`word-${word.id}`}
-          lang="en"
-          className="min-w-0 text-2xl leading-tight font-extrabold break-words text-foreground"
-        >
-          {word.term}
-        </h2>
+        <div className="flex min-w-0 items-center gap-2">
+          <h2
+            id={`word-${word.id}`}
+            lang="en"
+            className="min-w-0 text-2xl leading-tight font-extrabold break-words text-foreground"
+          >
+            {word.term}
+          </h2>
+          <SpeakButton text={word.term} size="sm" />
+        </div>
         <span
           className={`shrink-0 rounded-xl px-2.5 py-1 text-sm font-extrabold text-on-primary shadow-[0_2px_0_0_rgb(0_0_0/0.2)] ${level.badge}`}
         >
