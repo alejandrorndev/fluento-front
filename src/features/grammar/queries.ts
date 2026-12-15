@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useAchievementsReceived } from '@/features/achievements/queries';
 import { invalidateDashboard } from '@/features/dashboard/queries';
 import { invalidateStats } from '@/features/gamification/queries';
 import type { ApiError } from '@/shared/api/api-error';
@@ -49,17 +50,20 @@ type SubmitVariables = { attemptId: string; body: SubmitGrammarAttemptBody };
 
 /**
  * Envía las respuestas. Al corregir cambian los puntos (cabecera y panel), el estado y el mejor
- * puntaje de las lecciones y, si se aprobó, la siguiente queda desbloqueada.
+ * puntaje de las lecciones y, si se aprobó, la siguiente queda desbloqueada. Los logros ganados
+ * (`newAchievements`) se avisan con un toast.
  */
 export function useSubmitGrammarAttempt() {
   const queryClient = useQueryClient();
+  const achievementsReceived = useAchievementsReceived();
   return useMutation<GrammarAttemptResultDto, ApiError, SubmitVariables>({
     mutationFn: ({ attemptId, body }) => submitGrammarAttempt(attemptId, body),
-    onSuccess: () => {
+    onSuccess: (result) => {
       void invalidateStats(queryClient);
       void invalidateDashboard(queryClient);
       void queryClient.invalidateQueries({ queryKey: grammarLessonsQueryKey });
       void queryClient.invalidateQueries({ queryKey: ['grammar-lesson'] });
+      achievementsReceived(result.newAchievements ?? []);
     },
   });
 }

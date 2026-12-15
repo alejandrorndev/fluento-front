@@ -1,4 +1,5 @@
 import { http, HttpResponse } from 'msw';
+import type { AchievementDto } from '@/features/achievements/api';
 import type {
   AnswerResultDto,
   CreateStudySessionBody,
@@ -160,6 +161,8 @@ type StudyApiOptions = {
   exhaustedTopicIds?: string[];
   /** El ejercicio `write` es de una palabra propia sin ejemplo (corte 7). */
   writeWithoutExample?: boolean;
+  /** Logros que desbloquea completar la sesión (`newAchievements`, corte 9). */
+  newAchievements?: AchievementDto[];
 };
 
 const newSession = (
@@ -189,6 +192,7 @@ export function createStudyApi(
     unseenWords = 215,
     exhaustedTopicIds = [],
     writeWithoutExample = false,
+    newAchievements = [],
   }: StudyApiOptions = {},
 ) {
   const user: UserGameState = { ...defaultGameState, ...game };
@@ -336,6 +340,8 @@ export function createStudyApi(
       if (session.exercises.some((e) => !e.answered)) {
         return errorBody(409, 'SESSION_NOT_FINISHED', 'Aún quedan ejercicios.');
       }
+      // Los logros solo vienen en el cierre que los desbloquea, no al repetirlo.
+      const unlocked = session.status === 'open' ? newAchievements : [];
       if (session.status === 'open') {
         session = {
           ...session,
@@ -344,7 +350,7 @@ export function createStudyApi(
           summary: summary(),
         };
       }
-      return HttpResponse.json({ summary: session.summary });
+      return HttpResponse.json({ summary: session.summary, newAchievements: unlocked });
     }),
     http.get(apiUrl('/me/stats'), () => HttpResponse.json(toStats(user))),
     http.get(apiUrl('/dashboard'), () => {

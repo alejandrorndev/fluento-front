@@ -1,7 +1,8 @@
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http } from 'msw';
 import { routes } from '@/app/routes';
+import { achievement } from '@/test/fixtures/achievements';
 import { dashboardResolver } from '@/test/fixtures/dashboard';
 import { createGrammarApi } from '@/test/fixtures/grammar';
 import { renderWithProviders } from '@/test/render';
@@ -169,12 +170,12 @@ describe('gramática', () => {
 
     await user.click(await screen.findByRole('button', { name: 'Practicar' }));
     await screen.findByRole('region', { name: 'Completa la frase' });
-    await user.keyboard('1'); // elige "am" y el foco pasa a "Siguiente"
-    expect(screen.getByRole('button', { name: 'Siguiente' })).toHaveFocus();
+    await user.keyboard('1'); // elige "am" y el foco pasa a "Siguiente" (en el próximo frame)
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Siguiente' })).toHaveFocus());
     await user.keyboard('{Enter}');
 
     const order = await screen.findByRole('region', { name: 'Ordena la frase' });
-    expect(order).toHaveFocus();
+    await waitFor(() => expect(order).toHaveFocus());
     const pool = within(order).getByRole('group', { name: 'Palabras disponibles' });
     const sentence = within(order).getByRole('group', { name: 'Tu frase' });
     const live = () => within(order).getByText(/^Tu frase/);
@@ -189,19 +190,20 @@ describe('gramática', () => {
     await user.keyboard('{Enter}');
     expect(sentence).toHaveTextContent('she');
     // El foco se queda en la reserva (la ficha vecina) para seguir eligiendo.
-    expect(within(pool).getByRole('button', { name: 'is' })).toHaveFocus();
+    await waitFor(() => expect(within(pool).getByRole('button', { name: 'is' })).toHaveFocus());
     await user.keyboard('{Enter}');
-    expect(within(pool).getByRole('button', { name: 'tired' })).toHaveFocus();
+    await waitFor(() => expect(within(pool).getByRole('button', { name: 'tired' })).toHaveFocus());
     await user.keyboard(' ');
     expect(live()).toHaveTextContent('Tu frase: she is tired');
 
     // La reserva quedó vacía: el foco pasa a "Terminar y ver resultado".
     const finish = within(order).getByRole('button', { name: 'Terminar y ver resultado' });
     expect(finish).toBeEnabled();
-    expect(finish).toHaveFocus();
+    await waitFor(() => expect(finish).toHaveFocus());
     await user.keyboard('{Enter}');
 
-    expect(await screen.findByRole('heading', { name: '¡Lección aprobada!' })).toHaveFocus();
+    const heading = await screen.findByRole('heading', { name: '¡Lección aprobada!' });
+    await waitFor(() => expect(heading).toHaveFocus());
     expect(api.submitted[0]?.answers[1]).toEqual({
       exerciseId: 'g2',
       wordIds: ['g2-c', 'g2-b', 'g2-a'],
@@ -246,6 +248,53 @@ describe('gramática', () => {
     expect(await screen.findByRole('region', { name: 'Completa la frase' })).toBeInTheDocument();
     expect(screen.getByText('1 de 2')).toBeInTheDocument();
     expect(api.started()).toBe(2);
+  });
+
+  it('el resultado avisa los logros ganados y muestra sus tarjetas', async () => {
+    setupApi({ newAchievements: [achievement('grammar-first')] });
+    const user = userEvent.setup();
+    const { queryClient } = renderAt('/grammar/verb-to-be');
+    const invalidate = jest.spyOn(queryClient, 'invalidateQueries');
+
+    const order = await answerChoice(user, '1');
+    const pool = within(order).getByRole('group', { name: 'Palabras disponibles' });
+    for (const word of ['she', 'is', 'tired']) {
+      await user.click(within(pool).getByRole('button', { name: word }));
+    }
+    await user.click(within(order).getByRole('button', { name: 'Terminar y ver resultado' }));
+
+    expect(await screen.findByRole('heading', { name: '¡Lección aprobada!' })).toBeInTheDocument();
+    // Bajo el h2 del resultado, el título de los logros es un h3.
+    expect(screen.getByRole('heading', { level: 3, name: '¡Logro desbloqueado!' })).toBeVisible();
+    const cards = screen.getByRole('region', { name: '¡Logro desbloqueado!' });
+    expect(within(cards).getByText('Gramático I')).toBeInTheDocument();
+    expect(within(cards).getByText('Aprueba tu primera lección de gramática.')).toBeInTheDocument();
+    const toasts = screen.getByRole('region', { name: 'Avisos' });
+    expect(within(toasts).getByRole('status')).toHaveTextContent(
+      /¡Logro desbloqueado!\s*Gramático I/,
+    );
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ['achievements'] });
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ['dashboard'] });
+  });
+
+  it('sin logros nuevos el resultado no muestra tarjetas ni avisos', async () => {
+    setupApi();
+    const user = userEvent.setup();
+    renderAt('/grammar/verb-to-be');
+
+    const order = await answerChoice(user, '2');
+    const pool = within(order).getByRole('group', { name: 'Palabras disponibles' });
+    for (const word of ['she', 'is', 'tired']) {
+      await user.click(within(pool).getByRole('button', { name: word }));
+    }
+    await user.click(within(order).getByRole('button', { name: 'Terminar y ver resultado' }));
+
+    expect(await screen.findByRole('heading', { name: 'Aún no la apruebas' })).toBeInTheDocument();
+    expect(
+      screen.queryByRole('region', { name: /Logros? desbloqueados?/ }),
+    ).not.toBeInTheDocument();
+    const toasts = screen.getByRole('region', { name: 'Avisos' });
+    expect(within(toasts).queryByRole('status')).not.toBeInTheDocument();
   });
 
   it('una lección que no existe muestra el aviso', async () => {

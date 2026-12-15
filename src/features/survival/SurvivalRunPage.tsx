@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useParams } from 'react-router';
+import type { AchievementDto } from '@/features/achievements/api';
 import { ChoiceExercise } from '@/features/study/ChoiceExercise';
 import { WriteExercise } from '@/features/study/WriteExercise';
 import { ButtonLink } from '@/shared/ui/ButtonLink';
@@ -66,10 +67,12 @@ function RunView({ run, reload }: RunViewProps) {
   /** Corrección en pantalla; se mantiene aunque la respuesta haya terminado la partida. */
   const [feedback, setFeedback] = useState<Feedback | null>(null);
   const [newRecord, setNewRecord] = useState(false);
+  /** Logros de la respuesta o el abandono que terminó la partida, para el final. */
+  const [newAchievements, setNewAchievements] = useState<AchievementDto[]>([]);
   const [confirming, setConfirming] = useState(false);
 
   if (run.status === 'finished' && !feedback) {
-    return <SurvivalEnd run={run} isNewRecord={newRecord} />;
+    return <SurvivalEnd run={run} isNewRecord={newRecord} newAchievements={newAchievements} />;
   }
 
   const submit = (exercise: SurvivalExerciseDto, value: string) => {
@@ -79,6 +82,7 @@ function RunView({ run, reload }: RunViewProps) {
         onSuccess: (result) => {
           setFeedback({ exercise, answerGiven: value, result });
           if (result.isNewRecord) setNewRecord(true);
+          if (result.finished) setNewAchievements(result.newAchievements ?? []);
         },
         onError: (error) => {
           if (!reloadCodes.includes(error.code)) return;
@@ -102,6 +106,7 @@ function RunView({ run, reload }: RunViewProps) {
     abandon.mutate(undefined, {
       onSuccess: (after) => {
         setNewRecord(isNewRecord(run, after));
+        setNewAchievements(after.newAchievements ?? []);
         setFeedback(null);
         setConfirming(false);
       },

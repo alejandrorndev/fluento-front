@@ -1,4 +1,5 @@
 import { http, HttpResponse } from 'msw';
+import type { AchievementDto } from '@/features/achievements/api';
 import type {
   GrammarAttemptDto,
   GrammarAttemptResultDto,
@@ -69,10 +70,16 @@ type GrammarApiOptions = {
   passed?: number;
   /** El envío responde 409 `GRAMMAR_ATTEMPT_SUBMITTED` (el intento ya se envió en otra pestaña). */
   alreadySubmitted?: boolean;
+  /** Logros que desbloquea enviar el intento (`newAchievements`, corte 9). */
+  newAchievements?: AchievementDto[];
 };
 
 /** Imitación con estado: lección 1 abierta; aprobar (2/2) desbloquea la 2. */
-export function createGrammarApi({ passed = 0, alreadySubmitted = false }: GrammarApiOptions = {}) {
+export function createGrammarApi({
+  passed = 0,
+  alreadySubmitted = false,
+  newAchievements = [],
+}: GrammarApiOptions = {}) {
   let totalPoints = 420;
   let started = 0;
   const best = new Map<string, number>();
@@ -177,6 +184,7 @@ export function createGrammarApi({ passed = 0, alreadySubmitted = false }: Gramm
           },
         ],
         stats: { totalPoints, gameLevel: 3 },
+        newAchievements,
       };
       return HttpResponse.json(result);
     }),

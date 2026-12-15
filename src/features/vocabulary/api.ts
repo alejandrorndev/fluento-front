@@ -18,6 +18,8 @@ export type MyWordsQuery = NonNullable<paths['/api/v1/my-words']['get']['paramet
 /** Filtro por caja: `1`–`5`, o `new` para las palabras sin empezar. */
 export type BoxFilter = NonNullable<WordsQuery['box']>;
 export type CreateMyWordBody = Schemas['CreateMyWordDto'];
+/** `POST /my-words`: la palabra creada y los logros que ganó (corte 9). */
+export type CreatedMyWordDto = Schemas['CreatedMyWordDto'];
 /** Solo cambian los campos enviados; `null` en un ejemplo lo borra. */
 export type UpdateMyWordBody = Schemas['UpdateMyWordDto'];
 
@@ -45,7 +47,7 @@ export function fetchMyWords(query: MyWordsQuery): Promise<WordsPageDto> {
   return request(() => apiClient.GET('/api/v1/my-words', { params: { query } }));
 }
 
-export function createMyWord(body: CreateMyWordBody): Promise<WordDto> {
+export function createMyWord(body: CreateMyWordBody): Promise<CreatedMyWordDto> {
   return request(() => apiClient.POST('/api/v1/my-words', { body }));
 }
 

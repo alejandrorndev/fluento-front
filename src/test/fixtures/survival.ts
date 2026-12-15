@@ -1,4 +1,5 @@
 import { http, HttpResponse } from 'msw';
+import type { AchievementDto } from '@/features/achievements/api';
 import type {
   SurvivalAnswerBody,
   SurvivalAnswerResultDto,
@@ -90,6 +91,8 @@ type SurvivalApiOptions = Partial<Omit<SurvivalStatusDto, 'openRunId'>> & {
   openRun?: boolean;
   /** Palabras de la partida, en orden; por defecto `survivalWords`. */
   words?: PoolWord[];
+  /** Logros que desbloquea terminar la partida (`newAchievements`, corte 9). */
+  newAchievements?: AchievementDto[];
 };
 
 /**
@@ -100,6 +103,7 @@ export function createSurvivalApi({
   maxLives = 5,
   openRun = false,
   words = survivalWords,
+  newAchievements = [],
   ...statusOverrides
 }: SurvivalApiOptions = {}) {
   const status: SurvivalStatusDto = { ...defaultSurvivalStatus, ...statusOverrides };
@@ -182,6 +186,7 @@ export function createSurvivalApi({
       pointsAwarded: run.pointsAwarded,
       isNewRecord,
       nextExercise: run.exercise,
+      newAchievements: run.status === 'finished' ? newAchievements : [],
     };
   }
 
@@ -220,7 +225,7 @@ export function createSurvivalApi({
         return errorBody(409, 'SURVIVAL_RUN_FINISHED', 'La partida ya terminó.');
       }
       finish('abandoned');
-      return HttpResponse.json(run);
+      return HttpResponse.json({ ...run, newAchievements });
     }),
   ];
 

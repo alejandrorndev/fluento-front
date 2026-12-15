@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { AchievementsCard } from '@/features/achievements/AchievementsCard';
 import { GrammarCard } from '@/features/grammar/GrammarCard';
 import { LevelBadge } from '@/features/profile/LevelBadge';
 import { LevelWelcome } from '@/features/profile/LevelWelcome';
@@ -18,7 +19,8 @@ import { VocabularyProgress } from './VocabularyProgress';
  *
  * Diseño por ancho del contenido (consultas de contenedor, no de pantalla, porque el menú lateral
  * se come parte del ancho): una columna; con ≥ 672 px, "Hoy" a la izquierda (3/5, y 2/3 desde
- * 1024 px) con "Gramática" debajo, y a la derecha racha, puntos, nivel, Supervivencia y vocabulario.
+ * 1024 px) con "Gramática" debajo, y a la derecha racha, puntos, nivel, Supervivencia, logros y
+ * vocabulario.
  */
 export function DashboardPage() {
   const dashboard = useDashboard();
@@ -35,6 +37,7 @@ export function DashboardPage() {
   }
 
   const { user, stats, today, vocabulary, grammar } = dashboard.data;
+  const { achievements } = dashboard.data;
   return (
     <section className="@container flex flex-col gap-6">
       <Greeting user={user} />
@@ -54,6 +57,7 @@ export function DashboardPage() {
           <>
             <GameCards stats={stats} />
             <SurvivalCard />
+            <AchievementsCard summary={achievements} />
             <VocabularyProgress vocabulary={vocabulary} />
           </>
         }

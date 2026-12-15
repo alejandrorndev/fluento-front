@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router';
+import { useAchievementsReceived } from '@/features/achievements/queries';
 import { invalidateDashboard } from '@/features/dashboard/queries';
 import { invalidateStats } from '@/features/gamification/queries';
 import type { ApiError } from '@/shared/api/api-error';
@@ -10,6 +11,7 @@ import {
   startSurvivalRun,
   submitSurvivalAnswer,
   SurvivalErrorCode,
+  type SurvivalAbandonResultDto,
   type SurvivalAnswerBody,
   type SurvivalAnswerResultDto,
   type SurvivalRunDto,
@@ -73,8 +75,10 @@ export function useStartSurvivalRun() {
   });
 }
 
+/** La respuesta que termina la partida puede traer logros (`newAchievements`): se avisan con un toast. */
 export function useSubmitSurvivalAnswer(runId: string) {
   const queryClient = useQueryClient();
+  const achievementsReceived = useAchievementsReceived();
   return useMutation<SurvivalAnswerResultDto, ApiError, SurvivalAnswerBody>({
     mutationFn: (body) => submitSurvivalAnswer(runId, body),
     onSuccess: (result) => {
@@ -82,17 +86,21 @@ export function useSubmitSurvivalAnswer(runId: string) {
         run ? applySurvivalAnswer(run, result) : run,
       );
       if (result.finished) invalidateAfterRun(queryClient);
+      achievementsReceived(result.newAchievements ?? []);
     },
   });
 }
 
+/** Terminar la partida a mano también evalúa logros: se avisan con un toast. */
 export function useAbandonSurvivalRun(runId: string) {
   const queryClient = useQueryClient();
-  return useMutation<SurvivalRunDto, ApiError, void>({
+  const achievementsReceived = useAchievementsReceived();
+  return useMutation<SurvivalAbandonResultDto, ApiError, void>({
     mutationFn: () => abandonSurvivalRun(runId),
-    onSuccess: (run) => {
-      queryClient.setQueryData(survivalRunQueryKey(runId), run);
+    onSuccess: ({ newAchievements = [], ...run }) => {
+      queryClient.setQueryData<SurvivalRunDto>(survivalRunQueryKey(runId), run);
       invalidateAfterRun(queryClient);
+      achievementsReceived(newAchievements);
     },
   });
 }

@@ -5,7 +5,10 @@ import type { components } from '@/shared/api/schema';
 
 type Schemas = components['schemas'];
 
-export type SessionSummaryDto = Schemas['SessionSummaryDto'];
+/** Lleva los logros de la sesión: el cierre los guarda aquí para el resumen (corte 9). */
+export type SessionSummaryDto = Schemas['SessionSummaryDto'] & {
+  newAchievements?: CompleteSessionDto['newAchievements'];
+};
 export type StudySessionDto = Schemas['StudySessionDto'];
 export type SessionProgressDto = Schemas['SessionProgressDto'];
 export type ChoiceExerciseDto = Schemas['ChoiceExerciseDto'];

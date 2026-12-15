@@ -36,6 +36,7 @@ const result = (overrides: Partial<SurvivalAnswerResultDto>): SurvivalAnswerResu
   pointsAwarded: 0,
   isNewRecord: false,
   nextExercise: exercise('ex-2'),
+  newAchievements: [],
   ...overrides,
 });
 

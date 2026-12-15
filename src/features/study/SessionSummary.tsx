@@ -1,3 +1,4 @@
+import { NewAchievements } from '@/features/achievements/NewAchievements';
 import { useDashboard } from '@/features/dashboard/queries';
 import { useStats } from '@/features/gamification/queries';
 import { useTopics } from '@/features/vocabulary/queries';
@@ -18,7 +19,10 @@ type SessionSummaryProps = {
   topicId: string | null;
 };
 
-/** Resumen de una sesión completada: puntos (con el bono del día), racha, nivel y palabras falladas. */
+/**
+ * Resumen de una sesión completada: puntos (con el bono del día), logros ganados, racha, nivel y
+ * palabras falladas.
+ */
 export function SessionSummary({ summary, topicId }: SessionSummaryProps) {
   const userStats = useStats();
   // Recién invalidada (al completar) se espera a la versión nueva.
@@ -42,6 +46,8 @@ export function SessionSummary({ summary, topicId }: SessionSummaryProps) {
       </Card>
 
       {leveledUp && <LevelUpCard level={summary.levelAfter} />}
+
+      <NewAchievements achievements={summary.newAchievements ?? []} />
 
       <dl className="grid grid-cols-2 gap-3 @xl:grid-cols-4">
         {stats.map((stat) => (

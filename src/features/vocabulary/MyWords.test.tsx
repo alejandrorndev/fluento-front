@@ -1,6 +1,7 @@
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
+import { achievement } from '@/test/fixtures/achievements';
 import { createMyWordsApi, MY_WORDS_TOPIC, ownWord } from '@/test/fixtures/my-words';
 import { fixtureTopics } from '@/test/fixtures/vocabulary';
 import { renderWithProviders } from '@/test/render';
@@ -107,6 +108,45 @@ describe('palabras propias en "Mi vocabulario"', () => {
     expect(
       within(catalog).queryByRole('button', { name: /Editar|Borrar/ }),
     ).not.toBeInTheDocument();
+  });
+
+  it('agregar una palabra que desbloquea un logro lo avisa y pone al día logros y panel', async () => {
+    setupApi({ initial: [kickoff, onboarding], newAchievements: [achievement('own-words-5')] });
+    const user = userEvent.setup();
+    const { queryClient } = renderPage();
+    await screen.findByText('28 palabras');
+    const invalidate = jest.spyOn(queryClient, 'invalidateQueries');
+
+    const form = await openAddDialog(user);
+    await fill(user, field('Palabra en inglés'), 'deadline');
+    await fill(user, field('Significado en español'), 'fecha límite');
+    await user.selectOptions(field('Tipo de palabra'), 'Sustantivo');
+    await user.click(within(form).getByRole('button', { name: 'Agregar palabra' }));
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    const toasts = screen.getByRole('region', { name: 'Avisos' });
+    expect(within(toasts).getByRole('status')).toHaveTextContent(
+      /¡Logro desbloqueado!\s*Mi diccionario/,
+    );
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ['achievements'] });
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ['dashboard'] });
+  });
+
+  it('agregar una palabra sin logros nuevos no muestra avisos', async () => {
+    setupApi();
+    const user = userEvent.setup();
+    renderPage();
+    await screen.findByText('26 palabras');
+
+    const form = await openAddDialog(user);
+    await fill(user, field('Palabra en inglés'), 'deadline');
+    await fill(user, field('Significado en español'), 'fecha límite');
+    await user.selectOptions(field('Tipo de palabra'), 'Sustantivo');
+    await user.click(within(form).getByRole('button', { name: 'Agregar palabra' }));
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    const toasts = screen.getByRole('region', { name: 'Avisos' });
+    expect(within(toasts).queryByRole('status')).not.toBeInTheDocument();
   });
 
   it('el duplicado se marca en la palabra y el límite como aviso del formulario', async () => {

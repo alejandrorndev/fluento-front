@@ -1,5 +1,6 @@
 import { http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
+import { achievementsResolver } from './fixtures/achievements';
 import { dashboardResolver } from './fixtures/dashboard';
 import { statsResolver } from './fixtures/gamification';
 import { survivalStatusResolver } from './fixtures/survival-status';
@@ -18,6 +19,7 @@ export const handlers = [
   http.get(apiUrl('/me/stats'), statsResolver()),
   http.get(apiUrl('/dashboard'), dashboardResolver()),
   http.get(apiUrl('/survival'), survivalStatusResolver()),
+  http.get(apiUrl('/achievements'), achievementsResolver()),
 ];
 
 export const server = setupServer(...handlers);

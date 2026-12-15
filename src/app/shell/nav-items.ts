@@ -1,5 +1,13 @@
 import type { ComponentType } from 'react';
-import { BookIcon, CardsIcon, GrammarIcon, HeartIcon, HomeIcon, type IconProps } from './icons';
+import {
+  BookIcon,
+  CardsIcon,
+  GrammarIcon,
+  HeartIcon,
+  HomeIcon,
+  MedalIcon,
+  type IconProps,
+} from './icons';
 
 export type NavItem = {
   /** Ruta de la sección. */
@@ -23,8 +31,9 @@ export const NAV_ITEMS: NavItem[] = [
   { to: '/study', label: 'Estudiar', shortLabel: 'Estudiar', icon: BookIcon },
   { to: '/vocabulary', label: 'Mi vocabulario', shortLabel: 'Palabras', icon: CardsIcon },
   { to: '/survival', label: 'Supervivencia', shortLabel: 'Jugar', icon: HeartIcon },
-  // Quinta sección: en el celular va a "Más" (las cuatro pestañas fijas son las de uso diario).
+  // Desde la quinta, en el celular van a "Más" (las cuatro pestañas fijas son las de uso diario).
   { to: '/grammar', label: 'Gramática', shortLabel: 'Gramática', icon: GrammarIcon },
+  { to: '/achievements', label: 'Logros', shortLabel: 'Logros', icon: MedalIcon },
 ];
 
 /** Pestañas fijas en la barra inferior del celular; la quinta es siempre "Más". */

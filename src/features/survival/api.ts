@@ -8,7 +8,10 @@ type Schemas = components['schemas'];
 /** `GET /survival`: desbloqueo, récord y partida abierta. */
 export type SurvivalStatusDto = Schemas['SurvivalStatusDto'];
 export type SurvivalRunDto = Schemas['SurvivalRunDto'];
+/** Si la respuesta termina la partida, trae los logros que ganó (corte 9). */
 export type SurvivalAnswerResultDto = Schemas['SurvivalAnswerResultDto'];
+/** `POST /survival-runs/:id/abandon`: la partida terminada y los logros que ganó (corte 9). */
+export type SurvivalAbandonResultDto = Schemas['SurvivalAbandonResultDto'];
 export type SurvivalCorrectAnswerDto = Schemas['SurvivalCorrectAnswerDto'];
 export type SurvivalRunStatus = SurvivalRunDto['status'];
 /** `lost`: sin vidas · `cleared`: se acabaron las palabras · `abandoned`: el usuario la terminó. */
@@ -54,6 +57,6 @@ export function submitSurvivalAnswer(
   );
 }
 
-export function abandonSurvivalRun(id: string): Promise<SurvivalRunDto> {
+export function abandonSurvivalRun(id: string): Promise<SurvivalAbandonResultDto> {
   return request(() => apiClient.POST('/api/v1/survival-runs/{id}/abandon', runPath(id)));
 }

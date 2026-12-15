@@ -3,7 +3,6 @@ import userEvent from '@testing-library/user-event';
 import type { RouteObject } from 'react-router';
 import { renderWithProviders } from '@/test/render';
 import { AppShell } from './AppShell';
-import { HomeIcon } from './icons';
 import { NAV_ITEMS, type NavItem } from './nav-items';
 
 /** Páginas mínimas: las pruebas de la navegación no dependen de la API de cada pantalla. */
@@ -52,11 +51,6 @@ function mockViewport(width: number) {
 /** Solo las cuatro pestañas fijas: "Más" no lleva lista de secciones. */
 const fourSections = NAV_ITEMS.slice(0, 4);
 
-const sixSections: NavItem[] = [
-  ...NAV_ITEMS,
-  { to: '/achievements', label: 'Logros', shortLabel: 'Logros', icon: HomeIcon },
-];
-
 describe('AppShell', () => {
   // La simulación de `matchMedia` de `src/test/setup.ts` (ningún punto de quiebre se cumple: celular).
   const defaultMatchMedia = Object.getOwnPropertyDescriptor(window, 'matchMedia')!;
@@ -77,6 +71,7 @@ describe('AppShell', () => {
       '/vocabulary',
       '/survival',
       '/grammar',
+      '/achievements',
     ]);
     // En el celular se ven "Palabras" y "Jugar", pero el nombre accesible sigue siendo el completo.
     expect(within(nav).getByRole('link', { name: 'Mi vocabulario' })).toHaveTextContent('Palabras');
@@ -186,9 +181,9 @@ describe('AppShell', () => {
     expect(await screen.findByRole('group', { name: 'Tus estadísticas' })).toBeInTheDocument();
   });
 
-  it('con seis secciones, las que pasan de cuatro también están en "Más" y lo marcan activo', async () => {
+  it('Gramática y Logros (quinta y sexta) también están en "Más" y lo marcan activo', async () => {
     const user = userEvent.setup();
-    const { router } = renderShell('/achievements', sixSections);
+    const { router } = renderShell('/achievements');
     const nav = screen.getByRole('navigation', { name: 'Principal' });
 
     // El menú lateral las muestra todas; en el celular las dos últimas se ocultan con CSS.

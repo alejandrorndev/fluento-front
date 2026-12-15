@@ -5,6 +5,7 @@ import {
   useQueryClient,
   type QueryClient,
 } from '@tanstack/react-query';
+import { useAchievementsReceived } from '@/features/achievements/queries';
 import { invalidateDashboard } from '@/features/dashboard/queries';
 import type { ApiError } from '@/shared/api/api-error';
 import {
@@ -15,6 +16,7 @@ import {
   fetchWords,
   updateMyWord,
   type CreateMyWordBody,
+  type CreatedMyWordDto,
   type TopicDto,
   type UpdateMyWordBody,
   type WordDto,
@@ -72,11 +74,16 @@ function invalidateAfterMyWordChange(queryClient: QueryClient) {
   void invalidateDashboard(queryClient);
 }
 
+/** Crear una palabra propia puede desbloquear logros ("Mi diccionario"): se avisan con un toast. */
 export function useCreateMyWord() {
   const queryClient = useQueryClient();
-  return useMutation<WordDto, ApiError, CreateMyWordBody>({
+  const achievementsReceived = useAchievementsReceived();
+  return useMutation<CreatedMyWordDto, ApiError, CreateMyWordBody>({
     mutationFn: createMyWord,
-    onSuccess: () => invalidateAfterMyWordChange(queryClient),
+    onSuccess: (created) => {
+      invalidateAfterMyWordChange(queryClient);
+      achievementsReceived(created.newAchievements ?? []);
+    },
   });
 }
 

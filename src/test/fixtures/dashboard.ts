@@ -5,6 +5,7 @@ import type {
   DashboardUserDto,
   DashboardVocabularyDto,
 } from '@/features/dashboard/api';
+import type { DashboardAchievementsDto } from '@/features/achievements/api';
 import type { DashboardGrammarDto } from '@/features/grammar/api';
 import { defaultGameState, toStats, type UserGameState } from './gamification';
 
@@ -31,7 +32,11 @@ export const defaultDashboardGrammar: DashboardGrammarDto = {
   total: 12,
 };
 
+/** Bloque `achievements` del panel por defecto (el de `fixtureAchievements`: 7 de 20). */
+export const defaultDashboardAchievements: DashboardAchievementsDto = { unlocked: 7, total: 20 };
+
 export type DashboardOverrides = {
+  achievements?: DashboardAchievementsDto;
   grammar?: DashboardGrammarDto;
   user?: Partial<DashboardUserDto>;
   game?: Partial<UserGameState>;
@@ -42,6 +47,7 @@ export type DashboardOverrides = {
 /** Panel con los valores por defecto (plan del corte 5, P1) y los cambios dados. */
 export function toDashboard(overrides: DashboardOverrides = {}): DashboardDto {
   return {
+    achievements: overrides.achievements ?? defaultDashboardAchievements,
     grammar: overrides.grammar ?? defaultDashboardGrammar,
     user: { ...defaultUser, ...overrides.user },
     stats: toStats({ ...defaultGameState, ...overrides.game }),

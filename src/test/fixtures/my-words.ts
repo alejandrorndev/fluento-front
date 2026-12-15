@@ -1,4 +1,5 @@
 import { http, HttpResponse } from 'msw';
+import type { AchievementDto } from '@/features/achievements/api';
 import type {
   CreateMyWordBody,
   TopicDto,
@@ -42,13 +43,19 @@ type MyWordsApiOptions = {
   initial?: WordDto[];
   /** Ids de palabras en una sesión o partida abierta: borrarlas responde `409 WORD_IN_USE`. */
   inUseIds?: string[];
+  /** Logros que desbloquea crear una palabra (`newAchievements`, corte 9). */
+  newAchievements?: AchievementDto[];
 };
 
 /**
  * Imitación con estado: lista, crea, edita y borra palabras propias (con duplicados y palabras en
  * uso), y `/words` y `/topics` las incluyen (el tema "Mis palabras", primero y solo si hay alguna).
  */
-export function createMyWordsApi({ initial = [], inUseIds = [] }: MyWordsApiOptions = {}) {
+export function createMyWordsApi({
+  initial = [],
+  inUseIds = [],
+  newAchievements = [],
+}: MyWordsApiOptions = {}) {
   let mine = [...initial];
   let nextId = 1;
   const creates: CreateMyWordBody[] = [];
@@ -95,7 +102,7 @@ export function createMyWordsApi({ initial = [], inUseIds = [] }: MyWordsApiOpti
         exampleEs: body.exampleEs ?? null,
       });
       mine = [...mine, word];
-      return HttpResponse.json(word, { status: 201 });
+      return HttpResponse.json({ ...word, newAchievements }, { status: 201 });
     }),
     http.patch(apiUrl('/my-words/:id'), async ({ request, params }) => {
       const id = String(params.id);

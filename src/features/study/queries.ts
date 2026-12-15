@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router';
+import { useAchievementsReceived } from '@/features/achievements/queries';
 import { invalidateDashboard } from '@/features/dashboard/queries';
 import { invalidateStats } from '@/features/gamification/queries';
 import { topicsQueryKey, wordsQueryPrefix } from '@/features/vocabulary/queries';
@@ -89,15 +90,24 @@ export function useSubmitAnswer(sessionId: string) {
   });
 }
 
+/**
+ * Cierra la sesión. Los logros ganados (`newAchievements`, junto a `summary` en la respuesta) se
+ * guardan en el resumen de la caché para mostrarlos en sus tarjetas, y se avisan con un toast.
+ * Al recargar la sesión ya no vienen: las tarjetas se ven solo al terminarla.
+ */
 export function useCompleteSession(sessionId: string) {
   const queryClient = useQueryClient();
+  const achievementsReceived = useAchievementsReceived();
   return useMutation<CompleteSessionDto, ApiError, void>({
     mutationFn: () => completeStudySession(sessionId),
-    onSuccess: ({ summary }) => {
+    onSuccess: (response) => {
+      const newAchievements = response.newAchievements ?? [];
+      const summary = { ...response.summary, newAchievements };
       queryClient.setQueryData<StudySessionDto>(studySessionQueryKey(sessionId), (session) =>
         session ? applySummary(session, summary) : session,
       );
       invalidateAfterStudy(queryClient);
+      achievementsReceived(newAchievements);
     },
   });
 }

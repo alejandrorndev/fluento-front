@@ -75,6 +75,23 @@ export function GrammarIcon(props: IconProps) {
   );
 }
 
+/** Medalla: dos cintas que bajan a un disco con una estrella. */
+export function MedalIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M7.5 2.5 10.8 9.1" />
+      <path d="M16.5 2.5 13.2 9.1" />
+      <path d="M7.5 2.5h9" />
+      <circle cx="12" cy="15" r="6" />
+      <path
+        fill="currentColor"
+        strokeWidth={1}
+        d="M12 12l.76 1.95 2.09.12-1.61 1.33.52 2.03L12 16.3l-1.76 1.13.52-2.03-1.61-1.33 2.09-.12Z"
+      />
+    </Icon>
+  );
+}
+
 export function MoreIcon(props: IconProps) {
   return (
     <Icon {...props}>

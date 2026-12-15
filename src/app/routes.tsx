@@ -1,4 +1,5 @@
 import type { RouteObject } from 'react-router';
+import { AchievementsPage } from '@/features/achievements/AchievementsPage';
 import { DashboardPage } from '@/features/dashboard/DashboardPage';
 import { GrammarLessonPage } from '@/features/grammar/GrammarLessonPage';
 import { GrammarPathPage } from '@/features/grammar/GrammarPathPage';
@@ -24,6 +25,7 @@ export const routes: RouteObject[] = [
       { path: 'survival/:runId', element: <SurvivalRunPage /> },
       { path: 'grammar', element: <GrammarPathPage /> },
       { path: 'grammar/:slug', element: <GrammarLessonPage /> },
+      { path: 'achievements', element: <AchievementsPage /> },
       { path: '*', element: <NotFoundPage /> },
     ],
   },

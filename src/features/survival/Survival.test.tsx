@@ -2,6 +2,7 @@ import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http } from 'msw';
 import { routes } from '@/app/routes';
+import { achievement } from '@/test/fixtures/achievements';
 import {
   createSurvivalApi,
   NEXT_RUN_ID,
@@ -221,6 +222,83 @@ describe('supervivencia', () => {
       'href',
       '/survival',
     );
+  });
+});
+
+describe('supervivencia: logros', () => {
+  const toasts = () => screen.getByRole('region', { name: 'Avisos' });
+  const achievementCards = () => screen.queryByRole('region', { name: /Logros? desbloqueados?/ });
+
+  it('la respuesta que termina la partida avisa los logros y el final muestra sus tarjetas', async () => {
+    setupApi({
+      maxLives: 1,
+      newAchievements: [achievement('survival-10'), achievement('streak-3')],
+    });
+    const user = userEvent.setup();
+    const { queryClient } = renderAt('/survival');
+    const invalidate = jest.spyOn(queryClient, 'invalidateQueries');
+
+    await user.click(await screen.findByRole('button', { name: 'Empezar' }));
+    await screen.findByRole('region', { name: 'Elige el significado' });
+    await user.click(screen.getByRole('button', { name: /equipaje/ }));
+    await feedback();
+
+    // El aviso sale ya con la corrección, antes del final.
+    const statuses = within(toasts()).getAllByRole('status');
+    expect(statuses).toHaveLength(2);
+    expect(statuses[0]).toHaveTextContent(/¡Logro desbloqueado!\s*Superviviente I/);
+    expect(statuses[1]).toHaveTextContent(/¡Logro desbloqueado!\s*En racha I/);
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ['achievements'] });
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ['dashboard'] });
+
+    await user.click(screen.getByRole('button', { name: 'Ver resultado' }));
+
+    expect(screen.getByRole('heading', { name: '¡Sin vidas!' })).toBeInTheDocument();
+    const cards = screen.getByRole('region', { name: '¡Logros desbloqueados!' });
+    expect(within(cards).getByText('Superviviente I')).toBeInTheDocument();
+    expect(within(cards).getByText('En racha I')).toBeInTheDocument();
+  });
+
+  it('las respuestas que no terminan la partida no avisan nada', async () => {
+    setupApi({ newAchievements: [achievement('survival-10')] });
+    const user = userEvent.setup();
+    renderAt('/survival');
+
+    await user.click(await screen.findByRole('button', { name: 'Empezar' }));
+    await screen.findByRole('region', { name: 'Elige el significado' });
+    await user.keyboard('1');
+    await feedback();
+
+    expect(within(toasts()).queryByRole('status')).not.toBeInTheDocument();
+  });
+
+  it('al terminar la partida a mano también avisa y muestra los logros', async () => {
+    setupApi({ openRun: true, newAchievements: [achievement('survival-10')] });
+    const user = userEvent.setup();
+    renderAt(`/survival/${RUN_ID}`);
+
+    await user.click(await screen.findByRole('button', { name: 'Terminar partida' }));
+    const dialog = screen.getByRole('dialog', { name: '¿Terminar la partida?' });
+    await user.click(within(dialog).getByRole('button', { name: 'Terminar partida' }));
+
+    expect(await screen.findByRole('heading', { name: 'Partida terminada' })).toBeInTheDocument();
+    const cards = screen.getByRole('region', { name: '¡Logro desbloqueado!' });
+    expect(within(cards).getByText('Superviviente I')).toBeInTheDocument();
+    expect(within(toasts()).getByRole('status')).toHaveTextContent(/Superviviente I/);
+  });
+
+  it('sin logros nuevos el final no muestra tarjetas', async () => {
+    setupApi({ openRun: true });
+    const user = userEvent.setup();
+    renderAt(`/survival/${RUN_ID}`);
+
+    await user.click(await screen.findByRole('button', { name: 'Terminar partida' }));
+    const dialog = screen.getByRole('dialog', { name: '¿Terminar la partida?' });
+    await user.click(within(dialog).getByRole('button', { name: 'Terminar partida' }));
+
+    expect(await screen.findByRole('heading', { name: 'Partida terminada' })).toBeInTheDocument();
+    expect(achievementCards()).not.toBeInTheDocument();
+    expect(within(toasts()).queryByRole('status')).not.toBeInTheDocument();
   });
 });
 

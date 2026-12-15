@@ -123,6 +123,26 @@ export interface paths {
         patch: operations["MyWordsController_update"];
         trace?: never;
     };
+    "/api/v1/achievements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Catálogo de logros con el estado y el avance del usuario
+         * @description Evalúa primero: desbloquea los logros que el usuario ya merecía (retroactivos). Los logros no dan puntos.
+         */
+        get: operations["AchievementsController_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/me/stats": {
         parameters: {
             query?: never;
@@ -604,6 +624,60 @@ export interface components {
              */
             exampleEs?: string | null;
         };
+        AchievementDto: {
+            /**
+             * @example first-session
+             * @enum {string}
+             */
+            code: "first-session" | "words-10" | "words-50" | "words-100" | "words-250" | "mastered-10" | "mastered-50" | "streak-3" | "streak-7" | "streak-30" | "level-5" | "level-10" | "perfect-session" | "survival-10" | "survival-25" | "own-words-5" | "grammar-first" | "grammar-a1" | "grammar-all" | "topic-complete";
+            /** @example Primer paso */
+            name: string;
+            /** @example Completa tu primera sesión de estudio. */
+            description: string;
+            /**
+             * @description Emoji del logro.
+             * @example 👣
+             */
+            icon: string;
+        };
+        CreatedMyWordDto: {
+            /** Format: uuid */
+            id: string;
+            /** @example postpone */
+            term: string;
+            /** @example posponer */
+            meaningEs: string;
+            /**
+             * @description Frase de ejemplo, sin marcas. Siempre presente en las palabras del seed; null en una palabra propia sin ejemplo.
+             * @example We had to postpone the meeting until Friday.
+             */
+            exampleEn: string | null;
+            /**
+             * @description Traducción del ejemplo. Siempre presente en las palabras del seed; null en una palabra propia sin ella.
+             * @example Tuvimos que posponer la reunión hasta el viernes.
+             */
+            exampleEs: string | null;
+            /**
+             * @example verb
+             * @enum {string}
+             */
+            partOfSpeech: "noun" | "verb" | "adjective" | "adverb" | "phrase";
+            /**
+             * @example B1
+             * @enum {string}
+             */
+            cefrLevel: "A1" | "A2" | "B1" | "B2" | "C1" | "C2";
+            topic: components["schemas"]["WordTopicDto"];
+            /**
+             * @description Palabra propia del usuario actual (tema `my-words`); se puede editar y borrar en `/my-words`.
+             * @example false
+             */
+            isMine: boolean;
+            /** @description Progreso del usuario actual con la palabra; null si nunca la estudió. */
+            progress: components["schemas"]["WordProgressDto"] | null;
+            /** @description Logros que desbloqueó esta acción, en el orden del catálogo. Vacío si ninguno. */
+            newAchievements: components["schemas"]["AchievementDto"][];
+        };
         UpdateMyWordDto: {
             /**
              * @description Palabra o expresión en inglés. Única entre las palabras propias del usuario, sin distinguir mayúsculas. Sin llaves.
@@ -635,6 +709,53 @@ export interface components {
              * @example Pon la tetera, por favor.
              */
             exampleEs?: string | null;
+        };
+        AchievementProgressDto: {
+            /**
+             * @description Lo logrado, sin pasar de `target`.
+             * @example 7
+             */
+            current: number;
+            /** @example 10 */
+            target: number;
+        };
+        AchievementItemDto: {
+            /**
+             * @example first-session
+             * @enum {string}
+             */
+            code: "first-session" | "words-10" | "words-50" | "words-100" | "words-250" | "mastered-10" | "mastered-50" | "streak-3" | "streak-7" | "streak-30" | "level-5" | "level-10" | "perfect-session" | "survival-10" | "survival-25" | "own-words-5" | "grammar-first" | "grammar-a1" | "grammar-all" | "topic-complete";
+            /** @example Primer paso */
+            name: string;
+            /** @example Completa tu primera sesión de estudio. */
+            description: string;
+            /**
+             * @description Emoji del logro.
+             * @example 👣
+             */
+            icon: string;
+            /**
+             * Format: date-time
+             * @description Cuándo se desbloqueó; null si aún no.
+             * @example null
+             */
+            unlockedAt: string | null;
+            /** @description Avance en los logros de umbral (palabras, racha, nivel, lecciones…). null en los binarios (primera sesión, sesión sin errores, primera lección). */
+            progress: components["schemas"]["AchievementProgressDto"] | null;
+        };
+        AchievementsDto: {
+            /**
+             * @description Logros desbloqueados.
+             * @example 7
+             */
+            unlocked: number;
+            /**
+             * @description Logros del catálogo.
+             * @example 20
+             */
+            total: number;
+            /** @description Todo el catálogo, en su orden. */
+            items: components["schemas"]["AchievementItemDto"][];
         };
         MeStatsDto: {
             /** @example 420 */
@@ -1027,6 +1148,8 @@ export interface components {
         };
         CompleteSessionResponseDto: {
             summary: components["schemas"]["SessionSummaryDto"];
+            /** @description Logros que desbloqueó completar la sesión, en el orden del catálogo. Vacío si ninguno, y siempre vacío si la sesión ya estaba completada. */
+            newAchievements: components["schemas"]["AchievementDto"][];
         };
         DashboardUserDto: {
             /** @example Estudiante */
@@ -1115,6 +1238,12 @@ export interface components {
              */
             total: number;
         };
+        DashboardAchievementsDto: {
+            /** @example 7 */
+            unlocked: number;
+            /** @example 20 */
+            total: number;
+        };
         DashboardDto: {
             user: components["schemas"]["DashboardUserDto"];
             /** @description Lo mismo que `GET /me/stats`. */
@@ -1123,6 +1252,8 @@ export interface components {
             vocabulary: components["schemas"]["DashboardVocabularyDto"];
             /** @description Gramática: próxima lección para practicar y avance. */
             grammar: components["schemas"]["DashboardGrammarDto"];
+            /** @description Logros desbloqueados del catálogo. Solo lee: no evalúa ni desbloquea. */
+            achievements: components["schemas"]["DashboardAchievementsDto"];
         };
         GrammarLessonSummaryDto: {
             /** @example verb-to-be */
@@ -1358,6 +1489,8 @@ export interface components {
             results: components["schemas"]["GrammarExerciseResultDto"][];
             /** @description Puntos totales y nivel del usuario tras sumar los puntos. */
             stats: components["schemas"]["AnswerStatsDto"];
+            /** @description Logros que desbloqueó esta acción, en el orden del catálogo. Vacío si ninguno. */
+            newAchievements: components["schemas"]["AchievementDto"][];
         };
         SurvivalStatusDto: {
             /**
@@ -1474,6 +1607,52 @@ export interface components {
             isNewRecord: boolean;
             /** @description Siguiente ejercicio (el nuevo vigente); null si la partida terminó. */
             nextExercise: (components["schemas"]["ChoiceExerciseDto"] | components["schemas"]["WriteExerciseDto"]) | null;
+            /** @description Logros que desbloqueó terminar la partida, en el orden del catálogo. Vacío si ninguno o si la partida no terminó. */
+            newAchievements: components["schemas"]["AchievementDto"][];
+        };
+        SurvivalAbandonResultDto: {
+            /** Format: uuid */
+            id: string;
+            /**
+             * @example open
+             * @enum {string}
+             */
+            status: "open" | "finished";
+            /**
+             * @description `lost`: se quedó sin vidas. `cleared`: respondió todas sus palabras empezadas. `abandoned`: la terminó el usuario. null mientras está abierta.
+             * @example null
+             * @enum {string|null}
+             */
+            finishedReason: "lost" | "cleared" | "abandoned" | null;
+            /**
+             * @description Vidas que quedan.
+             * @example 4
+             */
+            lives: number;
+            /**
+             * @description Vidas al empezar.
+             * @example 5
+             */
+            maxLives: number;
+            /**
+             * @description Aciertos de la partida.
+             * @example 7
+             */
+            score: number;
+            /**
+             * @description Récord: aciertos de la mejor partida terminada del usuario.
+             * @example 12
+             */
+            bestScore: number;
+            /** @description Ejercicio vigente, sin responder (mismo formato que en la sesión de estudio; `isNew` e `isRetry` siempre false, `presentation` y `result` siempre null). null si la partida terminó. */
+            exercise: (components["schemas"]["ChoiceExerciseDto"] | components["schemas"]["WriteExerciseDto"]) | null;
+            /**
+             * @description Puntos sumados al total del usuario al terminar la partida (5 por acierto). 0 mientras está abierta.
+             * @example 0
+             */
+            pointsAwarded: number;
+            /** @description Logros que desbloqueó terminar la partida, en el orden del catálogo. Vacío si ninguno. */
+            newAchievements: components["schemas"]["AchievementDto"][];
         };
     };
     responses: never;
@@ -1676,7 +1855,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["WordDto"];
+                    "application/json": components["schemas"]["CreatedMyWordDto"];
                 };
             };
             /** @description VALIDATION_ERROR: datos inválidos (campos, largos, llaves en `term` o `exampleEn`, o un `exampleEn` que no contiene `term`). */
@@ -1794,6 +1973,25 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    AchievementsController_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AchievementsDto"];
                 };
             };
         };
@@ -2385,7 +2583,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["SurvivalRunDto"];
+                    "application/json": components["schemas"]["SurvivalAbandonResultDto"];
                 };
             };
             /** @description VALIDATION_ERROR: datos inválidos. */

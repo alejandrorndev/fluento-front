@@ -1,3 +1,4 @@
+import { NewAchievements } from '@/features/achievements/NewAchievements';
 import { useFocusOnMount } from '@/features/study/use-focus-on-mount';
 import { Button } from '@/shared/ui/Button';
 import { ButtonLink } from '@/shared/ui/ButtonLink';
@@ -14,7 +15,10 @@ type GrammarResultsProps = {
   onRepeat: () => void;
 };
 
-/** Resultado del intento: puntaje, aprobado o no, puntos, desbloqueo y el detalle de cada ejercicio. */
+/**
+ * Resultado del intento: puntaje, aprobado o no, puntos, desbloqueo, logros ganados y el detalle de
+ * cada ejercicio.
+ */
 export function GrammarResults({
   attempt,
   result,
@@ -83,6 +87,9 @@ export function GrammarResults({
           </p>
         </Card>
       )}
+
+      {/* El título del resultado es un h2: los logros van con h3. */}
+      <NewAchievements achievements={result.newAchievements ?? []} headingLevel={3} />
 
       <dl className="grid grid-cols-2 gap-3 @md:grid-cols-3">
         {stats.map((stat) => (

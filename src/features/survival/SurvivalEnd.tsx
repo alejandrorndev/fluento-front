@@ -1,3 +1,5 @@
+import { NewAchievements } from '@/features/achievements/NewAchievements';
+import type { AchievementDto } from '@/features/achievements/api';
 import { AnswerErrorAlert } from '@/features/study/parts';
 import { useFocusOnMount } from '@/features/study/use-focus-on-mount';
 import { Button } from '@/shared/ui/Button';
@@ -16,10 +18,12 @@ type SurvivalEndProps = {
   run: SurvivalRunDto;
   /** Solo se sabe al terminar en esta pantalla; al recargar una partida terminada no se muestra. */
   isNewRecord: boolean;
+  /** Logros que ganó la partida; como el récord, solo se conocen al terminar en esta pantalla. */
+  newAchievements?: AchievementDto[];
 };
 
-/** Fin de partida: motivo, aciertos, puntos, récord y "Jugar otra vez". */
-export function SurvivalEnd({ run, isNewRecord }: SurvivalEndProps) {
+/** Fin de partida: motivo, aciertos, puntos, récord, logros ganados y "Jugar otra vez". */
+export function SurvivalEnd({ run, isNewRecord, newAchievements = [] }: SurvivalEndProps) {
   const start = useStartSurvivalRun();
   const playRef = useFocusOnMount<HTMLButtonElement>();
   const ending = endings[run.finishedReason ?? 'abandoned'];
@@ -50,6 +54,8 @@ export function SurvivalEnd({ run, isNewRecord }: SurvivalEndProps) {
           <p className="font-semibold text-muted">Tu mejor partida hasta ahora.</p>
         </Card>
       )}
+
+      <NewAchievements achievements={newAchievements} />
 
       <dl className="grid grid-cols-2 gap-3">
         {stats.map((stat) => (
