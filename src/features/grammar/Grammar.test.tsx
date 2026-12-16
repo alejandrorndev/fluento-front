@@ -138,6 +138,12 @@ describe('gramática', () => {
     expect(mockPlay).toHaveBeenLastCalledWith('correct', { combo: 1 });
     expect(within(result).getByText(/\+5/)).toHaveTextContent('+5 ⭐puntos ganados');
     expect(within(result).getByText('Con I siempre se usa am.')).toBeInTheDocument();
+    // La frase completa, con la palabra elegida resaltada, y su traducción, anunciadas con el veredicto.
+    const verdict = within(result).getByRole('status');
+    const sentence = within(verdict).getByText('am', { selector: 'mark' }).parentElement!;
+    expect(sentence).toHaveTextContent('I am a software tester.');
+    expect(sentence).toHaveAttribute('lang', 'en');
+    expect(verdict).toHaveTextContent('Traducción: Soy probador de software.');
     expect(api.answered).toEqual([{ exerciseId: 'g1', optionId: 'g1-a' }]);
     expect(pointsChip()).toHaveTextContent('5 ganados');
     expect(screen.getByRole('progressbar', { name: 'Ejercicios respondidos' })).toHaveAttribute(
@@ -163,6 +169,10 @@ describe('gramática', () => {
 
     result = await feedback();
     expect(within(result).getByText('¡Correcto!')).toBeInTheDocument();
+    // `order` sigue igual: la frase armada, sin traducción.
+    expect(within(result).getByText('she is tired')).toBeInTheDocument();
+    expect(within(result).queryByText(/Traducción/)).not.toBeInTheDocument();
+    expect(within(result).queryByText(/.+/, { selector: 'mark' })).not.toBeInTheDocument();
     expect(api.answered[1]).toEqual({ exerciseId: 'g2', wordIds: ['g2-c', 'g2-b', 'g2-a'] });
     expect(mockPlay).toHaveBeenLastCalledWith('correct', { combo: 2 });
     expect(api.submitted).toHaveLength(0);
@@ -201,6 +211,12 @@ describe('gramática', () => {
       'Respuesta correcta: am',
     );
     expect(within(result).getByText(/Tu respuesta/)).toHaveTextContent('Tu respuesta: is');
+    // También la frase completa con la respuesta correcta y su traducción.
+    const verdict = within(result).getByRole('status');
+    expect(within(verdict).getByText('am', { selector: 'mark' }).parentElement).toHaveTextContent(
+      'I am a software tester.',
+    );
+    expect(verdict).toHaveTextContent('Traducción: Soy probador de software.');
     expect(within(result).getByText('Con I siempre se usa am.')).toBeInTheDocument();
     expect(within(result).queryByText(/\+\d/)).not.toBeInTheDocument();
     expect(pointsChip()).toHaveTextContent('0 ganados');
@@ -223,6 +239,25 @@ describe('gramática', () => {
     await user.click(screen.getByRole('button', { name: 'Repetir' }));
     expect(await screen.findByRole('region', { name: 'Completa la frase' })).toBeInTheDocument();
     expect(pointsChip()).toHaveTextContent('0 ganados');
+  });
+
+  it('sin `translationEs` (intento antiguo) muestra la frase completa pero no la traducción', async () => {
+    setupApi({ translation: null });
+    const user = userEvent.setup();
+    renderAt('/grammar/verb-to-be');
+
+    await user.click(await screen.findByRole('button', { name: 'Practicar' }));
+    await screen.findByRole('region', { name: 'Completa la frase' });
+    await user.keyboard('1');
+    await user.click(screen.getByRole('button', { name: 'Comprobar' }));
+
+    const result = await feedback();
+    expect(within(result).getByText('¡Correcto!')).toBeInTheDocument();
+    expect(within(result).getByText('am', { selector: 'mark' }).parentElement).toHaveTextContent(
+      'I am a software tester.',
+    );
+    expect(within(result).queryByText(/Traducción/)).not.toBeInTheDocument();
+    expect(within(result).getByRole('button', { name: 'Siguiente' })).toBeInTheDocument();
   });
 
   it('la primera respuesta del día avisa la racha y el bono diario', async () => {

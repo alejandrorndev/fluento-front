@@ -63,6 +63,7 @@ describe('práctica de gramática', () => {
       answerGiven: 'am',
       correctAnswer: 'am',
       explanationEs: null,
+      translationEs: null,
     };
     expect(resultsById([result])).toEqual({ e1: result });
   });

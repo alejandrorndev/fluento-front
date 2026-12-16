@@ -3,6 +3,7 @@ import { useFocusOnMount } from '@/features/study/use-focus-on-mount';
 import type { ApiError } from '@/shared/api/api-error';
 import { Button } from '@/shared/ui/Button';
 import type { GrammarExerciseDto, GrammarExerciseResultDto } from './api';
+import { hasBlank, splitAtBlank } from './marked-text';
 
 type FinishState = { onFinish: () => void; finishing: boolean; error: ApiError | null };
 
@@ -16,7 +17,40 @@ type GrammarAnswerFeedbackProps = {
   finish: FinishState | null;
 };
 
-/** Corrección inmediata de un ejercicio de gramática: ya guardado y con sus puntos sumados. */
+type CompletedSentenceProps = {
+  /** Frase del ejercicio `choice`, con su hueco `___`. */
+  prompt: string;
+  /** Lo que va en el hueco (resaltado como la opción elegida en el ejercicio). */
+  answer: string;
+  translationEs: string | null | undefined;
+};
+
+/** Frase completa en inglés con la respuesta en el hueco y, si la hay, su traducción. */
+function CompletedSentence({ prompt, answer, translationEs }: CompletedSentenceProps) {
+  const [before, after] = splitAtBlank(prompt);
+  return (
+    <div className="flex flex-col gap-1">
+      <p lang="en" className="text-lg font-bold break-words">
+        {before}
+        <mark className="rounded-md border-b-4 border-primary bg-primary/15 px-1 text-primary">
+          {answer}
+        </mark>
+        {after}
+      </p>
+      {translationEs && (
+        <p className="break-words text-muted">
+          <span className="font-bold">Traducción:</span> <em>{translationEs}</em>
+        </p>
+      )}
+    </div>
+  );
+}
+
+/**
+ * Corrección inmediata de un ejercicio de gramática: ya guardado y con sus puntos sumados. En
+ * `choice`, la frase completa (con la respuesta correcta) y su traducción van dentro del veredicto
+ * (`role="status"`), así se anuncian juntos.
+ */
 export function GrammarAnswerFeedback({
   exercise,
   result,
@@ -26,6 +60,9 @@ export function GrammarAnswerFeedback({
 }: GrammarAnswerFeedbackProps) {
   const buttonRef = useFocusOnMount<HTMLButtonElement>();
   const { correct } = result;
+  /** En `choice` con hueco, la frase se completa con la respuesta correcta (dada o no). */
+  const sentence =
+    exercise.type === 'choice' && hasBlank(exercise.promptEn) ? exercise.promptEn : null;
 
   return (
     <FeedbackCard isCorrect={correct}>
@@ -48,9 +85,17 @@ export function GrammarAnswerFeedback({
         }
       >
         {correct ? (
-          <p lang="en" className="text-lg font-bold break-words">
-            {result.answerGiven}
-          </p>
+          sentence ? (
+            <CompletedSentence
+              prompt={sentence}
+              answer={result.answerGiven}
+              translationEs={result.translationEs}
+            />
+          ) : (
+            <p lang="en" className="text-lg font-bold break-words">
+              {result.answerGiven}
+            </p>
+          )
         ) : (
           <>
             <p className="text-lg break-words">
@@ -65,6 +110,13 @@ export function GrammarAnswerFeedback({
                 {result.answerGiven || '—'}
               </span>
             </p>
+            {sentence && (
+              <CompletedSentence
+                prompt={sentence}
+                answer={result.correctAnswer}
+                translationEs={result.translationEs}
+              />
+            )}
           </>
         )}
       </FeedbackStatus>

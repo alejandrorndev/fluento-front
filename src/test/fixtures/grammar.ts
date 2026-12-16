@@ -71,8 +71,14 @@ const wordText = (id: string) =>
 const errorBody = (statusCode: number, code: string, message: string) =>
   HttpResponse.json({ statusCode, code, message }, { status: statusCode });
 
-/** Corrige una respuesta como el back. */
-function grade(answer: GrammarAnswerDto): GrammarExerciseResultDto {
+/** Traducción de la frase de `g1` (`translationEs` del resultado). */
+const G1_TRANSLATION = 'Soy probador de software.';
+
+/** Corrige una respuesta como el back; `translationEs` solo en `choice`. */
+function grade(
+  answer: GrammarAnswerDto,
+  translationEs: string | null = G1_TRANSLATION,
+): GrammarExerciseResultDto {
   if (answer.exerciseId === 'g1') {
     return {
       exerciseId: 'g1',
@@ -81,6 +87,7 @@ function grade(answer: GrammarAnswerDto): GrammarExerciseResultDto {
       answerGiven: wordText(answer.optionId ?? ''),
       correctAnswer: 'am',
       explanationEs: 'Con I siempre se usa am.',
+      translationEs,
     };
   }
   return {
@@ -90,6 +97,7 @@ function grade(answer: GrammarAnswerDto): GrammarExerciseResultDto {
     answerGiven: (answer.wordIds ?? []).map(wordText).join(' '),
     correctAnswer: 'she is tired',
     explanationEs: null,
+    translationEs: null,
   };
 }
 
@@ -104,6 +112,8 @@ type GrammarApiOptions = {
   openAttemptAnswers?: GrammarAnswerDto[];
   /** El usuario ya practicó hoy: ninguna respuesta mueve la racha. */
   studiedToday?: boolean;
+  /** `translationEs` de `choice` (null: como un intento antiguo, sin traducción). */
+  translation?: string | null;
 };
 
 /** Imitación con estado: lección 1 abierta; aprobar (2/2) desbloquea la 2. */
@@ -113,7 +123,9 @@ export function createGrammarApi({
   newAchievements = [],
   openAttemptAnswers,
   studiedToday = true,
+  translation = G1_TRANSLATION,
 }: GrammarApiOptions = {}) {
+  const gradeAnswer = (answer: GrammarAnswerDto) => grade(answer, translation);
   let totalPoints = 420;
   let currentStreak = 4;
   let practicedToday = studiedToday;
@@ -152,7 +164,7 @@ export function createGrammarApi({
   }
 
   if (openAttemptAnswers) {
-    attempt = { id: ATTEMPT_ID, status: 'open', results: openAttemptAnswers.map(grade) };
+    attempt = { id: ATTEMPT_ID, status: 'open', results: openAttemptAnswers.map(gradeAnswer) };
     started = 1;
   }
 
@@ -228,7 +240,7 @@ export function createGrammarApi({
       if (current.results.some((result) => result.exerciseId === body.exerciseId)) {
         return errorBody(409, 'EXERCISE_ALREADY_ANSWERED', 'Ya respondiste este ejercicio.');
       }
-      const result = grade(body);
+      const result = gradeAnswer(body);
       current.results = exercises
         .map((exercise) =>
           exercise.exerciseId === body.exerciseId
@@ -296,7 +308,7 @@ export function createGrammarApi({
     totalPoints: () => totalPoints,
     /** Responde en el "servidor" (como si fuera otra pestaña). */
     answerElsewhere(body: GrammarAnswerDto) {
-      if (attempt) attempt.results = [...attempt.results, grade(body)];
+      if (attempt) attempt.results = [...attempt.results, gradeAnswer(body)];
     },
   };
 }
