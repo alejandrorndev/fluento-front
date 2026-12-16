@@ -306,6 +306,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/auth/password-reset/verify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Comprueba si el token del correo sirve
+         * @description Para que el front valide el enlace al abrirlo, antes de pedir la contraseña nueva. Responde 204 si el token existe, no se usó y no caducó. No lo consume ni cambia nada: después hay que llamar a `POST /auth/password-reset/confirm`. Cuenta en el mismo límite por IP que `confirm`.
+         */
+        post: operations["PasswordResetController_verify"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/password-reset/confirm": {
         parameters: {
             query?: never;
@@ -1396,6 +1416,13 @@ export interface components {
              * @example ana@example.com
              */
             email: string;
+        };
+        PasswordResetVerifyDto: {
+            /**
+             * @description El token del enlace del correo (`?token=`).
+             * @example q3Jx0m2Vb1d8Zl0eKk9yWf4cTt7uRr6sPp5oOn3mLk2
+             */
+            token: string;
         };
         PasswordResetConfirmDto: {
             /**
@@ -4412,6 +4439,55 @@ export interface operations {
             };
         };
     };
+    PasswordResetController_verify: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PasswordResetVerifyDto"];
+            };
+        };
+        responses: {
+            /** @description El token sirve. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description PASSWORD_RESET_TOKEN_INVALID: el token no existe, ya se usó o caducó. VALIDATION_ERROR: falta el token o no tiene de 1 a 128 caracteres. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description FORBIDDEN_ORIGIN: el header `Origin` no es el de la app. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description TOO_MANY_ATTEMPTS: demasiados intentos desde esta IP (cuenta junto con `confirm`); el header `Retry-After` dice cuántos segundos esperar. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
     PasswordResetController_confirm: {
         parameters: {
             query?: never;
@@ -4450,7 +4526,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponseDto"];
                 };
             };
-            /** @description TOO_MANY_ATTEMPTS: demasiados intentos desde esta IP; el header `Retry-After` dice cuántos segundos esperar. */
+            /** @description TOO_MANY_ATTEMPTS: demasiados intentos desde esta IP (cuenta junto con `verify`); el header `Retry-After` dice cuántos segundos esperar. */
             429: {
                 headers: {
                     [name: string]: unknown;

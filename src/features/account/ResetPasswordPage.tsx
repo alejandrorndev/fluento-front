@@ -17,7 +17,7 @@ import {
 import { a11yProps, controlClasses } from './form-controls';
 import { Field, FormError } from './form-field';
 import { PASSWORD_RESET_TOKEN_INVALID, RESET_LINK_MINUTES } from './password-reset-api';
-import { useConfirmPasswordReset } from './password-reset-queries';
+import { useConfirmPasswordReset, useVerifyPasswordReset } from './password-reset-queries';
 import { PasswordStrengthMeter } from './PasswordStrengthMeter';
 
 type PasswordField = keyof NewPasswordValues;
@@ -47,14 +47,16 @@ function serverErrors(error: ApiError): { fields: NewPasswordErrors; form: strin
 /**
  * `/restablecer-contrasena?token=…` (pública, fuera del `AuthGate`): destino del enlace del correo.
  * Al montarse guarda el token y lo quita de la URL (no queda en el historial ni se comparte al
- * copiar la dirección). Pide la contraseña nueva; al terminar, el back cierra todas las sesiones y
- * se entra de nuevo desde el login.
+ * copiar la dirección), y lo comprueba con el back antes de mostrar el formulario: un enlace ya
+ * usado o caducado va directo al aviso. Pide la contraseña nueva; al terminar, el back cierra todas
+ * las sesiones y se entra de nuevo desde el login.
  */
 export function ResetPasswordPage() {
   const id = useId();
   const location = useLocation();
   const navigate = useNavigate();
   const [token] = useState(() => tokenFrom(location.search));
+  const verify = useVerifyPasswordReset(token);
   const confirm = useConfirmPasswordReset();
   const [values, setValues] = useState<NewPasswordValues>({ password: '', confirm: '' });
   const [submitted, setSubmitted] = useState(false);
@@ -100,7 +102,11 @@ export function ResetPasswordPage() {
     );
   }
 
-  if (confirm.error?.code === PASSWORD_RESET_TOKEN_INVALID) {
+  // `confirm` también puede responder que el token no sirve (p. ej. caducó tras comprobarlo).
+  if (
+    verify.error?.code === PASSWORD_RESET_TOKEN_INVALID ||
+    confirm.error?.code === PASSWORD_RESET_TOKEN_INVALID
+  ) {
     return (
       <AuthScreen
         key="invalid"
@@ -115,6 +121,37 @@ export function ResetPasswordPage() {
         <ButtonLink to={FORGOT_PASSWORD_PATH} className="min-h-12 w-full text-lg">
           Pedir otro enlace
         </ButtonLink>
+      </AuthScreen>
+    );
+  }
+
+  // Misma `key` y mismo título que el formulario: al llegar el 204 solo cambia el contenido de la
+  // tarjeta, sin volver a animarla.
+  if (verify.isPending || verify.isFetching) {
+    return (
+      <AuthScreen key="form" title="Crea una contraseña nueva" footer={backToLogin}>
+        <p role="status" aria-busy="true" className="text-lg font-semibold text-muted">
+          Comprobando el enlace…
+        </p>
+      </AuthScreen>
+    );
+  }
+
+  if (verify.isError) {
+    const rateLimited = verify.error.statusCode === 429;
+    return (
+      <AuthScreen
+        key="verify-error"
+        focusTitle
+        title={rateLimited ? 'Espera un momento' : 'No pudimos comprobar el enlace'}
+        footer={backToLogin}
+      >
+        <p role="alert" className="text-lg font-semibold">
+          {rateLimited ? tooManyAttemptsMessage(verify.error) : verify.error.message}
+        </p>
+        <Button onClick={() => void verify.refetch()} className="min-h-12 w-full text-lg">
+          Reintentar
+        </Button>
       </AuthScreen>
     );
   }
