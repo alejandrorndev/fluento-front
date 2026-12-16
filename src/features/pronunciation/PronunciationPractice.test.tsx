@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http } from 'msw';
 import { routes } from '@/app/routes';
@@ -179,8 +179,11 @@ describe('Pronunciar: práctica', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'Ya usaste los 3 intentos de este ítem.',
     );
-    expect(screen.queryByRole('button', { name: 'Dilo' })).not.toBeInTheDocument();
+    // El alert llega antes de que se refresque la sesión: esperar a que el ítem se cierre.
     expect(await screen.findByRole('button', { name: 'Siguiente' })).toBeVisible();
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name: 'Dilo' })).not.toBeInTheDocument(),
+    );
   });
 
   it('"Saltar" avisa al back y sigue; al final el resumen muestra puntos, tope diario y logros', async () => {

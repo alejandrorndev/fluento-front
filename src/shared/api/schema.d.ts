@@ -1133,6 +1133,16 @@ export interface components {
              * @enum {string}
              */
             database: "up" | "down";
+            /**
+             * @description Versión de la API (la de `package.json`).
+             * @example 0.6.0
+             */
+            version: string;
+            /**
+             * @description Commit desplegado (7 primeros caracteres de `RENDER_GIT_COMMIT`), o null fuera de Render.
+             * @example a1b2c3d
+             */
+            commit: string | null;
         };
         /**
          * @description Invitado (sin cuenta) o registrado.

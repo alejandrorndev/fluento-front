@@ -1,6 +1,7 @@
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { delay, http, HttpResponse } from 'msw';
+import { healthOk } from '@/test/fixtures/health';
 import { renderWithProviders } from '@/test/render';
 import { apiUrl, server } from '@/test/server';
 import { HealthPage } from './HealthPage';
@@ -12,7 +13,7 @@ describe('HealthPage', () => {
     server.use(
       http.get(healthUrl, async () => {
         await delay('infinite');
-        return HttpResponse.json({ status: 'ok', database: 'up' });
+        return HttpResponse.json(healthOk);
       }),
     );
     renderWithProviders(<HealthPage />);
@@ -71,7 +72,10 @@ describe('HealthPage', () => {
   it('con un 503 muestra el error indicando que la base de datos está caída', async () => {
     server.use(
       http.get(healthUrl, () =>
-        HttpResponse.json({ status: 'error', database: 'down' }, { status: 503 }),
+        HttpResponse.json(
+          { status: 'error', database: 'down', version: '0.6.0', commit: 'a1b2c3d' },
+          { status: 503 },
+        ),
       ),
     );
     renderWithProviders(<HealthPage />);

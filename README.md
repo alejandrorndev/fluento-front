@@ -19,6 +19,8 @@ Este repositorio contiene la aplicación React. La API, el contenido y **todos l
 - [Estructura del proyecto](#estructura-del-proyecto)
 - [Marca](#marca)
 - [Pruebas y calidad](#pruebas-y-calidad)
+- [Integración continua](#integración-continua)
+- [Versiones](#versiones)
 - [Flujo de trabajo](#flujo-de-trabajo)
 
 ## Funcionalidades
@@ -42,6 +44,7 @@ Este repositorio contiene la aplicación React. La API, el contenido y **todos l
 - **Escuchar:** `/listening` arma sesiones de 10 ítems con las palabras ya estudiadas: 6 de elegir lo que se oyó entre 4 opciones (teclas 1–4) y 4 dictados (Enter envía; "No lo entendí" lo deja en blanco). El audio suena al aparecer el ítem y se repite con 🔊 o lento con 🐢. El dictado tolera pequeños errores de ortografía ("Casi: revisa la ortografía."). Cada acierto suma al momento (5 por opción y 8 por dictado) y al terminar un resumen muestra aciertos, puntos y el +10 por sesión perfecta. Una sesión a medias se retoma con "Continuar". Sin voz en inglés en el navegador, la página lo explica y no crea sesiones.
 - **Pronunciar:** `/pronunciation` arma sesiones de 8 ítems (5 palabras y 3 frases). Se escucha el modelo (🔊 o 🐢), se dice con el 🎤 y el resultado muestra cada palabra marcada como acertada o no (con color e ícono), la calidad ("¡Excelente!", "Bien" o "Intenta de nuevo") y "Lo que entendí: …". Hasta 3 intentos por ítem (cuenta el mejor) y "No puedo hablar ahora" lo salta. Cada intento suma al momento 5 por excelente y 2 por bien (si mejora, solo la diferencia), con un tope de 100 por día que el resumen avisa. Una sesión a medias se retoma con "Continuar".
 - **Ajustes de voz:** `/settings` (Ajustes) tiene, después de Cuenta, el panel Voz: acento (en-US o en-GB), voz concreta o "Automática", velocidad y "Probar". Se guardan en este navegador (`localStorage`, clave `fluento.speech`).
+- **Acerca de:** al final de Ajustes se ven la versión de la app (`v0.6.0` y, en Vercel, `· a1b2c3d` con el commit) y la del servidor (de `GET /api/v1/health`); mientras consulta dice "Consultando…" y, si el servidor no responde, "No disponible".
 - **🔊 en toda la app:** botón para oír el texto en inglés en Estudiar, Mis palabras, Gramática, Diálogos, Historias y Supervivencia. Nunca aparece donde regalaría la respuesta (por ejemplo, el término de un ejercicio de escritura solo suena después de responder). Se oculta si el navegador no tiene voces en inglés.
 - **🎤 en los diálogos:** "Di tu respuesta" reconoce lo que dices, lo compara en el cliente con las 3 opciones y resalta la más parecida (desde 0.6) para confirmarla con un clic; si ninguna se parece, muestra "No reconocí ninguna opción". No da puntos extra ni cambia la API.
 - **Logros:** `/achievements` muestra el catálogo en cuadrícula; los desbloqueados con su fecha y los bloqueados con barra de avance cuando se miden por cantidad. Al ganar uno aparece el aviso "¡Logro desbloqueado!" y sus tarjetas se ven en el resumen de la sesión, el final de la partida de Supervivencia, el resultado de Gramática, el resumen del diálogo, el final de la historia y los resúmenes de Escuchar y Pronunciar.
@@ -199,6 +202,7 @@ Haz commit y Vercel vuelve a desplegar solo. No hay que tocar código ni variabl
 | `pnpm build`        | Comprueba los tipos (`tsc -b`) y genera la versión de producción en `dist/`. |
 | `pnpm preview`      | Sirve localmente el contenido de `dist/`.                                    |
 | `pnpm gen:api`      | Regenera `src/shared/api/schema.d.ts` desde el Swagger del backend.          |
+| `pnpm check:deploy` | Valida `vercel.json` y que `dist/` no lleve `localhost` (ver CI).            |
 | `pnpm lint`         | ESLint.                                                                      |
 | `pnpm format`       | Formatea el código con Prettier.                                             |
 | `pnpm format:check` | Comprueba el formato sin modificar archivos.                                 |
@@ -225,7 +229,7 @@ src/
     not-found/     página 404
     profile/       elección y cambio del nivel de inglés
     pronunciation/ Pronunciar: modelo, intento con el micrófono, palabras marcadas y resumen con tope
-    settings/      página Ajustes con las secciones Cuenta y Voz
+    settings/      página Ajustes con las secciones Cuenta, Voz y Acerca de
     stories/       Historias: lista, lectura con glosario, pregunta, decisiones y finales
     study/         sesión de estudio: ejercicios, retroalimentación y resumen
     survival/      Supervivencia: inicio, partida con vidas y final
@@ -263,7 +267,7 @@ src/
 | `/pronunciation`            | Pronunciar: en qué consiste y empezar           |
 | `/pronunciation/:sessionId` | Sesión de Pronunciar y resumen                  |
 | `/achievements`             | Logros                                          |
-| `/settings`                 | Ajustes: cuenta y voz (acento, voz y velocidad) |
+| `/settings`                 | Ajustes: cuenta, voz y "Acerca de" (versionado) |
 | `/account/create`           | Crear cuenta (invitados)                        |
 | `/login`                    | Iniciar sesión con correo y contraseña          |
 | `/status`                   | Estado de la API                                |
@@ -296,6 +300,59 @@ Antes de cada commit:
 ```bash
 pnpm lint && pnpm format:check && pnpm build && pnpm test
 ```
+
+## Integración continua
+
+GitHub Actions (`.github/workflows/ci.yml`) ejecuta el job `ci` en cada pull request hacia `main` o `develop` y en cada push a esas ramas. Si hay una ejecución anterior del mismo ref en curso, se cancela. Comprueba:
+
+1. Instalación limpia con `pnpm install --frozen-lockfile` (Node de `.nvmrc`, pnpm de `packageManager`).
+2. `pnpm lint`, `pnpm format:check` y `pnpm test`.
+3. El build igual que Vercel: `VITE_API_URL= pnpm build`.
+4. `pnpm check:deploy` (`scripts/check-deploy.mjs`): que `vercel.json` sea JSON válido, que el rewrite `/api/:path*` apunte a `https://fluento-back.onrender.com/api/:path*`, que exista el fallback SPA a `/index.html`, que `buildCommand` vacíe `VITE_API_URL` y que ningún archivo de `dist/` contenga `localhost` ni `127.0.0.1` (solo se permite el literal `"http://localhost"` sin puerto que react-router usa como URL base interna).
+
+Para correr la comprobación de despliegue en local (el `VITE_API_URL=` vacío hace que se ignore la del `.env`):
+
+```bash
+VITE_API_URL= pnpm build && pnpm check:deploy
+```
+
+Después, un `pnpm build` normal vuelve a dejar en `dist/` la versión con la URL del `.env`.
+
+### Antes de cada push (hook local)
+
+`pnpm install` activa el hook versionado `.githooks/pre-push` (`git config core.hooksPath .githooks`). Antes de cada `git push` corre lint y las pruebas unitarias (en el front también el formato; en el back también el build) y cancela el push si algo falla. Para una emergencia: `git push --no-verify`; el CI lo revisa igual en GitHub.
+
+## Versiones
+
+El front sigue [SemVer](https://semver.org/lang/es/) (`MAYOR.MENOR.PARCHE`) y versiona por su cuenta, separado del back. La versión vive en `package.json` (empezó en **0.6.0**) y la sube [release-please](https://github.com/googleapis/release-please) a partir de los commits convencionales que llegan a `main`. No se edita a mano, ni tampoco `CHANGELOG.md` (lo crea y mantiene release-please).
+
+Qué sube cada tipo de commit (mientras la versión sea 0.x):
+
+| Commit                                                             | Efecto                                                       | Ejemplo       |
+| ------------------------------------------------------------------ | ------------------------------------------------------------ | ------------- |
+| `feat:`                                                            | Sube la menor                                                | 0.6.0 → 0.7.0 |
+| `fix:`, `perf:`, `revert:`                                         | Sube el parche                                               | 0.6.0 → 0.6.1 |
+| `feat!:` o `BREAKING CHANGE:`                                      | Sube la menor mientras sea 0.x (no salta a 1.0.0 sin querer) | 0.6.0 → 0.7.0 |
+| `docs:`, `test:`, `ci:`, `chore:`, `refactor:`, `style:`, `build:` | No generan release ni salen en el CHANGELOG                  | —             |
+
+En el CHANGELOG, en español: `feat` → "Funcionalidades", `fix` → "Correcciones", `perf` → "Rendimiento" y `revert` → "Reversiones".
+
+Flujo (`.github/workflows/release-please.yml`, configurado en `release-please-config.json` y `.release-please-manifest.json`):
+
+1. Se mergea `develop` → `main` con un PR.
+2. release-please abre (o actualiza) en `main` el PR **"chore(main): release X.Y.Z"**, con la nueva versión en `package.json` y las notas del CHANGELOG.
+3. Al mergear ese PR, crea el tag `vX.Y.Z`, la GitHub Release y actualiza `CHANGELOG.md`.
+4. El job `sync-develop` mezcla `main` en `develop` (`chore: sincroniza main en develop tras la release vX.Y.Z`) para que `develop` tenga la versión nueva. Si hay conflicto, el job falla y el merge se hace a mano.
+
+Con _squash merge_ solo cuenta **el título del PR**: es el mensaje del commit que llega a `main`, así que debe seguir el formato convencional (`feat: …`, `fix: …`). Con un merge normal cuentan todos los commits.
+
+El workflow usa el secret `RELEASE_PLEASE_TOKEN` (un PAT _fine-grained_ con permisos de lectura y escritura en Contents y Pull requests): los PR creados con el `GITHUB_TOKEN` no disparan el CI, y el ruleset de `main` exige el check `ci`. Si el secret falta, el workflow falla con un error claro en vez de usar el `GITHUB_TOKEN`. Solo cuentan los commits posteriores a `ca7cb3a` (`bootstrap-sha`).
+
+Dónde se ve la versión:
+
+- **App:** en Ajustes → "Acerca de" (`v0.6.0 · a1b2c3d`). Vite la inyecta en el build con `define` (`vite.config.ts`): `__APP_VERSION__` sale de `package.json` y `__APP_COMMIT__` son los 7 primeros caracteres de `VERCEL_GIT_COMMIT_SHA` (en local y en el CI, sin commit). En Jest están definidas como `globals` en `jest.config.js`.
+- **Servidor:** en la misma sección, leída de `GET /api/v1/health` (`version` y `commit`).
+- **Releases:** en la pestaña Releases de GitHub y en `CHANGELOG.md`.
 
 ## Flujo de trabajo
 

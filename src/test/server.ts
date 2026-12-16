@@ -3,6 +3,7 @@ import { setupServer } from 'msw/node';
 import { achievementsResolver } from './fixtures/achievements';
 import { registeredMe } from './fixtures/auth';
 import { dashboardResolver } from './fixtures/dashboard';
+import { healthOk } from './fixtures/health';
 import { statsResolver } from './fixtures/gamification';
 import { survivalStatusResolver } from './fixtures/survival-status';
 import { topicsResolver, wordsResolver } from './fixtures/vocabulary';
@@ -19,7 +20,7 @@ export const apiUrl = (path: string) => `${API_URL}/api/v1${path}`;
  */
 export const handlers = [
   http.get(apiUrl('/me'), () => HttpResponse.json(registeredMe)),
-  http.get(apiUrl('/health'), () => HttpResponse.json({ status: 'ok', database: 'up' })),
+  http.get(apiUrl('/health'), () => HttpResponse.json(healthOk)),
   http.get(apiUrl('/topics'), topicsResolver),
   http.get(apiUrl('/words'), wordsResolver),
   http.get(apiUrl('/me/stats'), statsResolver()),
