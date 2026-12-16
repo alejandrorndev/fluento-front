@@ -1,6 +1,9 @@
 import type { RouteObject } from 'react-router';
+import { FORGOT_PASSWORD_PATH, RESET_PASSWORD_PATH } from '@/features/account/account-paths';
 import { CreateAccountPage } from '@/features/account/CreateAccountPage';
+import { ForgotPasswordPage } from '@/features/account/ForgotPasswordPage';
 import { LoginPage } from '@/features/account/LoginPage';
+import { ResetPasswordPage } from '@/features/account/ResetPasswordPage';
 import { AchievementsPage } from '@/features/achievements/AchievementsPage';
 import { AuthGate } from '@/features/auth/AuthGate';
 import { DashboardPage } from '@/features/dashboard/DashboardPage';
@@ -28,6 +31,9 @@ import { AppShell } from './shell/AppShell';
 export const routes: RouteObject[] = [
   // Login (corte 15): pantalla completa, fuera del armazón y de la sesión.
   { path: 'login', element: <LoginPage /> },
+  // Restablecer la contraseña por correo (fase 6): públicas, como el login.
+  { path: FORGOT_PASSWORD_PATH, element: <ForgotPasswordPage /> },
+  { path: RESET_PASSWORD_PATH, element: <ResetPasswordPage /> },
   {
     // Sin sesión, el `AuthGate` muestra la Bienvenida en lugar del armazón (corte 14).
     element: (

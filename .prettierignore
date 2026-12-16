@@ -2,3 +2,6 @@ dist
 coverage
 pnpm-lock.yaml
 src/shared/api/schema.d.ts
+
+# Lo genera release-please; su formato no lo controlamos.
+CHANGELOG.md

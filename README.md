@@ -28,6 +28,7 @@ Este repositorio contiene la aplicación React. La API, el contenido y **todos l
 
 - **Bienvenida e invitados:** sin sesión, la app muestra la Bienvenida en cualquier URL: "¿Cómo te llamas?" y "Empezar" entran como invitado, y después aparece "Tu código de recuperación" (`palabra-palabra-palabra-NNNN`, con "Copiar"), que solo se muestra esa vez. "Tengo un código" vuelve a un invitado desde otro navegador y "Ya tengo cuenta" lleva al login. En local, si el back tiene usuario fijo, aparece "Continuar como {nombre}".
 - **Cuenta:** `/account/create` convierte al invitado en una cuenta con correo y contraseña (con indicador de fuerza) sin perder el progreso, y da el logro 🔐. `/login` entra con correo y contraseña; si en el navegador había un invitado, avisa antes de que dejará de estar en este navegador. Un aviso en el panel invita a los invitados a crear su cuenta ("Ahora no" lo oculta 7 días).
+- **Restablecer la contraseña:** "¿Olvidaste tu contraseña?" en el login lleva a `/recuperar-contrasena`, que manda por correo un enlace válido 30 minutos (sin revelar si el correo tiene cuenta, y recordando mirar el spam). El enlace abre `/restablecer-contrasena?token=…`, que quita el token de la URL al entrar, pide la contraseña nueva con el indicador de fuerza y, al terminar, manda al login (el back cierra todas las sesiones). Si el enlace ya no sirve, ofrece pedir otro.
 - **Ajustes → Cuenta:** cambiar el nombre; para invitados, "Crear cuenta" y generar un código nuevo; para registrados, cambiar el correo y la contraseña (con la contraseña actual). También cerrar sesión, cerrar sesión en todos los dispositivos y borrar la cuenta (con la contraseña o escribiendo `BORRAR`).
 - **Cerrar sesión:** en la hoja "Más", en el pie del menú lateral (desde 1024 px) y en Ajustes; en la barra de íconos (640 a 1023 px), solo en Ajustes. Un invitado ve antes un aviso: sin cuenta necesitará su código para volver. Al salir, o ante cualquier 401 de sesión de la API, se vacía la caché y se vuelve a la Bienvenida.
 - **Vocabulario:** 420 palabras de nivel A1 a B2 en 12 temas (vida cotidiana y trabajo). Cada palabra nueva se presenta con una tarjeta: término, significado, frase de ejemplo y traducción.
@@ -294,10 +295,12 @@ src/
 | `/settings`                 | Ajustes: cuenta, voz, sonidos y "Acerca de" (versionado) |
 | `/account/create`           | Crear cuenta (invitados)                                 |
 | `/login`                    | Iniciar sesión con correo y contraseña                   |
+| `/recuperar-contrasena`     | Pedir el enlace para restablecer la contraseña           |
+| `/restablecer-contrasena`   | Contraseña nueva con el enlace del correo (`?token=…`)   |
 | `/status`                   | Estado de la API                                         |
 | `/dev/sonidos`              | Laboratorio de sonidos (solo en desarrollo)              |
 
-Sin sesión, cualquier ruta salvo `/login` muestra la Bienvenida (`AuthGate`).
+Sin sesión, cualquier ruta salvo `/login`, `/recuperar-contrasena` y `/restablecer-contrasena` muestra la Bienvenida (`AuthGate`).
 
 ## Marca
 

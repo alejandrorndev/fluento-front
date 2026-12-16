@@ -21,6 +21,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/ping": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Responde si la API está despierta, sin tocar la base */
+        get: operations["PingController_ping"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/me": {
         parameters: {
             query?: never;
@@ -267,6 +284,46 @@ export interface paths {
          * @description Solo para registrados; pide la contraseña actual. Cierra las demás sesiones; la actual sigue abierta.
          */
         patch: operations["MeAccountController_changePassword"];
+        trace?: never;
+    };
+    "/api/v1/auth/password-reset/request": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Pide el correo para restablecer la contraseña
+         * @description Responde 202 sin cuerpo exista o no una cuenta con ese correo. Si existe una cuenta registrada (sin distinguir mayúsculas), anula sus enlaces anteriores y le manda uno nuevo que caduca en 30 minutos. Un fallo del proveedor de correo no cambia la respuesta.
+         */
+        post: operations["PasswordResetController_request"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/password-reset/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Elige una contraseña nueva con el token del correo
+         * @description Cambia la contraseña, invalida el enlace y cierra todas las sesiones de la cuenta. No inicia sesión: después se entra con `POST /auth/login`.
+         */
+        post: operations["PasswordResetController_confirm"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/v1/achievements": {
@@ -1144,6 +1201,13 @@ export interface components {
              */
             commit: string | null;
         };
+        PingResponseDto: {
+            /**
+             * @example true
+             * @enum {boolean}
+             */
+            pong: true;
+        };
         /**
          * @description Invitado (sin cuenta) o registrado.
          * @enum {string}
@@ -1325,6 +1389,22 @@ export interface components {
              * @enum {string}
              */
             confirm?: "BORRAR";
+        };
+        PasswordResetRequestDto: {
+            /**
+             * @description Se recorta y se guarda en minúsculas.
+             * @example ana@example.com
+             */
+            email: string;
+        };
+        PasswordResetConfirmDto: {
+            /**
+             * @description El token del enlace del correo (`?token=`).
+             * @example q3Jx0m2Vb1d8Zl0eKk9yWf4cTt7uRr6sPp5oOn3mLk2
+             */
+            token: string;
+            /** @example una-clave-larga */
+            newPassword: string;
         };
         AchievementProgressDto: {
             /**
@@ -3618,6 +3698,26 @@ export interface operations {
             };
         };
     };
+    PingController_ping: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description La API responde. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PingResponseDto"];
+                };
+            };
+        };
+    };
     MeController_me: {
         parameters: {
             query?: never;
@@ -4253,6 +4353,104 @@ export interface operations {
                 };
             };
             /** @description TOO_MANY_ATTEMPTS: demasiados intentos; el header `Retry-After` dice cuántos segundos esperar. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    PasswordResetController_request: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PasswordResetRequestDto"];
+            };
+        };
+        responses: {
+            /** @description Solicitud recibida (no dice si el correo existe). */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description VALIDATION_ERROR: el correo no es válido. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description FORBIDDEN_ORIGIN: el header `Origin` no es el de la app. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description TOO_MANY_ATTEMPTS: demasiadas solicitudes desde esta IP o para este correo; el header `Retry-After` dice cuántos segundos esperar. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    PasswordResetController_confirm: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PasswordResetConfirmDto"];
+            };
+        };
+        responses: {
+            /** @description Contraseña cambiada. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description PASSWORD_RESET_TOKEN_INVALID: el token no existe, ya se usó o caducó. VALIDATION_ERROR: falta el token o la contraseña nueva no tiene de 8 a 128 caracteres. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description FORBIDDEN_ORIGIN: el header `Origin` no es el de la app. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description TOO_MANY_ATTEMPTS: demasiados intentos desde esta IP; el header `Retry-After` dice cuántos segundos esperar. */
             429: {
                 headers: {
                     [name: string]: unknown;
