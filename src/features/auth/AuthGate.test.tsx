@@ -1,3 +1,4 @@
+import { defaultScheduler, hashKey, notifyManager } from '@tanstack/react-query';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { delay, http, HttpResponse } from 'msw';
@@ -49,100 +50,173 @@ describe('AuthGate', () => {
   describe('servidor dormido (Render tarda en despertar)', () => {
     const wakingHeading = 'Despertando el servidor…';
     const errorHeading = 'No pudimos conectar con Fluento.';
+    const meHash = hashKey(meQueryKey);
 
-    // Se guarda antes de falsear los temporizadores: da una vuelta real del bucle de eventos.
+    /*
+     * El reloj es falso (los 2,5 s, los reintentos de 3–5 s y el límite de 90 s), pero cada
+     * petición tiene dos tramos en tiempo real cuya duración depende de la máquina: de `fetch` al
+     * handler de MSW, y de la respuesta de MSW a que TanStack Query la procese. Si el reloj se mueve
+     * con una petición a medio camino, el reintento siguiente se programa más tarde de lo previsto;
+     * y TanStack avisa a React con `setTimeout(0)`, falso aquí (y anidado: vence 1 ms después),
+     * así que la pantalla solo se enteraba si el reloj seguía avanzando. En un CI lento eso rompía
+     * estas pruebas. Por eso: los avisos de TanStack van por microtareas, el reloj nunca se mueve con
+     * una petición en esos tramos, y se espera (en tiempo real, con tope) a condiciones explícitas.
+     */
+    // Se guardan antes de falsear los temporizadores (`Date` también se falsea).
     const realSetTimeout = globalThis.setTimeout;
-    const realTick = () => new Promise((resolve) => realSetTimeout(resolve, 0));
+    const realNow = Date.now;
+    const realSleep = (ms: number) => new Promise((resolve) => realSetTimeout(resolve, ms));
 
-    // Temporizadores falsos, salvo las microtareas que necesitan MSW y las promesas.
-    beforeEach(() => jest.useFakeTimers({ doNotFake: ['nextTick', 'queueMicrotask'] }));
-    afterEach(() => jest.useRealTimers());
+    // Temporizadores falsos, salvo las microtareas que necesitan MSW, las promesas y los avisos.
+    beforeEach(() => {
+      jest.useFakeTimers({ doNotFake: ['nextTick', 'queueMicrotask'] });
+      notifyManager.setScheduler((callback) => queueMicrotask(callback));
+    });
+    afterEach(() => {
+      notifyManager.setScheduler(defaultScheduler);
+      jest.useRealTimers();
+    });
 
     /**
-     * Avanza el reloj por pasos: entre paso y paso se deja correr una vuelta real del bucle de
-     * eventos para que MSW conteste la petición en curso antes de que venza el siguiente reintento.
+     * Espera en tiempo real (hasta 10 s, sin mover el reloj falso) a que se cumpla `condition`. La
+     * espera va dentro de `act`: lo que la app actualice mientras tanto se pinta al salir.
      */
-    async function advance(ms: number, step = 1000) {
-      for (let elapsed = 0; elapsed <= ms; elapsed += step) {
+    async function until(condition: () => boolean, what: string) {
+      const deadline = realNow() + 10_000;
+      await act(() => jest.advanceTimersByTimeAsync(0));
+      while (!condition()) {
+        if (realNow() > deadline) throw new Error(`Pasaron 10 s esperando ${what}.`);
         await act(async () => {
-          await jest.advanceTimersByTimeAsync(Math.min(step, ms - elapsed));
-          await realTick();
+          await realSleep(5);
+          await jest.advanceTimersByTimeAsync(0);
         });
       }
     }
+
+    type ServedMe = ReturnType<typeof serveMe>;
+
+    /**
+     * `GET /me` responde con `respond(n)` en la llamada n (desde 1). Cuenta cada tramo de las
+     * peticiones: pedidas (`fetch`), recibidas y contestadas por MSW, y procesadas por la app.
+     */
+    function serveMe(respond: (call: number) => Response | Promise<Response>) {
+      let received = 0;
+      let answered = 0;
+      let processed = 0;
+      server.use(
+        http.get(apiUrl('/me'), async () => {
+          const response = await respond(++received);
+          answered += 1;
+          return response;
+        }),
+      );
+      const fetchSpy = jest.spyOn(globalThis, 'fetch');
+      const requested = () =>
+        fetchSpy.mock.calls.filter(
+          ([input]) => input instanceof Request && input.url === apiUrl('/me'),
+        ).length;
+
+      const { queryClient } = renderWithProviders(null, { routes, me: 'server' });
+      queryClient.getQueryCache().subscribe((event) => {
+        if (event.type !== 'updated' || event.query.queryHash !== meHash) return;
+        // Cada respuesta acaba en un fallo que se reintentará, un éxito o un error final
+        // (`setQueryData` también da un éxito, `manual`, pero no es una respuesta).
+        const { action } = event;
+        if (
+          action.type === 'failed' ||
+          action.type === 'error' ||
+          (action.type === 'success' && !action.manual)
+        ) {
+          processed += 1;
+        }
+      });
+
+      return {
+        calls: () => received,
+        /**
+         * Ninguna petición en un tramo de tiempo real. Sí puede estar esperando un `delay` de MSW,
+         * que va con el reloj falso.
+         */
+        settled: () => requested() > 0 && requested() === received && answered === processed,
+      };
+    }
+
+    /**
+     * Avanza el reloj falso de 500 en 500 ms (los plazos de la app son múltiplos de 500, así cada
+     * temporizador vence al final de un paso). Antes de cada paso y al terminar espera a que la app
+     * haya procesado las peticiones en curso.
+     */
+    async function advance(me: ServedMe, ms: number) {
+      const step = 500;
+      for (let elapsed = 0; elapsed < ms; elapsed += step) {
+        await until(me.settled, 'la respuesta de GET /me');
+        await act(() => jest.advanceTimersByTimeAsync(Math.min(step, ms - elapsed)));
+      }
+      await until(me.settled, 'la respuesta de GET /me');
+    }
+
     const unavailable = () =>
       HttpResponse.json(
         { statusCode: 503, code: 'SERVICE_UNAVAILABLE', message: 'Arrancando' },
         { status: 503 },
       );
-
-    /** `GET /me` responde con `respond(n)` en la llamada n (desde 1). */
-    function serveMe(respond: (call: number) => Response | Promise<Response>) {
-      let calls = 0;
-      server.use(http.get(apiUrl('/me'), () => respond(++calls)));
-      renderWithProviders(null, { routes, me: 'server' });
-      return { calls: () => calls };
-    }
+    const appShell = () => screen.queryByRole('navigation', { name: 'Principal' });
 
     it('si /me tarda, explica que el servidor despierta y luego entra', async () => {
-      serveMe(async () => {
+      const me = serveMe(async () => {
         await delay(6000);
         return HttpResponse.json(registeredMe);
       });
 
-      await advance(WAKE_SLOW_AFTER_MS - 100);
+      await advance(me, WAKE_SLOW_AFTER_MS - 100);
       expect(screen.queryByRole('heading', { name: wakingHeading })).not.toBeInTheDocument();
 
-      await advance(200);
+      await advance(me, 200);
       const heading = screen.getByRole('heading', { name: wakingHeading });
       expect(heading).toHaveFocus();
       expect(screen.getByText(/La primera visita del día tarda hasta un minuto/)).toBeVisible();
       expect(screen.getByRole('status')).toHaveAttribute('aria-live', 'polite');
       expect(screen.getByRole('status')).toHaveTextContent('Conectando con Fluento…');
 
-      await advance(4000);
-      expect(await greeting()).toBeInTheDocument();
+      await advance(me, 6000 - WAKE_SLOW_AFTER_MS - 100);
+      expect(appShell()).toBeInTheDocument();
       expect(screen.queryByRole('heading', { name: wakingHeading })).not.toBeInTheDocument();
-    });
+      await until(
+        () => screen.queryByRole('heading', { name: '¡Hola, Estudiante!' }) !== null,
+        'el saludo',
+      );
+    }, 30_000);
 
     it('un 503 dos veces y luego 200 abre la sesión sin pantalla de error', async () => {
       const me = serveMe((call) => (call <= 2 ? unavailable() : HttpResponse.json(registeredMe)));
 
-      await advance(0);
-      // En CI (con toda la suite en paralelo) la primera respuesta de MSW puede tardar: se espera
-      // hasta 5 s de tiempo real sin mover el reloj falso (así no cuentan los 2,5 s).
-      await act(async () => {
-        // Date.now() también es falso aquí: se cuentan vueltas (500 × 10 ms reales).
-        for (
-          let i = 0;
-          i < 500 && !screen.queryByRole('heading', { name: wakingHeading });
-          i += 1
-        ) {
-          await new Promise((resolve) => realSetTimeout(resolve, 10));
-        }
-      });
       // Tras el primer fallo ya se explica, sin esperar los 2,5 s.
+      await advance(me, 0);
+      expect(me.calls()).toBe(1);
       expect(screen.getByRole('heading', { name: wakingHeading })).toBeInTheDocument();
       expect(screen.getByRole('status')).toHaveTextContent('lo intentamos de nuevo');
 
-      await advance(3000);
+      // Reintentos a los 3 s y luego a los 4 s.
+      await advance(me, 2500);
+      expect(me.calls()).toBe(1);
+      await advance(me, 500);
       expect(me.calls()).toBe(2);
       expect(screen.queryByRole('heading', { name: errorHeading })).not.toBeInTheDocument();
 
-      await advance(4000);
-      expect(await greeting()).toBeInTheDocument();
+      await advance(me, 4000);
       expect(me.calls()).toBe(3);
+      expect(appShell()).toBeInTheDocument();
       expect(screen.queryByRole('heading', { name: errorHeading })).not.toBeInTheDocument();
-    });
+    }, 30_000);
 
     it('si sigue con 503 pasado el límite, ofrece "Reintentar"', async () => {
       const me = serveMe(() => unavailable());
 
-      await advance(60_000);
+      await advance(me, 60_000);
       expect(screen.getByRole('heading', { name: wakingHeading })).toBeInTheDocument();
       expect(screen.queryByRole('button', { name: 'Reintentar' })).not.toBeInTheDocument();
 
-      await advance(WAKE_BUDGET_MS - 60_000 + 5000);
+      await advance(me, WAKE_BUDGET_MS - 60_000 + 5000);
       expect(screen.getByRole('heading', { name: errorHeading })).toHaveFocus();
       expect(screen.getByRole('button', { name: 'Reintentar' })).toBeInTheDocument();
       expect(screen.queryByRole('heading', { name: wakingHeading })).not.toBeInTheDocument();
@@ -150,41 +224,44 @@ describe('AuthGate', () => {
 
       // Sin más reintentos automáticos: espera al usuario.
       const calls = me.calls();
-      await advance(30_000);
+      await advance(me, 30_000);
       expect(me.calls()).toBe(calls);
-    }, 20_000);
+    }, 30_000);
 
     it('con un error de red reintenta y, al agotar el tiempo, "Reintentar" vuelve a pedir la sesión', async () => {
       const user = userEvent.setup({ advanceTimers: jest.advanceTimersByTime });
       let fail = true;
-      serveMe(() => (fail ? HttpResponse.error() : HttpResponse.json(registeredMe)));
+      const me = serveMe(() => (fail ? HttpResponse.error() : HttpResponse.json(registeredMe)));
 
-      await advance(0);
+      await advance(me, 0);
       expect(screen.getByRole('heading', { name: wakingHeading })).toBeInTheDocument();
-      await advance(WAKE_BUDGET_MS + 5000);
+      await advance(me, WAKE_BUDGET_MS + 5000);
       expect(screen.getByRole('heading', { name: errorHeading })).toBeInTheDocument();
 
       fail = false;
+      const calls = me.calls();
       await user.click(screen.getByRole('button', { name: 'Reintentar' }));
-      expect(await greeting()).toBeInTheDocument();
-    }, 20_000);
+      await advance(me, 0);
+      expect(me.calls()).toBe(calls + 1);
+      expect(appShell()).toBeInTheDocument();
+    }, 30_000);
 
     it('un 401 va directo a la Bienvenida, sin pantalla de espera ni reintentos', async () => {
-      const me = serveMe(() => unauthenticatedResponse());
       server.use(
         http.get(apiUrl('/auth/default-user'), () =>
           HttpResponse.json({ available: false, name: null }),
         ),
       );
+      const me = serveMe(() => unauthenticatedResponse());
 
-      await advance(0);
+      await advance(me, 0);
       expect(screen.getByRole('heading', { name: '¿Cómo te llamas?' })).toBeInTheDocument();
       expect(screen.queryByRole('heading', { name: wakingHeading })).not.toBeInTheDocument();
 
-      await advance(10_000);
+      await advance(me, 10_000);
       expect(me.calls()).toBe(1);
       expect(screen.queryByRole('heading', { name: wakingHeading })).not.toBeInTheDocument();
-    });
+    }, 30_000);
   });
 
   it('valida el nombre en línea sin llamar a la API', async () => {
