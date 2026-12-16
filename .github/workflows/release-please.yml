@@ -1,0 +1,72 @@
+name: Release Please
+
+# Cada push a main (normalmente el merge de develop → main) actualiza el PR de release
+# "chore(main): release X.Y.Z". Al mergear ese PR se crean el tag vX.Y.Z, la GitHub Release y el
+# CHANGELOG, y después main se sincroniza de vuelta en develop.
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: release-please
+  cancel-in-progress: false
+
+jobs:
+  release-please:
+    name: release-please
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      release_created: ${{ steps.release.outputs.release_created }}
+      tag_name: ${{ steps.release.outputs.tag_name }}
+    steps:
+      # Los PR creados con GITHUB_TOKEN no disparan el CI y el ruleset de main exige el check `ci`:
+      # sin el PAT no se sigue (nunca se cae a GITHUB_TOKEN en silencio).
+      - name: Comprobar el secret RELEASE_PLEASE_TOKEN
+        env:
+          RELEASE_PLEASE_TOKEN: ${{ secrets.RELEASE_PLEASE_TOKEN }}
+        run: |
+          if [ -z "$RELEASE_PLEASE_TOKEN" ]; then
+            echo "::error::Falta el secret RELEASE_PLEASE_TOKEN (PAT fine-grained con Contents y Pull requests de lectura y escritura). Créalo en Settings → Secrets and variables → Actions; con GITHUB_TOKEN el PR de release no dispararía el CI."
+            exit 1
+          fi
+
+      - name: Release Please
+        id: release
+        uses: googleapis/release-please-action@v5
+        with:
+          token: ${{ secrets.RELEASE_PLEASE_TOKEN }}
+          target-branch: main
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json
+
+  sync-develop:
+    name: sync-develop
+    needs: release-please
+    if: needs.release-please.outputs.release_created == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          token: ${{ secrets.RELEASE_PLEASE_TOKEN }}
+          fetch-depth: 0
+
+      - name: Sincronizar main en develop
+        env:
+          TAG_NAME: ${{ needs.release-please.outputs.tag_name }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout develop
+          if ! git merge --no-ff origin/main -m "chore: sincroniza main en develop tras la release ${TAG_NAME}"; then
+            git merge --abort || true
+            echo "::error::Conflicto al mezclar main en develop tras la release ${TAG_NAME}. Haz el merge a mano: git checkout develop && git pull && git merge --no-ff origin/main y resuelve los conflictos."
+            exit 1
+          fi
+          git push origin develop
