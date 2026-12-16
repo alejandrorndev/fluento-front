@@ -1,0 +1,12 @@
+# Changelog
+
+## [0.7.0](https://github.com/alejandrorndev/fluento-front/compare/v0.6.0...v0.7.0) (2026-12-16)
+
+
+### Funcionalidades
+
+* **auth:** recuperar la contraseña por correo ([2d2a305](https://github.com/alejandrorndev/fluento-front/commit/2d2a30525ca7769a0ece8afbfbff784febdf1555))
+* sonidos de juego y recuperar contraseña por correo ([8e2605a](https://github.com/alejandrorndev/fluento-front/commit/8e2605abf6d0e7a6e565948ee0b1b692865f0ecb))
+* **sound:** sonidos de juego con paquetes Zen y Clásico ([bd9a344](https://github.com/alejandrorndev/fluento-front/commit/bd9a3441d2fab8c50fa12b9c24e4cd5e4b804b91))
+* **sound:** sonidos de juego con paquetes Zen y Clásico ([9ae9af8](https://github.com/alejandrorndev/fluento-front/commit/9ae9af89b114984ee4e522d298ba274db0d96974))
+* **version:** versión 0.6.0 con release-please y "Acerca de" en Ajustes ([06c136c](https://github.com/alejandrorndev/fluento-front/commit/06c136cbf4ee5522a7405b85d5bf86354f9c20f3))
