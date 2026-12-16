@@ -27,6 +27,20 @@ export class ApiError extends Error {
   }
 }
 
+/** Respuestas de un servidor que no está disponible todavía (arrancando, o la pasarela lo cortó). */
+const UNAVAILABLE_STATUSES: ReadonlySet<number> = new Set([502, 503, 504]);
+
+/**
+ * Fallo pasajero que vale la pena reintentar: sin respuesta (red) o 502/503/504, p. ej. mientras
+ * el back de Render se despierta. Un 4xx o un 500 no lo son: repetir daría lo mismo.
+ */
+export function isTransientError(error: unknown): boolean {
+  return (
+    error instanceof ApiError &&
+    (error.isNetworkError || UNAVAILABLE_STATUSES.has(error.statusCode))
+  );
+}
+
 function isErrorResponse(body: unknown): body is ErrorResponse {
   if (typeof body !== 'object' || body === null) return false;
   const candidate = body as Record<string, unknown>;
