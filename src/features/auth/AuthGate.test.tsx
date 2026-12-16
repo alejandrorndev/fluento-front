@@ -109,11 +109,16 @@ describe('AuthGate', () => {
       const me = serveMe((call) => (call <= 2 ? unavailable() : HttpResponse.json(registeredMe)));
 
       await advance(0);
-      // En CI la primera respuesta de MSW puede tardar más de una vuelta del bucle: se espera
-      // con vueltas reales, sin mover el reloj falso (así no cuentan los 2,5 s).
+      // En CI (con toda la suite en paralelo) la primera respuesta de MSW puede tardar: se espera
+      // hasta 5 s de tiempo real sin mover el reloj falso (así no cuentan los 2,5 s).
       await act(async () => {
-        for (let i = 0; i < 50 && !screen.queryByRole('heading', { name: wakingHeading }); i += 1) {
-          await realTick();
+        // Date.now() también es falso aquí: se cuentan vueltas (500 × 10 ms reales).
+        for (
+          let i = 0;
+          i < 500 && !screen.queryByRole('heading', { name: wakingHeading });
+          i += 1
+        ) {
+          await new Promise((resolve) => realSetTimeout(resolve, 10));
         }
       });
       // Tras el primer fallo ya se explica, sin esperar los 2,5 s.
