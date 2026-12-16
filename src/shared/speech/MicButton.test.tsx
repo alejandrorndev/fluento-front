@@ -9,10 +9,29 @@ import { MicButton, PRIVACY_NOTICE_KEY, PRIVACY_NOTICE_TEXT } from './MicButton'
 import { writeSpeechPreferences } from './preferences';
 import { useSpeechRecognition } from './useSpeechRecognition';
 
+/** Supresión de sonidos: cuántas peticiones siguen activas y cuántas se hicieron. */
+const mockSound = { active: 0, requested: 0 };
+jest.mock('@/shared/sound', () => ({
+  useSound: () => () => {},
+  playSound: () => {},
+  suppressSounds: () => {
+    mockSound.active += 1;
+    mockSound.requested += 1;
+    let released = false;
+    return () => {
+      if (released) return;
+      released = true;
+      mockSound.active -= 1;
+    };
+  },
+}));
+
 let mock: SpeechRecognitionMock;
 
 beforeEach(() => {
   window.localStorage.clear();
+  mockSound.active = 0;
+  mockSound.requested = 0;
   mock = installSpeechRecognition();
 });
 afterEach(() => uninstallSpeechRecognition());
@@ -111,6 +130,39 @@ describe('MicButton', () => {
     });
     expect(onStateChange).toHaveBeenLastCalledWith(expect.objectContaining({ status: 'result' }));
     expect(screen.getByRole('button', { name: 'Dilo' })).toBeEnabled();
+  });
+
+  it('silencia los sonidos del juego mientras escucha y procesa; los libera al terminar', async () => {
+    seenNotice();
+    const user = userEvent.setup();
+    render(<MicButton onResult={() => {}} />);
+    expect(mockSound.active).toBe(0);
+
+    await user.click(screen.getByRole('button', { name: 'Hablar' }));
+    expect(mockSound.active).toBe(1);
+    mock.last().emitSpeechEnd();
+    // Sigue pedida (una sola vez) mientras procesa.
+    expect(mockSound.active).toBe(1);
+    expect(mockSound.requested).toBe(1);
+    mock.last().say('hello');
+    expect(mockSound.active).toBe(0);
+
+    // Con error también se libera.
+    await user.click(screen.getByRole('button', { name: 'Hablar' }));
+    expect(mockSound.active).toBe(1);
+    mock.last().emitError('no-speech');
+    expect(mockSound.active).toBe(0);
+  });
+
+  it('al desmontarse mientras escucha libera la supresión', async () => {
+    seenNotice();
+    const user = userEvent.setup();
+    const { unmount } = render(<MicButton onResult={() => {}} />);
+    await user.click(screen.getByRole('button', { name: 'Hablar' }));
+    expect(mockSound.active).toBe(1);
+    unmount();
+    expect(mockSound.active).toBe(0);
+    expect(mock.last().aborted).toBe(true);
   });
 
   it('pulsar mientras escucha detiene y procesa lo oído', async () => {

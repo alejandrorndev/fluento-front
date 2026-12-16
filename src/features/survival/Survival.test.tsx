@@ -17,6 +17,17 @@ import {
   type SpeechSynthesisMock,
 } from '@/test/speech-mocks';
 
+const mockPlay = jest.fn<void, [string, { combo?: number }?]>();
+jest.mock('@/shared/sound', () => ({
+  useSound: () => mockPlay,
+  playSound: (...args: Parameters<typeof mockPlay>) => mockPlay(...args),
+  suppressSounds: () => () => {},
+}));
+
+/** Sonidos de la partida, sin los de nivel y logros (los pide `useProgressUpdate`). */
+const gameSounds = () =>
+  mockPlay.mock.calls.filter(([name]) => name !== 'levelUp' && name !== 'achievement');
+
 const renderAt = (route: string) => renderWithProviders(null, { route, routes });
 
 function setupApi(options: Parameters<typeof createSurvivalApi>[0] = {}) {
@@ -72,6 +83,7 @@ describe('supervivencia', () => {
     );
     expect(within(result).getByText('equipaje')).toHaveClass('line-through');
     expect(within(result).getByText('Te queda 1 vida.')).toBeInTheDocument();
+    expect(mockPlay).toHaveBeenLastCalledWith('lifeLost');
     expect(within(gameState()).getByText('1 de 2 vidas')).toBeInTheDocument();
     expect(hearts('full')).toHaveLength(1);
     expect(hearts('empty')).toHaveLength(1);
@@ -84,6 +96,8 @@ describe('supervivencia', () => {
     await user.keyboard('dedline{Enter}');
     result = await feedback();
     expect(within(result).getByText('¡Te quedaste sin vidas!')).toBeInTheDocument();
+    // La vida perdida suena con la corrección; el fin de partida, al ver el final.
+    expect(gameSounds()).toEqual([['lifeLost'], ['lifeLost']]);
     expect(within(gameState()).getByText('0 de 2 vidas')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Terminar partida' })).not.toBeInTheDocument();
     expect(api.answerBodies).toEqual([
@@ -94,6 +108,7 @@ describe('supervivencia', () => {
     await user.click(screen.getByRole('button', { name: 'Ver resultado' }));
 
     expect(screen.getByRole('heading', { name: '¡Sin vidas!' })).toBeInTheDocument();
+    expect(gameSounds()).toEqual([['lifeLost'], ['lifeLost'], ['gameOver']]);
     expect(statValue('Aciertos')).toHaveTextContent('0');
     expect(statValue('Puntos ganados')).toHaveTextContent('0');
     expect(screen.queryByText('¡Nuevo récord!')).not.toBeInTheDocument();
@@ -124,6 +139,13 @@ describe('supervivencia', () => {
     await user.click(screen.getByRole('button', { name: 'Ver resultado' }));
 
     expect(screen.getByRole('heading', { name: '¡Las respondiste todas!' })).toBeInTheDocument();
+    // Combo de aciertos seguidos y, sin perder vidas, `perfect` al ver el final.
+    expect(gameSounds()).toEqual([
+      ['correct', { combo: 1 }],
+      ['correct', { combo: 2 }],
+      ['correct', { combo: 3 }],
+      ['perfect'],
+    ]);
     expect(statValue('Aciertos')).toHaveTextContent('3');
     expect(statValue('Puntos ganados')).toHaveTextContent('15');
     expect(screen.getByRole('status')).toHaveTextContent('¡Nuevo récord!');
@@ -160,6 +182,8 @@ describe('supervivencia', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Terminar partida' }));
 
     expect(await screen.findByRole('heading', { name: 'Partida terminada' })).toBeInTheDocument();
+    // Lo respondido antes de recargar no suena; terminar a mano cierra con `complete`.
+    expect(gameSounds()).toEqual([['complete']]);
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(statValue('Aciertos')).toHaveTextContent('1');
     expect(statValue('Puntos ganados')).toHaveTextContent('5');
@@ -220,6 +244,35 @@ describe('supervivencia', () => {
     await user.keyboard('1');
 
     expect(await screen.findByRole('heading', { name: '¡Sin vidas!' })).toBeInTheDocument();
+    // Terminada en otra pestaña: aquí no se vio ninguna corrección ni el momento del final.
+    expect(gameSounds()).toEqual([]);
+  });
+
+  it('perder una vida reinicia el combo y, si se responden todas con fallos, suena `complete`', async () => {
+    setupApi();
+    const user = userEvent.setup();
+    renderAt('/survival');
+
+    await user.click(await screen.findByRole('button', { name: 'Empezar' }));
+    await screen.findByRole('region', { name: 'Elige el significado' });
+
+    await user.keyboard('1');
+    await feedback();
+    await user.keyboard('{Enter}');
+    await user.keyboard('dedline{Enter}');
+    await feedback();
+    await user.keyboard('{Enter}');
+    await user.keyboard('1');
+    await feedback();
+    await user.click(screen.getByRole('button', { name: 'Ver resultado' }));
+
+    expect(screen.getByRole('heading', { name: '¡Las respondiste todas!' })).toBeInTheDocument();
+    expect(gameSounds()).toEqual([
+      ['correct', { combo: 1 }],
+      ['lifeLost'],
+      ['correct', { combo: 1 }],
+      ['complete'],
+    ]);
   });
 
   it('una palabra propia sin ejemplo pide escribirla a partir del significado', async () => {

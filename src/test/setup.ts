@@ -3,7 +3,8 @@ import { API_URL, server } from './server';
 
 // `import.meta.env` no existe en Jest: se sustituye el único módulo que lo lee.
 jest.mock('@/shared/config/env', () => ({
-  env: { apiUrl: API_URL },
+  // `isDev` falso como en producción; las pruebas que lo necesiten lo cambian en el objeto.
+  env: { apiUrl: API_URL, isDev: false },
 }));
 
 // Toda petición sin handler hace fallar la prueba.

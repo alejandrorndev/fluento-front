@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { AnswerErrorAlert } from '@/features/study/parts';
 import type { ApiError } from '@/shared/api/api-error';
+import { useSound } from '@/shared/sound';
 import { Button } from '@/shared/ui/Button';
 import { GrammarErrorCode, type GrammarAttemptDto, type GrammarExerciseResultDto } from './api';
 import { GrammarAnswerFeedback } from './GrammarAnswerFeedback';
@@ -32,6 +33,9 @@ type GrammarPracticeProps = {
  * Práctica (corte 5.1): un ejercicio a la vez. Cada respuesta se comprueba y se guarda al momento,
  * con su corrección y sus puntos ya sumados; al terminar el último, "Ver resultado" cierra el
  * intento. Si se sale a medias, "Continuar" retoma donde quedó.
+ *
+ * Sonido al aparecer cada corrección: `correct` con el combo de aciertos seguidos de esta práctica
+ * (empieza en 0 al montarla, también al retomar) o `incorrect`, que lo reinicia.
  */
 export function GrammarPractice({
   attempt,
@@ -51,6 +55,9 @@ export function GrammarPractice({
   const [awarded, setAwarded] = useState<Record<string, number>>({});
   const [draft, setDraft] = useState<LocalAnswer | undefined>();
   const checkRef = useRef<HTMLButtonElement>(null);
+  /** Aciertos seguidos en esta práctica, para el tono de `correct`. */
+  const comboRef = useRef(0);
+  const play = useSound();
   const answer = useAnswerGrammarExercise();
 
   const exercise = exercises[index];
@@ -72,6 +79,13 @@ export function GrammarPractice({
           setResults((current) => ({ ...current, [exercise.exerciseId]: response.result }));
           setAwarded((current) => ({ ...current, [exercise.exerciseId]: response.pointsAwarded }));
           setPoints(response.attemptPoints);
+          if (response.result.correct) {
+            comboRef.current += 1;
+            play('correct', { combo: comboRef.current });
+          } else {
+            comboRef.current = 0;
+            play('incorrect');
+          }
         },
         onError: (error) => {
           if (error.code === GrammarErrorCode.AttemptSubmitted) onSubmittedElsewhere();

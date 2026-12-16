@@ -1,7 +1,8 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useParams } from 'react-router';
 import type { AchievementDto } from '@/features/achievements/api';
 import { AnswerErrorAlert } from '@/features/study/parts';
+import { useSound } from '@/shared/sound';
 import { Button } from '@/shared/ui/Button';
 import { ButtonLink } from '@/shared/ui/ButtonLink';
 import { Card } from '@/shared/ui/Card';
@@ -75,6 +76,26 @@ function SessionView({ session, reload }: SessionViewProps) {
   /** Corrección en pantalla: se mantiene hasta pulsar "Siguiente". */
   const [feedback, setFeedback] = useState<Feedback | null>(null);
   const [newAchievements, setNewAchievements] = useState<AchievementDto[]>([]);
+  const play = useSound();
+  /** Aciertos seguidos en esta sesión (sube el tono de `correct`). */
+  const combo = useRef(0);
+  /** Ítem cuya corrección ya sonó: el efecto puede repetirse (StrictMode) sin volver a sonar. */
+  const soundedItem = useRef<string | null>(null);
+
+  // La corrección suena en un efecto, no al llegar la respuesta: en el mismo commit se desmonta el
+  // audio del ítem, que corta la voz y libera la supresión de sonidos; así el sonido no se pisa con
+  // la voz ni se pierde por ella.
+  useEffect(() => {
+    if (!feedback || soundedItem.current === feedback.item.itemId) return;
+    soundedItem.current = feedback.item.itemId;
+    if (feedback.result.correct) {
+      combo.current += 1;
+      play('correct', { combo: combo.current });
+    } else {
+      combo.current = 0;
+      play('incorrect');
+    }
+  }, [feedback, play]);
 
   if (session.status === 'completed') {
     if (session.summary) {
@@ -95,6 +116,7 @@ function SessionView({ session, reload }: SessionViewProps) {
   const finish = () =>
     complete.mutate(undefined, {
       onSuccess: (result) => {
+        play(result.summary.perfect ? 'perfect' : 'complete');
         setNewAchievements(result.newAchievements ?? []);
         setFeedback(null);
       },

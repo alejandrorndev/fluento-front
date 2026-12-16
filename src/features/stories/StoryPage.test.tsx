@@ -16,6 +16,16 @@ import {
   type SpeechSynthesisMock,
 } from '@/test/speech-mocks';
 
+const mockPlay = jest.fn<void, [name: string, options?: { combo?: number }]>();
+jest.mock('@/shared/sound', () => ({
+  useSound: () => mockPlay,
+  suppressSounds: () => () => {},
+}));
+
+/** Sonidos de la pantalla (sin los de logro/nivel, que pide el aviso de progreso). */
+const ownSounds = () =>
+  mockPlay.mock.calls.filter(([name]) => name !== 'achievement' && name !== 'levelUp');
+
 const SLUG = 'the-lost-laptop';
 const renderAt = (route: string) => renderWithProviders(null, { route, routes });
 
@@ -88,6 +98,7 @@ describe('historias: lectura', () => {
     expect(feedback()).toHaveTextContent('+5 puntos ganados');
     expect(feedback()).toHaveTextContent('El texto dice: “She has a big presentation today.”');
     expect(api.answersSent).toEqual([{ optionId: 'q1-b' }]);
+    expect(mockPlay.mock.calls).toEqual([['correct', { combo: 1 }]]);
     expect(within(group).getByRole('button', { name: /Opción 2.*\(correcta\)/ })).toBeDisabled();
     expect(call).toBeEnabled();
     expect(call).not.toHaveAccessibleDescription();
@@ -117,6 +128,7 @@ describe('historias: lectura', () => {
     await waitFor(() => expect(feedback()).toHaveTextContent('No es correcto'));
     expect(feedback()).toHaveTextContent('Sin puntos');
     expect(feedback()).toHaveTextContent('Respuesta correcta: She has a big presentation');
+    expect(mockPlay.mock.calls).toEqual([['incorrect']]);
     expect(
       within(group).getByRole('button', { name: /It is her birthday \(tu respuesta\)/ }),
     ).toBeInTheDocument();
@@ -179,10 +191,14 @@ describe('historias: lectura', () => {
     // s2-run no tiene pregunta: se decide enseguida.
     await screen.findByRole('heading', { name: 'Lo que pasa después' });
     expect(screen.queryByRole('status', { name: 'Corrección' })).not.toBeInTheDocument();
+    // Decidir no suena: no hay acierto ni error en un camino.
+    expect(ownSounds()).toEqual([['correct', { combo: 1 }]]);
     await user.click(decisionButton('Prepare a plan B.'));
 
     const heading = await screen.findByRole('heading', { level: 2, name: 'El plan B' });
     await waitFor(() => expect(heading).toHaveFocus());
+    // Al llegar al final, siempre "complete" (nunca "perfect").
+    expect(ownSounds()).toEqual([['correct', { combo: 1 }], ['complete']]);
     const ending = heading.closest('section')!;
     expect(ending).toHaveTextContent('Final neutral');
     expect(ending).toHaveTextContent('¡Final nuevo!');
@@ -326,6 +342,8 @@ describe('historias: lectura', () => {
 
     await user.click(decisionButton('Take a taxi to Northgate.'));
     expect(await screen.findByRole('heading', { level: 2, name: 'Final feliz' })).toBeVisible();
+    // La corrección que ya estaba no vuelve a sonar; el final, sí.
+    expect(ownSounds()).toEqual([['complete']]);
   });
 
   it('si la pregunta se respondió en otra pestaña (409) deja decidir', async () => {
@@ -352,6 +370,8 @@ describe('historias: lectura', () => {
     const heading = await screen.findByRole('heading', { level: 2, name: 'Final feliz' });
     const ending = heading.closest('section')!;
     expect(ending).not.toHaveTextContent('Puntos ganados');
+    // Retomar un final ya visto no suena.
+    expect(mockPlay).not.toHaveBeenCalled();
     expect(
       within(ending).getByRole('button', { name: 'Leer otra vez para descubrir otro final' }),
     ).toBeEnabled();

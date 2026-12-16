@@ -1,7 +1,8 @@
-import { useReducer, useState } from 'react';
+import { useReducer, useRef, useState } from 'react';
 import { AnswerErrorAlert } from '@/features/study/parts';
 import { useFocusOnMount } from '@/features/study/use-focus-on-mount';
 import type { ApiError } from '@/shared/api/api-error';
+import { useSound } from '@/shared/sound';
 import { StoryErrorCode, type StoryDetailDto, type StoryRunDto } from './api';
 import { useAnswerStoryQuestion, useDecideStory } from './queries';
 import {
@@ -51,12 +52,25 @@ export function StoryReader({
   const decide = useDecideStory(run.id);
   const [lastAnswer, setLastAnswer] = useState<string | null>(null);
   const [lastDecision, setLastDecision] = useState<string | null>(null);
+  const play = useSound();
+  /** Preguntas acertadas seguidas en esta lectura (sube el tono de `correct`). */
+  const combo = useRef(0);
 
   const submitAnswer = (optionId: string) => {
     if (answer.isPending || !isQuestionPending(state)) return;
     setLastAnswer(optionId);
     answer.mutate(optionId, {
-      onSuccess: (result) => dispatch({ type: 'answered', optionId, result }),
+      onSuccess: (result) => {
+        // Suena con la corrección de la pregunta de comprensión.
+        if (result.correct) {
+          combo.current += 1;
+          play('correct', { combo: combo.current });
+        } else {
+          combo.current = 0;
+          play('incorrect');
+        }
+        dispatch({ type: 'answered', optionId, result });
+      },
       onError: (error) => {
         if (error.code === StoryErrorCode.AlreadyAnswered) dispatch({ type: 'already-answered' });
         else if (isRunFinished(error)) onRunFinished();
@@ -70,6 +84,9 @@ export function StoryReader({
     setLastDecision(optionId);
     decide.mutate(optionId, {
       onSuccess: (result) => {
+        // Al llegar a un final: solo `complete`. Las decisiones no son aciertos ni errores (cada
+        // camino da un final válido), así que no hay `perfect`.
+        if (result.finished || result.node.ending) play('complete');
         dispatch({ type: 'decided', result });
         answer.reset();
         decide.reset();

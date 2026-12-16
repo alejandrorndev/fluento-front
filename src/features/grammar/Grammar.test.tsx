@@ -13,6 +13,13 @@ import {
   type SpeechSynthesisMock,
 } from '@/test/speech-mocks';
 
+const mockPlay = jest.fn<void, [string, { combo?: number }?]>();
+jest.mock('@/shared/sound', () => ({
+  useSound: () => mockPlay,
+  playSound: (...args: Parameters<typeof mockPlay>) => mockPlay(...args),
+  suppressSounds: () => () => {},
+}));
+
 const renderAt = (route: string) => renderWithProviders(null, { route, routes });
 
 function setupApi(options: Parameters<typeof createGrammarApi>[0] = {}) {
@@ -128,6 +135,7 @@ describe('gramática', () => {
     // La respuesta se guarda y se corrige al momento, con sus puntos ya ganados.
     let result = await feedback();
     expect(within(result).getByText('¡Correcto!')).toBeInTheDocument();
+    expect(mockPlay).toHaveBeenLastCalledWith('correct', { combo: 1 });
     expect(within(result).getByText(/\+5/)).toHaveTextContent('+5 ⭐puntos ganados');
     expect(within(result).getByText('Con I siempre se usa am.')).toBeInTheDocument();
     expect(api.answered).toEqual([{ exerciseId: 'g1', optionId: 'g1-a' }]);
@@ -156,10 +164,14 @@ describe('gramática', () => {
     result = await feedback();
     expect(within(result).getByText('¡Correcto!')).toBeInTheDocument();
     expect(api.answered[1]).toEqual({ exerciseId: 'g2', wordIds: ['g2-c', 'g2-b', 'g2-a'] });
+    expect(mockPlay).toHaveBeenLastCalledWith('correct', { combo: 2 });
     expect(api.submitted).toHaveLength(0);
     await user.click(within(result).getByRole('button', { name: 'Ver resultado' }));
 
     expect(await screen.findByRole('heading', { name: '¡Lección aprobada!' })).toBeInTheDocument();
+    // Sin ningún fallo: `perfect`, una sola vez.
+    expect(mockPlay).toHaveBeenLastCalledWith('perfect');
+    expect(mockPlay.mock.calls.filter(([name]) => name === 'perfect')).toHaveLength(1);
     // Terminar no reenvía las respuestas: ya están guardadas.
     expect(api.submitted).toEqual([{}]);
     expect(screen.getByRole('status')).toHaveTextContent('Desbloqueaste: Artículos a / an / the');
@@ -184,6 +196,7 @@ describe('gramática', () => {
 
     const result = await feedback();
     expect(within(result).getByText('¡Casi!')).toBeInTheDocument();
+    expect(mockPlay).toHaveBeenLastCalledWith('incorrect');
     expect(within(result).getByText(/Respuesta correcta/)).toHaveTextContent(
       'Respuesta correcta: am',
     );
@@ -195,6 +208,9 @@ describe('gramática', () => {
     await orderAndFinish(user, await screen.findByRole('region', { name: 'Ordena la frase' }));
 
     expect(await screen.findByRole('heading', { name: 'Aún no la apruebas' })).toBeInTheDocument();
+    // El fallo reinició el combo; con un fallo el final es `complete`.
+    expect(mockPlay).toHaveBeenCalledWith('correct', { combo: 1 });
+    expect(mockPlay).toHaveBeenLastCalledWith('complete');
     const wrong = screen.getByRole('listitem', { name: 'Ejercicio 1: incorrecto' });
     expect(wrong).toHaveTextContent('Tu respuesta: is');
     expect(wrong).toHaveTextContent('Correcta: am');

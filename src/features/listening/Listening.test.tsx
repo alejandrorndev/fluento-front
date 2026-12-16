@@ -20,6 +20,26 @@ import {
   type SpeechSynthesisMock,
 } from '@/test/speech-mocks';
 
+/** Sonidos pedidos y, por cada uno, si la supresión (voz o micrófono) estaba activa al pedirlo. */
+const mockPlay = jest.fn<void, [name: string, options?: { combo?: number }]>();
+const mockSound = { suppressed: 0, playedWhileSuppressed: [] as boolean[] };
+jest.mock('@/shared/sound', () => ({
+  useSound: () => (name: string, options?: { combo?: number }) => {
+    mockSound.playedWhileSuppressed.push(mockSound.suppressed > 0);
+    if (options) mockPlay(name, options);
+    else mockPlay(name);
+  },
+  suppressSounds: () => {
+    mockSound.suppressed += 1;
+    let released = false;
+    return () => {
+      if (released) return;
+      released = true;
+      mockSound.suppressed -= 1;
+    };
+  },
+}));
+
 const renderAt = (route: string) => renderWithProviders(null, { route, routes });
 
 function setupApi(options: Parameters<typeof createListeningApi>[0] = {}) {
@@ -50,6 +70,8 @@ async function startSession(user: User) {
 let tts: SpeechSynthesisMock;
 beforeEach(() => {
   tts = installSpeechSynthesisMock();
+  mockSound.suppressed = 0;
+  mockSound.playedWhileSuppressed = [];
 });
 afterEach(() => uninstallSpeechSynthesisMock());
 
@@ -94,6 +116,11 @@ describe('escuchar: elegir lo que se oyó', () => {
     expect(status).toHaveTextContent('+5 puntos ganados');
     expect(status).toHaveTextContent('Sonó: apple');
     expect(api.answersSent).toEqual([{ itemId: 'item-1', optionId: 'opt-c' }]);
+    // La voz seguía sonando al responder: al aparecer la corrección se corta, se libera la
+    // supresión y entonces suena el acierto (una sola vez).
+    expect(mockPlay.mock.calls).toEqual([['correct', { combo: 1 }]]);
+    expect(mockSound.playedWhileSuppressed).toEqual([false]);
+    expect(mockSound.suppressed).toBe(0);
     expect(screen.getByRole('progressbar', { name: 'Ítems respondidos' })).toHaveAttribute(
       'aria-valuetext',
       '1 de 2',
@@ -124,6 +151,8 @@ describe('escuchar: elegir lo que se oyó', () => {
     expect(status).toHaveTextContent('Elegiste: maple');
     expect(status).not.toHaveTextContent('puntos');
     expect(within(status).getByText('maple')).toHaveClass('line-through');
+    expect(mockPlay.mock.calls).toEqual([['incorrect']]);
+    expect(mockSound.playedWhileSuppressed).toEqual([false]);
   });
 
   it('🔊 repite el audio y 🐢 lo dice más lento; un clic mientras suena lo detiene', async () => {
@@ -197,6 +226,8 @@ describe('escuchar: dictado', () => {
     expect(status).toHaveTextContent('¡Casi perfecto!');
     expect(status).toHaveTextContent('+8 puntos ganados');
     expect(status).toHaveTextContent('Casi: revisa la ortografía.');
+    // "Casi" cuenta como acierto.
+    expect(mockPlay).toHaveBeenCalledWith('correct', { combo: 1 });
     expect(status).toHaveTextContent('Escribiste: thank yo');
   });
 
@@ -212,6 +243,7 @@ describe('escuchar: dictado', () => {
     expect(status).toHaveTextContent('Era: thank you');
     expect(status).toHaveTextContent('No escribiste nada esta vez.');
     expect(api.answersSent).toEqual([{ itemId: 'item-2', text: '' }]);
+    expect(mockPlay.mock.calls).toEqual([['incorrect']]);
   });
 
   it('mal escrito: tacha lo que se escribió', async () => {
@@ -406,6 +438,29 @@ describe('escuchar: fin de la sesión', () => {
     expect(screen.queryByRole('region', { name: 'Corrección' })).not.toBeInTheDocument();
     expect(await screen.findAllByText('¡Logro desbloqueado!')).toHaveLength(2);
     expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
+    // Dos aciertos seguidos (el combo sube) y, sin errores, la fanfarria perfecta al final (los
+    // sonidos de logro/nivel los pide el aviso de progreso, aparte).
+    const own = mockPlay.mock.calls.filter(
+      ([name]) => name !== 'achievement' && name !== 'levelUp',
+    );
+    expect(own).toEqual([['correct', { combo: 1 }], ['correct', { combo: 2 }], ['perfect']]);
+  });
+
+  it('con algún error, el final suena "complete"', async () => {
+    const api = setupApi();
+    const user = userEvent.setup();
+    renderAt('/listening');
+    await startSession(user);
+
+    await user.keyboard('2');
+    await user.click(await screen.findByRole('button', { name: 'Siguiente' }));
+    await user.type(await dictationInput(), 'thank you{Enter}');
+    await user.click(await screen.findByRole('button', { name: 'Ver resultado' }));
+
+    await waitFor(() => expect(api.completed()).toBe(1));
+    await waitFor(() => expect(mockPlay).toHaveBeenLastCalledWith('complete'));
+    // El fallo reinició el combo.
+    expect(mockPlay.mock.calls).toEqual([['incorrect'], ['correct', { combo: 1 }], ['complete']]);
   });
 
   it('si se recargó tras el último ítem, "Ver resultado" completa la sesión', async () => {

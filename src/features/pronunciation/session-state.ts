@@ -2,6 +2,7 @@ import {
   MAX_ATTEMPTS,
   type PronunciationAttemptResultDto,
   type PronunciationItemDto,
+  type PronunciationQuality,
   type PronunciationSessionDto,
 } from './api';
 
@@ -64,3 +65,14 @@ export function itemPoints(item: PronunciationItemDto): number {
   if (item.bestQuality === 'good') return 2;
   return 0;
 }
+
+/**
+ * Calidad que cuenta como acierto para los sonidos: `excellent` (90 % o más de las palabras) y
+ * `good` (60 % o más), las que dan puntos. `retry` (menos del 60 %) es "Inténtalo otra vez".
+ */
+export const isGoodQuality = (quality: PronunciationQuality | null) =>
+  quality === 'excellent' || quality === 'good';
+
+/** Sesión sin errores: todos los ítems terminaron en 🟢 o 🟡 (ninguno en 🔴, saltado sin intento ni vacío). */
+export const isPerfectSession = (items: PronunciationItemDto[]) =>
+  items.length > 0 && items.every((item) => isGoodQuality(item.bestQuality));

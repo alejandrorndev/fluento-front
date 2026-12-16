@@ -8,10 +8,29 @@ import {
 } from '@/test/speech-mocks';
 import { SpeakButton } from './SpeakButton';
 
+/** Supresión de sonidos: cuántas peticiones siguen activas y cuántas se hicieron. */
+const mockSound = { active: 0, requested: 0 };
+jest.mock('@/shared/sound', () => ({
+  useSound: () => () => {},
+  playSound: () => {},
+  suppressSounds: () => {
+    mockSound.active += 1;
+    mockSound.requested += 1;
+    let released = false;
+    return () => {
+      if (released) return;
+      released = true;
+      mockSound.active -= 1;
+    };
+  },
+}));
+
 let tts: SpeechSynthesisMock;
 
 beforeEach(() => {
   localStorage.clear();
+  mockSound.active = 0;
+  mockSound.requested = 0;
   tts = installSpeechSynthesisMock();
 });
 
@@ -123,5 +142,36 @@ describe('SpeakButton', () => {
     await user.click(screen.getByRole('button', { name: 'Escuchar: apple' }));
     unmount();
     expect(tts.current).toBeNull();
+  });
+
+  it('silencia los sonidos del juego mientras habla y los libera al terminar, al fallar o al detener', async () => {
+    const user = userEvent.setup();
+    render(<SpeakButton text="apple" />);
+    const button = screen.getByRole('button', { name: 'Escuchar: apple' });
+    expect(mockSound.active).toBe(0);
+
+    await user.click(button);
+    expect(mockSound.active).toBe(1);
+    tts.finish();
+    expect(mockSound.active).toBe(0);
+
+    await user.click(button);
+    expect(mockSound.active).toBe(1);
+    tts.fail();
+    expect(mockSound.active).toBe(0);
+
+    await user.click(button);
+    await user.click(button); // detener
+    expect(mockSound.active).toBe(0);
+    expect(mockSound.requested).toBe(3);
+  });
+
+  it('al desmontarse mientras habla libera la supresión', async () => {
+    const user = userEvent.setup();
+    const { unmount } = render(<SpeakButton text="apple" />);
+    await user.click(screen.getByRole('button', { name: 'Escuchar: apple' }));
+    expect(mockSound.active).toBe(1);
+    unmount();
+    expect(mockSound.active).toBe(0);
   });
 });
