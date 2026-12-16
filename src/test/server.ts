@@ -5,6 +5,7 @@ import { registeredMe } from './fixtures/auth';
 import { dashboardResolver } from './fixtures/dashboard';
 import { healthOk } from './fixtures/health';
 import { statsResolver } from './fixtures/gamification';
+import { passwordResetVerifyResolver } from './fixtures/password-reset';
 import { survivalStatusResolver } from './fixtures/survival-status';
 import { topicsResolver, wordsResolver } from './fixtures/vocabulary';
 
@@ -27,6 +28,7 @@ export const handlers = [
   http.get(apiUrl('/dashboard'), dashboardResolver()),
   http.get(apiUrl('/survival'), survivalStatusResolver()),
   http.get(apiUrl('/achievements'), achievementsResolver()),
+  http.post(apiUrl('/auth/password-reset/verify'), passwordResetVerifyResolver),
 ];
 
 export const server = setupServer(...handlers);

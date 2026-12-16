@@ -6,6 +6,7 @@ import type { components } from '@/shared/api/schema';
 
 export type PasswordResetRequestDto = components['schemas']['PasswordResetRequestDto'];
 export type PasswordResetConfirmDto = components['schemas']['PasswordResetConfirmDto'];
+export type PasswordResetVerifyDto = components['schemas']['PasswordResetVerifyDto'];
 
 /** Código del 400 de `confirm`: el token no existe, ya se usó o caducó. */
 export const PASSWORD_RESET_TOKEN_INVALID = 'PASSWORD_RESET_TOKEN_INVALID';
@@ -27,4 +28,13 @@ export function requestPasswordReset(body: PasswordResetRequestDto): Promise<voi
  */
 export function confirmPasswordReset(body: PasswordResetConfirmDto): Promise<void> {
   return sendVoid(() => apiClient.POST('/api/v1/auth/password-reset/confirm', { body }));
+}
+
+/**
+ * `POST /auth/password-reset/verify` (204): comprueba el token del enlace sin gastarlo, para no
+ * mostrar el formulario con un enlace que ya no sirve. 400 `PASSWORD_RESET_TOKEN_INVALID` si no
+ * existe, ya se usó o caducó; 429 al comprobar demasiados.
+ */
+export function verifyPasswordReset(body: PasswordResetVerifyDto): Promise<void> {
+  return sendVoid(() => apiClient.POST('/api/v1/auth/password-reset/verify', { body }));
 }

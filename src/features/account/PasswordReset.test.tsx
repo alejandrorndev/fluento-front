@@ -19,7 +19,7 @@ async function fillPasswords(
   password: string,
   confirm = password,
 ) {
-  await user.type(screen.getByLabelText('Contraseña nueva'), password);
+  await user.type(await screen.findByLabelText('Contraseña nueva'), password);
   await user.type(screen.getByLabelText('Repite la contraseña'), confirm);
   await user.click(screen.getByRole('button', { name: 'Guardar contraseña' }));
 }
@@ -92,13 +92,14 @@ describe('restablecer la contraseña por correo', () => {
   });
 
   describe('/restablecer-contrasena', () => {
-    it('sin token explica que falta el enlace y ofrece pedir uno', async () => {
-      const { user, router } = renderAt('/restablecer-contrasena');
+    it('sin token explica que falta el enlace y ofrece pedir uno, sin llamar al back', async () => {
+      const { user, api, router } = renderAt('/restablecer-contrasena');
 
       expect(screen.getByRole('heading', { name: 'Falta el enlace' })).toBeInTheDocument();
       await user.click(screen.getByRole('link', { name: 'Pedir un enlace' }));
 
       expect(router.state.location.pathname).toBe('/recuperar-contrasena');
+      expect(api.verifies).toHaveLength(0);
     });
 
     it('quita el token de la URL al entrar', async () => {
@@ -109,6 +110,74 @@ describe('restablecer la contraseña por correo', () => {
       expect(
         screen.getByRole('heading', { name: 'Crea una contraseña nueva' }),
       ).toBeInTheDocument();
+    });
+
+    it('comprueba el enlace antes de mostrar el formulario', async () => {
+      const { api } = renderAt(`/restablecer-contrasena?token=${TOKEN}`);
+
+      expect(screen.getByRole('status')).toHaveTextContent('Comprobando el enlace…');
+      expect(screen.getByRole('status')).toHaveAttribute('aria-busy', 'true');
+      expect(screen.queryByLabelText('Contraseña nueva')).not.toBeInTheDocument();
+
+      expect(await screen.findByLabelText('Contraseña nueva')).toBeInTheDocument();
+      expect(screen.queryByText('Comprobando el enlace…')).not.toBeInTheDocument();
+      expect(api.verifies).toEqual([{ token: TOKEN }]);
+    });
+
+    it('con un enlace ya usado o caducado va directo al aviso, sin formulario', async () => {
+      const { user, api, router } = renderAt(
+        `/restablecer-contrasena?token=${TOKEN}`,
+        createPasswordResetApi({ verify: { kind: 'invalid-token' } }),
+      );
+
+      expect(
+        await screen.findByRole('heading', { name: 'El enlace no es válido o ya caducó' }),
+      ).toHaveFocus();
+      expect(screen.queryByLabelText('Contraseña nueva')).not.toBeInTheDocument();
+      expect(api.verifies).toHaveLength(1);
+      expect(api.confirms).toHaveLength(0);
+
+      await user.click(screen.getByRole('link', { name: 'Pedir otro enlace' }));
+      expect(router.state.location.pathname).toBe('/recuperar-contrasena');
+    });
+
+    it('con 429 al comprobar pide esperar y deja reintentar', async () => {
+      const { user, api } = renderAt(
+        `/restablecer-contrasena?token=${TOKEN}`,
+        createPasswordResetApi({
+          verify: [{ kind: 'rate-limited', retryAfterSeconds: 120 }, { kind: 'ok' }],
+        }),
+      );
+
+      expect(await screen.findByRole('heading', { name: 'Espera un momento' })).toHaveFocus();
+      expect(screen.getByRole('alert')).toHaveTextContent('Demasiados intentos, espera 2 minutos.');
+      expect(screen.queryByLabelText('Contraseña nueva')).not.toBeInTheDocument();
+
+      await user.click(screen.getByRole('button', { name: 'Reintentar' }));
+
+      expect(await screen.findByLabelText('Contraseña nueva')).toBeInTheDocument();
+      expect(api.verifies).toHaveLength(2);
+    });
+
+    it.each([
+      ['sin conexión', { kind: 'network-error' as const }],
+      ['con un error del servidor', { kind: 'server-error' as const }],
+    ])('%s al comprobar ofrece "Reintentar" y vuelve a comprobar', async (_, failure) => {
+      const { user, api } = renderAt(
+        `/restablecer-contrasena?token=${TOKEN}`,
+        createPasswordResetApi({ verify: [failure, { kind: 'ok' }] }),
+      );
+
+      expect(
+        await screen.findByRole('heading', { name: 'No pudimos comprobar el enlace' }),
+      ).toHaveFocus();
+      expect(screen.getByRole('alert')).not.toBeEmptyDOMElement();
+      expect(screen.queryByLabelText('Contraseña nueva')).not.toBeInTheDocument();
+
+      await user.click(screen.getByRole('button', { name: 'Reintentar' }));
+
+      expect(await screen.findByLabelText('Contraseña nueva')).toBeInTheDocument();
+      expect(api.verifies).toEqual([{ token: TOKEN }, { token: TOKEN }]);
     });
 
     it('con token válido cambia la contraseña y lleva al login', async () => {
@@ -127,7 +196,7 @@ describe('restablecer la contraseña por correo', () => {
       expect(router.state.location.pathname).toBe('/login');
     });
 
-    it('con un token inválido o caducado ofrece pedir otro', async () => {
+    it('si el enlace caduca entre la comprobación y el envío, ofrece pedir otro', async () => {
       const { user, router } = renderAt(
         `/restablecer-contrasena?token=${TOKEN}`,
         createPasswordResetApi({ confirm: { kind: 'invalid-token' } }),
@@ -160,7 +229,7 @@ describe('restablecer la contraseña por correo', () => {
 
     it('muestra la fuerza de la contraseña y no envía una demasiado corta', async () => {
       const { user, api } = renderAt(`/restablecer-contrasena?token=${TOKEN}`);
-      const password = screen.getByLabelText('Contraseña nueva');
+      const password = await screen.findByLabelText('Contraseña nueva');
 
       await user.type(password, 'abcdefgh');
       expect(password).toHaveAccessibleDescription(/Débil/);
