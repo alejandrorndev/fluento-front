@@ -15,6 +15,13 @@ import {
 import { StudySessionPage } from './StudySessionPage';
 import { StudyStartPage } from './StudyStartPage';
 
+const mockPlay = jest.fn<void, [string, { combo?: number }?]>();
+jest.mock('@/shared/sound', () => ({
+  useSound: () => mockPlay,
+  playSound: (...args: Parameters<typeof mockPlay>) => mockPlay(...args),
+  suppressSounds: () => () => {},
+}));
+
 const studyRoutes = [
   { path: '/study', element: <StudyStartPage /> },
   { path: '/study/:sessionId', element: <StudySessionPage /> },
@@ -258,6 +265,8 @@ describe('sesión de estudio', () => {
 
     expect(await screen.findByRole('heading', { name: '¡Sesión completada!' })).toBeInTheDocument();
     expect(screen.getByText('¡No fallaste ninguna palabra!')).toBeInTheDocument();
+    // Sin fallos: el resumen suena con `perfect`.
+    expect(mockPlay.mock.calls).toEqual([['perfect']]);
   });
 
   it('una sesión completada muestra el resumen; sin palabras por ver, "Aprender 10 palabras más" lo celebra', async () => {
@@ -315,6 +324,54 @@ describe('sesión de estudio', () => {
     await user.click(within(alert).getByRole('button', { name: 'Reintentar' }));
 
     expect(await screen.findByRole('region', { name: 'Palabra nueva' })).toBeInTheDocument();
+  });
+});
+
+describe('sonidos de la sesión', () => {
+  it('suena al ver cada corrección (combo de la sesión) y `complete` al resumen con fallos', async () => {
+    setupApi();
+    const user = userEvent.setup();
+    renderAt(`/study/${SESSION_ID}`);
+
+    // La tarjeta de presentación no suena.
+    await user.click(await screen.findByRole('button', { name: '¡Entendido!' }));
+    expect(mockPlay).not.toHaveBeenCalled();
+
+    await user.click(option(/posponer/));
+    await feedback();
+    expect(mockPlay).toHaveBeenLastCalledWith('correct', { combo: 1 });
+    await user.keyboard('{Enter}');
+
+    await user.keyboard('2');
+    await feedback();
+    expect(mockPlay).toHaveBeenLastCalledWith('correct', { combo: 2 });
+    await user.keyboard('{Enter}');
+
+    await user.keyboard('dedline{Enter}');
+    await feedback();
+    expect(mockPlay).toHaveBeenLastCalledWith('incorrect');
+    await user.click(screen.getByRole('button', { name: 'Continuar' }));
+
+    // El repaso acierta, pero el fallo reinició el combo del servidor.
+    await user.keyboard('deadline{Enter}');
+    await feedback();
+    expect(mockPlay).toHaveBeenLastCalledWith('correct', { combo: 0 });
+
+    await user.click(screen.getByRole('button', { name: 'Terminar sesión' }));
+    expect(await screen.findByRole('heading', { name: '¡Sesión completada!' })).toBeInTheDocument();
+    expect(mockPlay).toHaveBeenLastCalledWith('complete');
+    // Una vez por corrección y una al final: sin repeticiones por re-render.
+    expect(mockPlay).toHaveBeenCalledTimes(5);
+  });
+
+  it('una sesión ya completada al recargar no vuelve a sonar', async () => {
+    const { api } = setupApi();
+    api.answerInOrder([true, true, true]);
+    api.complete();
+    renderAt(`/study/${SESSION_ID}`);
+
+    expect(await screen.findByRole('heading', { name: '¡Sesión completada!' })).toBeInTheDocument();
+    expect(mockPlay).not.toHaveBeenCalled();
   });
 });
 

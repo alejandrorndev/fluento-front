@@ -4,6 +4,7 @@ import { invalidateDashboard } from '@/features/dashboard/queries';
 import { topicsQueryKey, wordsQueryPrefix } from '@/features/vocabulary/queries';
 import type { ApiError } from '@/shared/api/api-error';
 import { useProgressUpdate } from '@/shared/progress/use-progress-update';
+import { useSound } from '@/shared/sound';
 import {
   completeStudySession,
   fetchStudySession,
@@ -77,10 +78,14 @@ type AnswerVariables = { exerciseId: string; answer: string };
 /**
  * Responde un ejercicio. Desde el corte 5.1 cada respuesta acredita sus puntos y, si es la primera
  * del día, la racha y el bono diario: `progress` lo avisa (toast de racha y de logros).
+ *
+ * Suena al guardar la respuesta, que es cuando aparece su corrección: `correct` con el combo de la
+ * sesión (`sessionProgress.consecutiveCorrect`, que lleva el servidor) o `incorrect`.
  */
 export function useSubmitAnswer(sessionId: string) {
   const queryClient = useQueryClient();
   const progressUpdate = useProgressUpdate();
+  const play = useSound();
   return useMutation<AnswerResultDto, ApiError, AnswerVariables>({
     mutationFn: ({ exerciseId, answer }) => submitAnswer(sessionId, exerciseId, answer),
     onSuccess: (result) => {
@@ -88,6 +93,8 @@ export function useSubmitAnswer(sessionId: string) {
         session ? applyAnswerResult(session, result) : session,
       );
       invalidateWords(queryClient);
+      if (result.isCorrect) play('correct', { combo: result.sessionProgress.consecutiveCorrect });
+      else play('incorrect');
       progressUpdate(result.progress);
     },
   });
@@ -98,10 +105,13 @@ export function useSubmitAnswer(sessionId: string) {
  * guardan en el resumen de la caché para mostrarlos en sus tarjetas, y se avisan con un toast.
  * Al recargar la sesión ya no vienen: las tarjetas se ven solo al terminarla.
  * El aviso lo da `useProgressUpdate` con `progress` (corte 5.1).
+ *
+ * Al cerrar aparece el resumen: suena `perfect` si la sesión no tuvo fallos, si no `complete`.
  */
 export function useCompleteSession(sessionId: string) {
   const queryClient = useQueryClient();
   const progressUpdate = useProgressUpdate();
+  const play = useSound();
   return useMutation<CompleteSessionDto, ApiError, void>({
     mutationFn: () => completeStudySession(sessionId),
     onSuccess: (response) => {
@@ -111,6 +121,7 @@ export function useCompleteSession(sessionId: string) {
         session ? applySummary(session, summary) : session,
       );
       invalidateWords(queryClient);
+      play(response.summary.wrongCount === 0 ? 'perfect' : 'complete');
       // `progress.newAchievements` es el mismo `newAchievements`: se avisa una sola vez.
       progressUpdate(response.progress);
     },

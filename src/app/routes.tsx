@@ -15,6 +15,7 @@ import { NotFoundPage } from '@/features/not-found/NotFoundPage';
 import { PronunciationSessionPage } from '@/features/pronunciation/PronunciationSessionPage';
 import { PronunciationStartPage } from '@/features/pronunciation/PronunciationStartPage';
 import { SettingsPage } from '@/features/settings/SettingsPage';
+import { soundLabRoutes } from '@/features/sound-lab/dev-route';
 import { StoriesPage } from '@/features/stories/StoriesPage';
 import { StoryPage } from '@/features/stories/StoryPage';
 import { StudySessionPage } from '@/features/study/StudySessionPage';
@@ -55,6 +56,7 @@ export const routes: RouteObject[] = [
       { path: 'achievements', element: <AchievementsPage /> },
       { path: 'settings', element: <SettingsPage /> },
       { path: 'account/create', element: <CreateAccountPage /> },
+      ...soundLabRoutes, // `/dev/sonidos`: solo en desarrollo
       { path: '*', element: <NotFoundPage /> },
     ],
   },

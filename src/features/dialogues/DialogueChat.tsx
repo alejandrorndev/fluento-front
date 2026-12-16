@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { AchievementDto } from '@/features/achievements/api';
 import { AnswerErrorAlert } from '@/features/study/parts';
+import { useSound } from '@/shared/sound';
 import type {
   DialogueDetailDto,
   DialogueNodeDto,
@@ -33,6 +34,15 @@ type DialogueChatProps = {
   /** La opción no era del nodo actual (400): la página vuelve a pedir la partida. */
   onOutOfSync: () => void;
 };
+
+/**
+ * Partida sin errores: ningún turno `wrong`. Si se retomó (hay turnos de antes sin calidad), lo
+ * decide el resumen del servidor: todos los turnos con la mejor respuesta.
+ */
+function isPerfectRun(turns: (DialogueQuality | null)[], summary: DialogueRunSummaryDto): boolean {
+  if (turns.includes(null)) return summary.points >= 5 * summary.turns;
+  return !turns.includes('wrong');
+}
 
 const characterEntry = (node: DialogueNodeDto, turn: number): Entry => ({
   kind: 'character',
@@ -75,6 +85,9 @@ export function DialogueChat({
   /** Opción reconocida con el 🎤; se confirma con un clic. */
   const [spokenChoice, setSpokenChoice] = useState<string | null>(null);
   const submit = useSubmitDialogueChoice(run.id);
+  const play = useSound();
+  /** Respuestas buenas seguidas en esta partida (sube el tono de `correct`). */
+  const combo = useRef(0);
 
   const continueRef = useRef<HTMLButtonElement>(null);
   const choicesRef = useRef<HTMLDivElement>(null);
@@ -98,6 +111,14 @@ export function DialogueChat({
         ]);
         setTurns((current) => [...current, result.quality]);
         setFeedback(result);
+        // Suena con la corrección del turno: la mejor o aceptable es acierto; `wrong`, fallo.
+        if (result.quality === 'wrong') {
+          combo.current = 0;
+          play('incorrect');
+        } else {
+          combo.current += 1;
+          play('correct', { combo: combo.current });
+        }
       },
       onError: (error) => {
         if (error.code === DialogueErrorCode.RunFinished) onRunFinished();
@@ -113,6 +134,8 @@ export function DialogueChat({
     setAnnouncement(`${character.name} dice: ${nextNode.textEn}`);
     setNode(nextNode);
     if (feedback.finished && feedback.summary) {
+      // Suena al aparecer el resumen (el "Continuar" del último turno lo muestra).
+      play(isPerfectRun(turns, feedback.summary) ? 'perfect' : 'complete');
       setFinished({
         summary: feedback.summary,
         newAchievements: feedback.newAchievements,

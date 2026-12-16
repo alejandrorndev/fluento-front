@@ -1,8 +1,9 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useParams } from 'react-router';
 import type { AchievementDto } from '@/features/achievements/api';
 import { ChoiceExercise } from '@/features/study/ChoiceExercise';
 import { WriteExercise } from '@/features/study/WriteExercise';
+import { useSound, type SoundName } from '@/shared/sound';
 import { ButtonLink } from '@/shared/ui/ButtonLink';
 import { Card } from '@/shared/ui/Card';
 import { ErrorState } from '@/shared/ui/ErrorState';
@@ -18,7 +19,7 @@ import { useAbandonSurvivalRun, useSubmitSurvivalAnswer, useSurvivalRun } from '
 import { SurvivalEnd } from './SurvivalEnd';
 import { SurvivalFeedback } from './SurvivalFeedback';
 import { SurvivalHeader } from './SurvivalHeader';
-import { isNewRecord } from './survival-state';
+import { isNewRecord, runOf } from './survival-state';
 
 /** Errores que se resuelven recargando la partida: el servidor ya va por delante. */
 const reloadCodes: string[] = [
@@ -61,6 +62,22 @@ type Feedback = {
 
 type RunViewProps = { run: SurvivalRunDto; reload: () => Promise<unknown> };
 
+/**
+ * Sonido de la pantalla final: `gameOver` sin vidas; al responderlas todas, `perfect` sin perder
+ * ninguna vida y si no `complete`; terminada a mano, `complete` (cierre neutro).
+ */
+function endSound(run: SurvivalRunDto): SoundName {
+  if (run.finishedReason === 'lost') return 'gameOver';
+  if (run.finishedReason === 'cleared' && run.lives === run.maxLives) return 'perfect';
+  return 'complete';
+}
+
+/**
+ * Sonidos: al aparecer cada corrección, `correct` con el combo de aciertos seguidos de esta
+ * partida (en esta pantalla) o `lifeLost`, que lo reinicia; al aparecer el final (tras "Siguiente"
+ * en la última corrección, o al confirmar "Terminar partida"), `endSound`. Una partida que ya
+ * llega terminada al recargar no suena.
+ */
 function RunView({ run, reload }: RunViewProps) {
   const answer = useSubmitSurvivalAnswer(run.id);
   const abandon = useAbandonSurvivalRun(run.id);
@@ -70,6 +87,9 @@ function RunView({ run, reload }: RunViewProps) {
   /** Logros de la respuesta o el abandono que terminó la partida, para el final. */
   const [newAchievements, setNewAchievements] = useState<AchievementDto[]>([]);
   const [confirming, setConfirming] = useState(false);
+  /** Aciertos seguidos en esta partida, para el tono de `correct`. */
+  const comboRef = useRef(0);
+  const play = useSound();
 
   if (run.status === 'finished' && !feedback) {
     return <SurvivalEnd run={run} isNewRecord={newRecord} newAchievements={newAchievements} />;
@@ -81,6 +101,13 @@ function RunView({ run, reload }: RunViewProps) {
       {
         onSuccess: (result) => {
           setFeedback({ exercise, answerGiven: value, result });
+          if (result.correct) {
+            comboRef.current += 1;
+            play('correct', { combo: comboRef.current });
+          } else {
+            comboRef.current = 0;
+            play('lifeLost');
+          }
           if (result.isNewRecord) setNewRecord(true);
           if (result.finished) setNewAchievements(result.newAchievements ?? []);
         },
@@ -95,6 +122,8 @@ function RunView({ run, reload }: RunViewProps) {
   const next = () => {
     answer.reset();
     setFeedback(null);
+    // La corrección era la última: ahora aparece el final.
+    if (run.status === 'finished') play(endSound(run));
   };
 
   const closeDialog = () => {
@@ -109,6 +138,7 @@ function RunView({ run, reload }: RunViewProps) {
         setNewAchievements(after.newAchievements ?? []);
         setFeedback(null);
         setConfirming(false);
+        play(endSound(runOf(after)));
       },
       onError: (error) => {
         if (error.code !== SurvivalErrorCode.RunFinished) return;

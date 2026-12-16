@@ -9,6 +9,7 @@ Este repositorio contiene la aplicación React. La API, el contenido y **todos l
 ## Contenido
 
 - [Funcionalidades](#funcionalidades)
+- [Sonidos](#sonidos)
 - [Hoja de ruta](#hoja-de-ruta)
 - [Stack](#stack)
 - [Requisitos](#requisitos)
@@ -55,6 +56,27 @@ Este repositorio contiene la aplicación React. La API, el contenido y **todos l
 - **Modo claro y oscuro** (sigue al sistema, con interruptor manual) y diseño adaptable desde 360 px.
 
 **Navegadores y privacidad:** la voz usa la Web Speech API del navegador, sin servicios externos propios. La lectura en voz alta (🔊 y Escuchar) funciona en Chrome, Edge, Safari y Firefox. El reconocimiento (Pronunciar y el 🎤 de los diálogos) solo funciona en Chrome y Edge, que envían el audio a los servidores de Google o de Microsoft para reconocerlo; Fluento no lo recibe ni lo guarda, y lo avisa una vez antes del primer uso. En otros navegadores, Pronunciar muestra "Tu navegador no reconoce voz. Usa Chrome o Edge." y el 🎤 de los diálogos no aparece. El micrófono exige HTTPS o `localhost`: abriendo la app por la IP de la red local, el reconocimiento falla.
+
+## Sonidos
+
+Los sonidos del juego se sintetizan en el navegador con la **Web Audio API**: no hay archivos de audio, cada sonido es una receta de notas e instrumento (`src/shared/sound/`).
+
+- **Paquetes:** **Zen** (por defecto) y **Clásico**. Se eligen en **Ajustes → Sonidos**, junto con el interruptor, el volumen y "Probar sonidos". Se guardan en este navegador (`localStorage`, clave `fluento.sound`); si había guardado un paquete que ya no existe, vuelve Zen.
+- **Qué suena y cuándo:**
+
+  | Sonido       | Cuándo                                                                                            |
+  | ------------ | ------------------------------------------------------------------------------------------------- |
+  | Acierto      | Respuesta correcta en cualquier ejercicio; sube de tono con los aciertos seguidos (combo, tope 8) |
+  | Fallo        | Respuesta incorrecta (en Supervivencia suena "vida perdida")                                      |
+  | Final        | Al terminar una sesión, lección, diálogo, historia o partida                                      |
+  | Perfecto     | En lugar del final, si no hubo fallos (en Supervivencia, si se supera sin perder vidas)           |
+  | Logro        | Al ganar un logro, después del acierto o el final en curso                                        |
+  | Nivel        | Al subir de nivel de juego (en vez del logro si llegan juntos)                                    |
+  | Vida perdida | Error en Supervivencia                                                                            |
+  | Game over    | Partida de Supervivencia perdida                                                                  |
+
+- **Silencio con la voz:** no suena nada mientras el micrófono escucha (Pronunciar, 🎤 de los diálogos) ni mientras habla la voz sintética (🔊, Escuchar).
+- **Laboratorio (`/dev/sonidos`, solo en desarrollo):** con `pnpm dev` se pueden escuchar los paquetes, ajustar cada sonido con controles, guardarlo como ajuste local (solo en este navegador, clave `fluento.sound.lab`) y copiarlo como JSON para hacerlo oficial en el paquete (`src/shared/sound/packs/`). La ruta y su código no llegan al build de producción (`src/features/sound-lab/`).
 
 ## Hoja de ruta
 
@@ -229,7 +251,8 @@ src/
     not-found/     página 404
     profile/       elección y cambio del nivel de inglés
     pronunciation/ Pronunciar: modelo, intento con el micrófono, palabras marcadas y resumen con tope
-    settings/      página Ajustes con las secciones Cuenta, Voz y Acerca de
+    settings/      página Ajustes con las secciones Cuenta, Voz, Sonidos y Acerca de
+    sound-lab/     laboratorio de sonidos /dev/sonidos (solo en desarrollo)
     stories/       Historias: lista, lectura con glosario, pregunta, decisiones y finales
     study/         sesión de estudio: ejercicios, retroalimentación y resumen
     survival/      Supervivencia: inicio, partida con vidas y final
@@ -240,6 +263,7 @@ src/
     config/        acceso a variables de entorno
     lib/           utilidades sin interfaz (fechas)
     progress/      useProgressUpdate: aviso de racha, logros y refresco del juego tras cada respuesta (corte 5.1)
+    sound/         sonidos del juego con Web Audio: motor, paquetes (Zen y Clásico), preferencias (fluento.sound) y ajustes del laboratorio
     speech/        voz: síntesis, preferencias (fluento.speech), SpeakButton, reconocimiento, MicButton y puntaje (score.ts, copia del back)
     ui/            componentes reutilizables (botones, tarjetas, diálogos…)
       toast/       avisos emergentes globales (ToastProvider y useToast)
@@ -248,29 +272,30 @@ src/
     fixtures/      datos de prueba por funcionalidad
 ```
 
-| Ruta                        | Pantalla                                        |
-| --------------------------- | ----------------------------------------------- |
-| `/`                         | Panel                                           |
-| `/study`                    | Empezar una sesión                              |
-| `/study/:sessionId`         | Sesión de estudio y resumen                     |
-| `/vocabulary`               | Mi vocabulario y palabras propias               |
-| `/survival`                 | Supervivencia: reglas, récord y empezar         |
-| `/survival/:runId`          | Partida de Supervivencia y final                |
-| `/grammar`                  | Camino de lecciones de Gramática                |
-| `/grammar/:slug`            | Lección: explicación, práctica, resultado       |
-| `/dialogues`                | Diálogos con sus estrellas                      |
-| `/dialogues/:slug`          | Diálogo: chat con opciones y resumen            |
-| `/stories`                  | Historias con sus finales descubiertos          |
-| `/stories/:slug`            | Historia: lectura, decisiones y final           |
-| `/listening`                | Escuchar: en qué consiste y empezar             |
-| `/listening/:sessionId`     | Sesión de Escuchar y resumen                    |
-| `/pronunciation`            | Pronunciar: en qué consiste y empezar           |
-| `/pronunciation/:sessionId` | Sesión de Pronunciar y resumen                  |
-| `/achievements`             | Logros                                          |
-| `/settings`                 | Ajustes: cuenta, voz y "Acerca de" (versionado) |
-| `/account/create`           | Crear cuenta (invitados)                        |
-| `/login`                    | Iniciar sesión con correo y contraseña          |
-| `/status`                   | Estado de la API                                |
+| Ruta                        | Pantalla                                                 |
+| --------------------------- | -------------------------------------------------------- |
+| `/`                         | Panel                                                    |
+| `/study`                    | Empezar una sesión                                       |
+| `/study/:sessionId`         | Sesión de estudio y resumen                              |
+| `/vocabulary`               | Mi vocabulario y palabras propias                        |
+| `/survival`                 | Supervivencia: reglas, récord y empezar                  |
+| `/survival/:runId`          | Partida de Supervivencia y final                         |
+| `/grammar`                  | Camino de lecciones de Gramática                         |
+| `/grammar/:slug`            | Lección: explicación, práctica, resultado                |
+| `/dialogues`                | Diálogos con sus estrellas                               |
+| `/dialogues/:slug`          | Diálogo: chat con opciones y resumen                     |
+| `/stories`                  | Historias con sus finales descubiertos                   |
+| `/stories/:slug`            | Historia: lectura, decisiones y final                    |
+| `/listening`                | Escuchar: en qué consiste y empezar                      |
+| `/listening/:sessionId`     | Sesión de Escuchar y resumen                             |
+| `/pronunciation`            | Pronunciar: en qué consiste y empezar                    |
+| `/pronunciation/:sessionId` | Sesión de Pronunciar y resumen                           |
+| `/achievements`             | Logros                                                   |
+| `/settings`                 | Ajustes: cuenta, voz, sonidos y "Acerca de" (versionado) |
+| `/account/create`           | Crear cuenta (invitados)                                 |
+| `/login`                    | Iniciar sesión con correo y contraseña                   |
+| `/status`                   | Estado de la API                                         |
+| `/dev/sonidos`              | Laboratorio de sonidos (solo en desarrollo)              |
 
 Sin sesión, cualquier ruta salvo `/login` muestra la Bienvenida (`AuthGate`).
 

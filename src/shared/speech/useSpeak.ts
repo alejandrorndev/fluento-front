@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { suppressSounds } from '@/shared/sound';
 import {
   cancelSpeech,
   getVoicesSnapshot,
@@ -58,6 +59,12 @@ export function useSpeak(): {
   const cancel = useCallback(() => {
     if (requestRef.current !== null) cancelSpeech();
   }, []);
+
+  // Mientras habla la voz no suenan los efectos del juego; se libera al terminar o al desmontar.
+  useEffect(() => {
+    if (!speaking) return;
+    return suppressSounds();
+  }, [speaking]);
 
   // Al salir de la pantalla no sigue sonando.
   useEffect(

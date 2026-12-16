@@ -1,7 +1,8 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useParams } from 'react-router';
 import { AnswerErrorAlert } from '@/features/study/parts';
 import { useFocusOnMount } from '@/features/study/use-focus-on-mount';
+import { useSound } from '@/shared/sound';
 import { MicButton } from '@/shared/speech/MicButton';
 import { isRecognitionSupported, type RecognitionErrorCode } from '@/shared/speech/recognition';
 import { Button } from '@/shared/ui/Button';
@@ -26,7 +27,7 @@ import {
   useSkipPronunciationItem,
   useSubmitPronunciationAttempt,
 } from './queries';
-import { isItemTouched, resumeIndex } from './session-state';
+import { isGoodQuality, isItemTouched, isPerfectSession, resumeIndex } from './session-state';
 
 const notFoundCodes: string[] = [
   PronunciationErrorCode.SessionNotFound,
@@ -94,13 +95,20 @@ function Practice({ session, reload, onCompleted }: PracticeProps) {
   const [micError, setMicError] = useState<RecognitionErrorCode | null>(null);
   const [lastAlternatives, setLastAlternatives] = useState<string[] | null>(null);
   const [skippingAll, setSkippingAll] = useState(false);
+  const play = useSound();
+  /** Intentos buenos seguidos en esta sesión (sube el tono de `correct`). */
+  const combo = useRef(0);
 
   const total = session.items.length;
   const item = session.items[activeIndex];
 
   const finish = () =>
     complete.mutate(undefined, {
-      onSuccess: onCompleted,
+      onSuccess: (result) => {
+        // Suena al aparecer el resumen: `perfect` si todos los ítems quedaron bien.
+        play(isPerfectSession(session.items) ? 'perfect' : 'complete');
+        onCompleted(result);
+      },
       onError: (error) => {
         if (error.code === PronunciationErrorCode.SessionFinished) void reload();
       },
@@ -126,12 +134,21 @@ function Practice({ session, reload, onCompleted }: PracticeProps) {
     attempt.mutate(
       { itemId: item.itemId, alternatives },
       {
-        onSuccess: (result) =>
+        onSuccess: (result) => {
+          // Suena junto con el semáforo: 🟢/🟡 es acierto, 🔴 "Inténtalo otra vez" es fallo.
+          if (isGoodQuality(result.quality)) {
+            combo.current += 1;
+            play('correct', { combo: combo.current });
+          } else {
+            combo.current = 0;
+            play('incorrect');
+          }
           setLastResult((previous) => ({
             itemId: item.itemId,
             result,
             attempt: (previous?.attempt ?? 0) + 1,
-          })),
+          }));
+        },
         onError: (error) => {
           if (reloadCodes.includes(error.code)) void reload();
         },

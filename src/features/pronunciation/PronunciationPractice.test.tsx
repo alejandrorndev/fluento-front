@@ -16,6 +16,12 @@ import {
   type SpeechRecognitionMock,
 } from '@/test/speech-mocks';
 
+const mockPlay = jest.fn<void, [name: string, options?: { combo?: number }]>();
+jest.mock('@/shared/sound', () => ({
+  useSound: () => mockPlay,
+  suppressSounds: () => () => {},
+}));
+
 const renderAt = (route: string) => renderWithProviders(null, { route, routes });
 
 /** Navegar a la sesión recién creada puede tardar más de 1 s con la máquina cargada. */
@@ -80,6 +86,9 @@ describe('Pronunciar: práctica', () => {
       'true',
     );
     expect(api.attemptBodies).toEqual([{ itemId: 'pi-1', alternatives: ['schedule', 'skedule'] }]);
+    // "Excelente" es un acierto: suena una sola vez al ver el resultado.
+    expect(mockPlay).toHaveBeenCalledTimes(1);
+    expect(mockPlay).toHaveBeenCalledWith('correct', { combo: 1 });
     expect(
       screen.getByRole('button', { name: 'Intentar de nuevo (quedan 2)' }),
     ).toBeInTheDocument();
@@ -145,11 +154,15 @@ describe('Pronunciar: práctica', () => {
     expect(words[0]).toHaveTextContent('Nice (bien)');
     expect(words[4]).toHaveTextContent('Anna. (no la reconocí)');
     expect(words[4]).toHaveClass('text-error');
+    // "Bien" (60 % o más) también cuenta como acierto.
+    expect(mockPlay).toHaveBeenLastCalledWith('correct', { combo: 1 });
 
     // 1 de 5: "retry".
     await say(user, 'Intentar de nuevo (quedan 2)', ['hello']);
     region = await screen.findByRole('region', { name: 'Inténtalo otra vez' });
     expect(region).toHaveTextContent('Lo que entendí: hello');
+    // "Inténtalo otra vez" (menos del 60 %) es un fallo.
+    expect(mockPlay).toHaveBeenLastCalledWith('incorrect');
     expect(screen.getByRole('button', { name: 'Intentar de nuevo (quedan 1)' })).toBeVisible();
     expect(screen.getByRole('button', { name: 'Ver resumen' })).toBeVisible();
   });
@@ -167,6 +180,8 @@ describe('Pronunciar: práctica', () => {
     await say(user, 'Intentar de nuevo (quedan 1)', ['schedule']);
 
     expect(await screen.findByRole('heading', { name: '¡Excelente!' })).toBeInTheDocument();
+    // Dos fallos reinician el combo; el acierto vuelve a empezar en 1.
+    expect(mockPlay.mock.calls).toEqual([['incorrect'], ['incorrect'], ['correct', { combo: 1 }]]);
     expect(screen.getByText('No quedan intentos para este ítem.')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Intentar de nuevo/ })).not.toBeInTheDocument();
     expect(api.session?.items[0]).toMatchObject({ attemptsLeft: 0, bestQuality: 'excellent' });
@@ -205,6 +220,9 @@ describe('Pronunciar: práctica', () => {
     expect(await screen.findByRole('heading', { name: '¡Sesión terminada!' })).toBeInTheDocument();
     expect(api.skipped).toEqual(['pi-2', 'pi-3']);
     expect(api.completions).toBe(1);
+    // Con ítems saltados no es perfecta: fanfarria normal al aparecer el resumen.
+    expect(mockPlay).toHaveBeenLastCalledWith('complete');
+    expect(mockPlay).not.toHaveBeenCalledWith('perfect');
     // El detalle del resumen se prueba con el resumen; aquí, que llegan el tope y los logros.
     expect(screen.getByRole('note')).toHaveTextContent(
       'Llegaste al tope diario de puntos de pronunciación (100). Puedes seguir practicando.',
@@ -212,6 +230,29 @@ describe('Pronunciar: práctica', () => {
     expect(screen.getByRole('button', { name: 'Otra práctica' })).toBeVisible();
     expect(screen.getByRole('link', { name: 'Volver al panel' })).toHaveAttribute('href', '/');
     expect(screen.getByRole('heading', { name: '¡Logro desbloqueado!' })).toBeInTheDocument();
+  });
+
+  it('todos los ítems bien: el combo sube con cada acierto y el resumen suena "perfect"', async () => {
+    setupApi();
+    const user = userEvent.setup();
+    renderAt('/pronunciation');
+    await user.click(await screen.findByRole('button', { name: 'Empezar' }));
+    await screen.findByRole('heading', { name: 'schedule' }, slow);
+
+    await say(user, 'Dilo', ['schedule']);
+    await user.click(await screen.findByRole('button', { name: 'Siguiente' }));
+    await say(user, 'Dilo', ['meeting']);
+    await user.click(await screen.findByRole('button', { name: 'Siguiente' }));
+    await say(user, 'Dilo', ['nice to meet you anna']);
+    await user.click(await screen.findByRole('button', { name: 'Ver resumen' }));
+
+    expect(await screen.findByRole('heading', { name: '¡Sesión terminada!' })).toBeInTheDocument();
+    expect(mockPlay.mock.calls).toEqual([
+      ['correct', { combo: 1 }],
+      ['correct', { combo: 2 }],
+      ['correct', { combo: 3 }],
+      ['perfect'],
+    ]);
   });
 
   it('con una sesión a medias, la página de inicio ofrece "Continuar" sin crear otra', async () => {

@@ -10,6 +10,16 @@ import {
   type SpeechSynthesisMock,
 } from '@/test/speech-mocks';
 
+const mockPlay = jest.fn<void, [name: string, options?: { combo?: number }]>();
+jest.mock('@/shared/sound', () => ({
+  useSound: () => mockPlay,
+  suppressSounds: () => () => {},
+}));
+
+/** Sonidos de la pantalla (sin los de logro/nivel, que pide el aviso de progreso). */
+const ownSounds = () =>
+  mockPlay.mock.calls.filter(([name]) => name !== 'achievement' && name !== 'levelUp');
+
 const renderAt = (route: string) => renderWithProviders(null, { route, routes });
 
 function setupApi(options: Parameters<typeof createDialoguesApi>[0] = {}) {
@@ -76,6 +86,8 @@ describe('diálogos: conversación', () => {
     expect(status).toHaveTextContent('Natural y claro');
     expect(status).not.toHaveTextContent('Mejor respuesta:');
     expect(api.choicesSent).toEqual([{ choiceId: 'c1-best' }]);
+    // Suena una vez, con la corrección.
+    expect(mockPlay.mock.calls).toEqual([['correct', { combo: 1 }]]);
     // Tu respuesta queda como burbuja y ya no hay opciones; el foco va a "Continuar".
     expect(conversation()).toHaveTextContent("Sure! I'm a QA engineer");
     expect(screen.queryByRole('group', { name: 'Elige tu respuesta' })).not.toBeInTheDocument();
@@ -111,6 +123,8 @@ describe('diálogos: conversación', () => {
     const status = await feedback();
     expect(status).toHaveTextContent('👍 Aceptable');
     expect(status).toHaveTextContent('+2 puntos ganados');
+    // Aceptable no es un error.
+    expect(mockPlay.mock.calls).toEqual([['correct', { combo: 1 }]]);
     expect(status).toHaveTextContent('falta el artículo');
     expect(status).toHaveTextContent(
       "Mejor respuesta: Sure! I'm a QA engineer with five years of experience.",
@@ -128,6 +142,7 @@ describe('diálogos: conversación', () => {
     const status = await feedback();
     expect(status).toHaveTextContent('❌ No adecuada');
     expect(status).toHaveTextContent('Sin puntos');
+    expect(mockPlay.mock.calls).toEqual([['incorrect']]);
     expect(status).toHaveTextContent('Suena a que rechazas la pregunta.');
     expect(status).toHaveTextContent("Mejor respuesta: Sure! I'm a QA engineer");
   });
@@ -169,6 +184,8 @@ describe('diálogos: conversación', () => {
 
     const heading = await screen.findByRole('heading', { name: '¡Diálogo completado!' });
     await waitFor(() => expect(heading).toHaveFocus());
+    // Con un turno "no adecuada" el final suena "complete", al aparecer el resumen.
+    expect(ownSounds()).toEqual([['correct', { combo: 1 }], ['incorrect'], ['complete']]);
     expect(conversation()).toHaveTextContent("Great talking to you! We'll be in touch soon.");
     expect(screen.queryByRole('group', { name: 'Elige tu respuesta' })).not.toBeInTheDocument();
 
@@ -220,6 +237,33 @@ describe('diálogos: conversación', () => {
     // Dos turnos de 5 puntos: 3 estrellas.
     expect(await screen.findByRole('heading', { name: '¡Perfecto!' })).toBeInTheDocument();
     expect(api.created()).toBe(0);
+    // Al retomar no se sabe cómo fue el turno 1: decide el resumen (todos con la mejor).
+    expect(ownSounds()).toEqual([['correct', { combo: 1 }], ['perfect']]);
+  });
+
+  it('sin respuestas "no adecuada" el combo sube y el final suena "perfect"', async () => {
+    setupApi();
+    const user = userEvent.setup();
+    renderAt(`/dialogues/${SLUG}`);
+    await startDialogue(user);
+
+    await user.keyboard('2'); // mejor
+    await user.click(await screen.findByRole('button', { name: 'Continuar' }));
+    const group = await choices();
+    await user.click(within(group).getByRole('button', { name: /I love your product/ }));
+    await feedback();
+    expect(ownSounds()).toEqual([
+      ['correct', { combo: 1 }],
+      ['correct', { combo: 2 }],
+    ]);
+    await user.click(screen.getByRole('button', { name: 'Continuar' }));
+
+    expect(await screen.findByRole('heading', { name: '¡Perfecto!' })).toBeInTheDocument();
+    expect(ownSounds()).toEqual([
+      ['correct', { combo: 1 }],
+      ['correct', { combo: 2 }],
+      ['perfect'],
+    ]);
   });
 
   it('cada turno suma sus puntos al momento: pone al día los totales y avisa la racha', async () => {

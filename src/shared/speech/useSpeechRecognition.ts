@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { suppressSounds } from '@/shared/sound';
 import {
   isRecognitionSupported,
   listen,
@@ -23,7 +24,8 @@ const IDLE: RecognitionState = { status: 'idle' };
 
 /**
  * Estado del reconocimiento de una frase. Sin `lang`, usa el acento de los ajustes de voz en el
- * momento de empezar. Al desmontar, cancela la escucha en curso.
+ * momento de empezar. Al desmontar, cancela la escucha en curso. Mientras escucha, silencia los
+ * sonidos del juego (`suppressSounds`).
  */
 export function useSpeechRecognition({ lang }: { lang?: SpeechLang } = {}): UseSpeechRecognition {
   const [supported] = useState(isRecognitionSupported);
@@ -55,6 +57,14 @@ export function useSpeechRecognition({ lang }: { lang?: SpeechLang } = {}): UseS
     active?.abort();
     setState(IDLE);
   }, []);
+
+  // Mientras el micrófono escucha (o procesa lo oído) no suenan los efectos del juego: se colarían
+  // en la grabación. Se libera al terminar, con error o al desmontar.
+  const capturing = state.status === 'listening' || state.status === 'processing';
+  useEffect(() => {
+    if (!capturing) return;
+    return suppressSounds();
+  }, [capturing]);
 
   useEffect(
     () => () => {

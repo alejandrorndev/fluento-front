@@ -6,6 +6,7 @@ import { Button } from '@/shared/ui/Button';
 import { ButtonLink } from '@/shared/ui/ButtonLink';
 import { Card } from '@/shared/ui/Card';
 import { ErrorState } from '@/shared/ui/ErrorState';
+import { useSound } from '@/shared/sound';
 import { Skeleton } from '@/shared/ui/Skeleton';
 import {
   GrammarErrorCode,
@@ -53,6 +54,7 @@ function GrammarLesson({ slug }: { slug: string }) {
   const resume = useResumeGrammarAttempt();
   const submit = useSubmitGrammarAttempt();
   const [submittedElsewhere, setSubmittedElsewhere] = useState(false);
+  const play = useSound();
   const isRetrying = lesson.error !== null && lesson.isFetching;
 
   // La práctica y el resultado siguen en pantalla aunque la lección se esté volviendo a pedir.
@@ -103,6 +105,8 @@ function GrammarLesson({ slug }: { slug: string }) {
     submit.mutate(attempt.id, {
       onSuccess: (result) => {
         setMode({ kind: 'results', attempt, result });
+        // Aparece el resultado: `perfect` sin ningún fallo, si no `complete` (apruebe o no).
+        play(result.score === result.total ? 'perfect' : 'complete');
         window.scrollTo?.({ top: 0 });
       },
     });
