@@ -3,10 +3,18 @@ import { AnswerErrorAlert } from '@/features/study/parts';
 import type { ApiError } from '@/shared/api/api-error';
 import { useSound } from '@/shared/sound';
 import { Button } from '@/shared/ui/Button';
-import { GrammarErrorCode, type GrammarAttemptDto, type GrammarExerciseResultDto } from './api';
+import { tipsUnlocked } from '@/features/study/hints';
+import {
+  GrammarErrorCode,
+  type GrammarAttemptDto,
+  type GrammarExerciseResultDto,
+  type GrammarLessonDto,
+} from './api';
 import { GrammarAnswerFeedback } from './GrammarAnswerFeedback';
 import { GrammarChoiceExercise } from './GrammarChoiceExercise';
+import { grammarTipFor } from './grammar-tip';
 import { GrammarOrderExercise } from './GrammarOrderExercise';
+import { GrammarTipBox } from './GrammarTip';
 import {
   isAnswerComplete,
   resultsById,
@@ -19,6 +27,8 @@ import { useAnswerGrammarExercise } from './queries';
 type GrammarPracticeProps = {
   /** Intento nuevo o retomado: lo ya respondido (`results`) no se vuelve a preguntar. */
   attempt: GrammarAttemptDto;
+  /** La lección, de la que sale la pista tras varios fallos (`undefined` si aún no está). */
+  lesson?: GrammarLessonDto;
   /** "Ver resultado": termina el intento con las respuestas guardadas. */
   onFinish: () => void;
   finishing: boolean;
@@ -39,6 +49,7 @@ type GrammarPracticeProps = {
  */
 export function GrammarPractice({
   attempt,
+  lesson,
   onFinish,
   finishing,
   finishError,
@@ -69,6 +80,10 @@ export function GrammarPractice({
   const percent = total > 0 ? Math.round((answeredCount / total) * 100) : 0;
   const result = results[exercise.exerciseId];
   const complete = isAnswerComplete(exercise, draft);
+  // Los fallos salen de las respuestas guardadas: al retomar cuentan también los ya registrados.
+  const mistakes = Object.values(results).filter((saved) => !saved.correct).length;
+  const tip = lesson && tipsUnlocked(mistakes) ? grammarTipFor(lesson, index) : null;
+  const tipBox = tip ? <GrammarTipBox tip={tip} /> : null;
 
   const check = () => {
     if (!draft || !complete || answer.isPending) return;
@@ -174,6 +189,7 @@ export function GrammarPractice({
             requestAnimationFrame(() => checkRef.current?.focus());
           }}
           footer={footer}
+          tip={tipBox}
         />
       ) : (
         <GrammarOrderExercise
@@ -182,6 +198,7 @@ export function GrammarPractice({
           placed={draft && 'wordIds' in draft ? draft.wordIds : []}
           onChange={(wordIds) => setDraft({ wordIds })}
           footer={footer}
+          tip={tipBox}
         />
       )}
 

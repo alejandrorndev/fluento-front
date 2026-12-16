@@ -1291,7 +1291,7 @@ export interface components {
              * @example Los datos enviados no son válidos.
              */
             message: string;
-            /** @description Errores por campo; solo en VALIDATION_ERROR. */
+            /** @description Errores por campo en VALIDATION_ERROR. Algunos errores de negocio envían en su lugar un objeto con datos (p. ej. CONTENT_LEVEL_LOCKED → { requiredLevel }). */
             details?: components["schemas"]["ErrorDetailDto"][];
         };
         UpdateMeDto: {
@@ -1844,6 +1844,10 @@ export interface components {
             /** @description null en un reintento (no mueve la caja). */
             review: components["schemas"]["ReviewOutcomeDto"] | null;
         };
+        ChoiceHintDto: {
+            /** @description Ids (de `options[].id`) de opciones incorrectas que la pista tacha: 2 con las 4 opciones habituales; siempre deja al menos una incorrecta y nunca incluye la correcta. Estables: no cambian al recargar/reanudar, y un reintento (mismas opciones en otro orden) tacha las mismas. */
+            eliminatedOptionIds: string[];
+        };
         ChoiceExerciseDto: {
             /** Format: uuid */
             exerciseId: string;
@@ -1865,6 +1869,10 @@ export interface components {
             presentation: components["schemas"]["PresentationDto"] | null;
             /** @description null mientras no se responde. */
             result: components["schemas"]["ExerciseResultDto"] | null;
+            /** @description Material de la pista; el front la muestra tras varios fallos (3 en la sesión o partida, `gameConfig.hints.sessionMistakesThreshold`). Nunca contiene la respuesta. Siempre presente, también en ejercicios creados antes de existir las pistas (se calcula al leer). */
+            hint: components["schemas"]["ChoiceHintDto"];
+            /** @description true si al usuario le cuesta esta palabra: su `wrongCount` en `user_words` llega a 3. El front puede ofrecer la pista desde el principio. false en una palabra nueva. */
+            needsHint: boolean;
         };
         WriteExerciseWordDto: {
             /** Format: uuid */
@@ -1897,6 +1905,35 @@ export interface components {
              */
             instruction: string | null;
         };
+        WriteHintDto: {
+            /**
+             * @description Primer carácter de la respuesta esperada (tal como se escribe, p. ej. "p" o "I"). null si la respuesta tiene un solo carácter (sería la respuesta entera).
+             * @example p
+             */
+            firstLetter: string | null;
+            /**
+             * @description Caracteres de la respuesta esperada sin contar espacios ("give up" → 6).
+             * @example 9
+             */
+            length: number;
+            /**
+             * @description Palabras de la respuesta esperada ("give up" → 2).
+             * @example 1
+             */
+            wordCount: number;
+            /**
+             * @description Caracteres de cada palabra, en orden ("give up" → [4, 2]); sirve para dibujar los huecos.
+             * @example [
+             *       9
+             *     ]
+             */
+            wordLengths: number[];
+            /**
+             * @description Traducción al español del ejemplo; null si la palabra no la tiene o si contiene la respuesta.
+             * @example Tuvimos que posponer la reunión.
+             */
+            exampleEs: string | null;
+        };
         WriteExerciseDto: {
             /** Format: uuid */
             exerciseId: string;
@@ -1921,6 +1958,10 @@ export interface components {
             presentation: components["schemas"]["PresentationDto"] | null;
             /** @description null mientras no se responde. */
             result: components["schemas"]["ExerciseResultDto"] | null;
+            /** @description Material de la pista; el front la muestra tras varios fallos (3 en la sesión o partida, `gameConfig.hints.sessionMistakesThreshold`). Nunca contiene la respuesta. Siempre presente, también en ejercicios creados antes de existir las pistas (se calcula al leer). */
+            hint: components["schemas"]["WriteHintDto"];
+            /** @description true si al usuario le cuesta esta palabra: su `wrongCount` en `user_words` llega a 3. El front puede ofrecer la pista desde el principio. false en una palabra nueva. */
+            needsHint: boolean;
         };
         SessionProgressDto: {
             /**

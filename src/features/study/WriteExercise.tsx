@@ -3,7 +3,9 @@ import type { ApiError } from '@/shared/api/api-error';
 import { Button } from '@/shared/ui/Button';
 import { Card } from '@/shared/ui/Card';
 import type { WriteExerciseDto } from './api';
+import { writeHintText } from './hints';
 import { AnswerErrorAlert, RetryBadge, WordTags } from './parts';
+import { TipBox } from './TipBox';
 import { useFocusOnMount } from './use-focus-on-mount';
 
 const BLANK = '____';
@@ -13,14 +15,24 @@ type WriteExerciseProps = {
   submitting: boolean;
   error: ApiError | null;
   onAnswer: (text: string) => void;
+  /** La sesión ya acumula fallos suficientes: se muestra la pista (si el ejercicio la trae). */
+  hintUnlocked?: boolean;
 };
 
 /**
  * Escritura: frase con un hueco y el significado como pista; si la palabra no tiene ejemplo
  * (palabra propia), la consigna "Escribe en inglés: …" y un campo sin frase.
- * "Comprobar" también con Enter.
+ * "Comprobar" también con Enter. Con pista (tras varios fallos en la sesión, o si la palabra la
+ * necesita) se dicen la primera letra, el largo y el ejemplo en español.
  */
-export function WriteExercise({ exercise, submitting, error, onAnswer }: WriteExerciseProps) {
+export function WriteExercise({
+  exercise,
+  submitting,
+  error,
+  onAnswer,
+  hintUnlocked = false,
+}: WriteExerciseProps) {
+  const hint = hintUnlocked || exercise.needsHint ? (exercise.hint ?? null) : null;
   const [text, setText] = useState('');
   const inputRef = useFocusOnMount<HTMLInputElement>();
   const inputId = `answer-${exercise.exerciseId}`;
@@ -45,7 +57,7 @@ export function WriteExercise({ exercise, submitting, error, onAnswer }: WriteEx
           <WordTags partOfSpeech={exercise.word.partOfSpeech} cefrLevel={exercise.word.cefrLevel} />
           <SentenceWithBlank sentence={sentence} />
           <p className="text-lg">
-            <span className="font-bold text-muted">Pista: </span>
+            <span className="font-bold text-muted">Significado: </span>
             <span className="font-bold text-primary">{exercise.prompt.meaningEs}</span>
           </p>
         </>
@@ -56,6 +68,18 @@ export function WriteExercise({ exercise, submitting, error, onAnswer }: WriteEx
             {instruction}
           </p>
         </>
+      )}
+
+      {hint && (
+        <TipBox>
+          <p>{writeHintText(hint)}.</p>
+          {hint.exampleEs && (
+            <p className="font-normal">
+              <span className="font-bold">Ejemplo: </span>
+              {hint.exampleEs}
+            </p>
+          )}
+        </TipBox>
       )}
 
       <form onSubmit={submit} className="flex flex-col gap-3 sm:flex-row">

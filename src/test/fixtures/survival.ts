@@ -9,6 +9,7 @@ import type {
 } from '@/features/survival/api';
 import { apiUrl } from '@/test/server';
 import { progressFixture } from './progress';
+import { writeHintOf } from './study';
 import { defaultSurvivalStatus } from './survival-status';
 
 export { defaultSurvivalStatus, survivalStatusResolver } from './survival-status';
@@ -25,6 +26,8 @@ type PoolWord = {
   meaningEs: string;
   exampleEn: string | null;
   type: 'choice' | 'write';
+  /** La palabra acumula fallos: el ejercicio viene con `needsHint: true`. */
+  needsHint?: boolean;
 };
 
 /** Palabras empezadas, en el orden en que salen. Las `choice` tienen la correcta en la opción 1. */
@@ -54,7 +57,14 @@ const distractors = ['equipaje', 'reunión', 'puntual'];
 function exerciseFor(words: PoolWord[], index: number): SurvivalExerciseDto {
   const word = words[index];
   const exerciseId = `sx-${index + 1}`;
-  const base = { exerciseId, isNew: false, isRetry: false, answered: false, presentation: null };
+  const base = {
+    exerciseId,
+    isNew: false,
+    isRetry: false,
+    answered: false,
+    presentation: null,
+    needsHint: word.needsHint ?? false,
+  };
   if (word.type === 'choice') {
     return {
       ...base,
@@ -66,6 +76,8 @@ function exerciseFor(words: PoolWord[], index: number): SurvivalExerciseDto {
         ...distractors.map((text, i) => ({ id: `${exerciseId}-x${i}`, text })),
       ],
       result: null,
+      // Como el back: dos incorrectas, nunca la correcta (`-ok`).
+      hint: { eliminatedOptionIds: [`${exerciseId}-x1`, `${exerciseId}-x2`] },
     };
   }
   return {
@@ -79,6 +91,7 @@ function exerciseFor(words: PoolWord[], index: number): SurvivalExerciseDto {
     },
     options: null,
     result: null,
+    hint: { ...writeHintOf(word.term), exampleEs: null },
   };
 }
 

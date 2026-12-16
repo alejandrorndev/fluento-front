@@ -634,3 +634,110 @@ describe('🔊 en la sesión de estudio', () => {
     ).toBeInTheDocument();
   });
 });
+
+describe('pista tras varios fallos', () => {
+  const tip = () => screen.queryByRole('note', { name: 'Pista' });
+
+  it('sin pista con menos de 3 fallos; desde el 3.º fallo, el ejercicio siguiente la muestra', async () => {
+    const { api } = setupApi();
+    // Dos fallos ya guardados (al retomar, cuentan).
+    api.answerInOrder([false, false]);
+    const user = userEvent.setup();
+    renderAt(`/study/${SESSION_ID}`);
+
+    // Escritura con 2 fallos: aún sin pista.
+    expect(await screen.findByRole('textbox', { name: 'Palabra que falta' })).toBeInTheDocument();
+    expect(tip()).not.toBeInTheDocument();
+    await user.keyboard('wrong{Enter}');
+    await feedback();
+    await user.click(screen.getByRole('button', { name: 'Continuar' }));
+
+    // 3.er fallo: el reintento de "postpone" ya trae la pista antes de responder.
+    const note = await screen.findByRole('note', { name: 'Pista' });
+    expect(note).toHaveTextContent('Empieza por «p» y tiene 8 letras.');
+    expect(note).toHaveTextContent('Ejemplo: Tuvimos que posponer la reunión.');
+
+    // Usar la pista no cambia los puntos.
+    await user.keyboard('postpone{Enter}');
+    expect(within(await feedback()).getByText('¡Correcto!')).toBeInTheDocument();
+    expect(progress()).toHaveTextContent('Puntos: 0');
+  });
+
+  it('al retomar una sesión con 3 fallos ya registrados la pista sale desde el primer ejercicio', async () => {
+    const { api } = setupApi();
+    api.answerInOrder([false, false, false]);
+    renderAt(`/study/${SESSION_ID}`);
+
+    expect(await screen.findByRole('note', { name: 'Pista' })).toHaveTextContent(
+      'Empieza por «p» y tiene 8 letras.',
+    );
+  });
+
+  it('una palabra con needsHint muestra la pista sin fallos: tacha dos opciones que no se pueden elegir', async () => {
+    const { api } = setupApi({ needsHintExerciseIds: ['ex-2'] });
+    api.answerInOrder([true]);
+    const user = userEvent.setup();
+    renderAt(`/study/${SESSION_ID}`);
+
+    expect(await screen.findByRole('heading', { name: 'agenda' })).toBeInTheDocument();
+    expect(tip()).toHaveTextContent('Quitamos dos opciones que no son.');
+
+    const discarded = screen
+      .getAllByRole('button', { name: /descartada/ })
+      .map((button) => button.textContent);
+    expect(discarded).toEqual(['3despertarse (descartada)', '4brevemente (descartada)']);
+    expect(option(/despertarse/)).toHaveAttribute('aria-disabled', 'true');
+    expect(option(/orden del día/)).not.toHaveAttribute('aria-disabled');
+    expect(option(/equipaje/)).not.toHaveAttribute('aria-disabled');
+
+    // Ni el clic ni la tecla eligen una opción descartada.
+    await user.click(option(/despertarse/));
+    await user.keyboard('4');
+    expect(screen.queryByRole('region', { name: 'Corrección' })).not.toBeInTheDocument();
+    expect(api.session.exercises[1].answered).toBe(false);
+
+    await user.keyboard('2');
+    expect(within(await feedback()).getByText('¡Correcto!')).toBeInTheDocument();
+  });
+
+  it('el ejercicio sin needsHint y sin fallos no muestra pista', async () => {
+    setupApi();
+    const user = userEvent.setup();
+    renderAt(`/study/${SESSION_ID}`);
+
+    await user.click(await screen.findByRole('button', { name: '¡Entendido!' }));
+    expect(screen.getByRole('region', { name: 'Elige el significado' })).toBeInTheDocument();
+    expect(tip()).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /descartada/ })).not.toBeInTheDocument();
+  });
+
+  it('sin hint en el ejercicio no muestra nada aunque haya fallos', async () => {
+    const { api } = setupApi();
+    api.answerInOrder([false, false, false]);
+    server.use(
+      http.get(apiUrl('/study-sessions/:id'), () =>
+        HttpResponse.json({
+          ...api.session,
+          exercises: api.session.exercises.map((exercise) => ({ ...exercise, hint: null })),
+        }),
+      ),
+    );
+    renderAt(`/study/${SESSION_ID}`);
+
+    expect(await screen.findByRole('textbox', { name: 'Palabra que falta' })).toBeInTheDocument();
+    expect(tip()).not.toBeInTheDocument();
+  });
+
+  it('las pistas de choice del fixture descartan dos opciones y nunca la correcta', () => {
+    const { session } = createStudyApi();
+    const correctText: Record<string, string> = { 'ex-1': 'posponer', 'ex-2': 'orden del día' };
+    for (const exercise of session.exercises) {
+      if (exercise.type !== 'choice') continue;
+      const ids = exercise.hint?.eliminatedOptionIds ?? [];
+      expect(ids).toHaveLength(2);
+      const texts = exercise.options.filter((item) => ids.includes(item.id)).map((o) => o.text);
+      expect(texts).toHaveLength(2);
+      expect(texts).not.toContain(correctText[exercise.exerciseId]);
+    }
+  });
+});

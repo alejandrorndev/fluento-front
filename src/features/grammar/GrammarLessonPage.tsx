@@ -144,6 +144,7 @@ function GrammarLesson({ slug }: { slug: string }) {
             <GrammarPractice
               key={`${mode.attempt.id}:${mode.version}`}
               attempt={mode.attempt}
+              lesson={data}
               onFinish={() => finish(mode.attempt)}
               finishing={submit.isPending}
               finishError={submit.error}

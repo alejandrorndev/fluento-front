@@ -9,6 +9,11 @@ export function answeredCount(session: ListeningSessionDto): number {
   return session.items.filter((item) => item.answer).length;
 }
 
+/** Fallos de la sesión; sale de las correcciones guardadas, así que al retomarla cuenta las ya hechas. */
+export function mistakesCount(session: ListeningSessionDto): number {
+  return session.items.filter((item) => item.answer && !item.answer.correct).length;
+}
+
 /** Puntos de los aciertos hasta ahora (se suman al total al completar la sesión). */
 export function pointsSoFar(session: ListeningSessionDto): number {
   return session.items.reduce((sum, item) => sum + (item.answer?.pointsAwarded ?? 0), 0);

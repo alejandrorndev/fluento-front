@@ -19,7 +19,8 @@ import {
 } from './queries';
 import { SessionHeader } from './SessionHeader';
 import { SessionSummary } from './SessionSummary';
-import { nextExercise } from './session-state';
+import { tipsUnlocked } from './hints';
+import { nextExercise, sessionMistakes } from './session-state';
 import { useFocusOnMount } from './use-focus-on-mount';
 import { WriteExercise } from './WriteExercise';
 
@@ -76,6 +77,7 @@ function OpenSession({ session, reload }: OpenSessionProps) {
   );
 
   const next = nextExercise(session);
+  const hintUnlocked = tipsUnlocked(sessionMistakes(session));
   const feedbackExercise = feedbackId
     ? session.exercises.find((exercise) => exercise.exerciseId === feedbackId)
     : undefined;
@@ -148,6 +150,7 @@ function OpenSession({ session, reload }: OpenSessionProps) {
       <ChoiceExercise
         key={next.exerciseId}
         exercise={next}
+        hintUnlocked={hintUnlocked}
         submitting={answer.isPending}
         error={answerError}
         onAnswer={(value) => submit(next.exerciseId, value)}
@@ -158,6 +161,7 @@ function OpenSession({ session, reload }: OpenSessionProps) {
       <WriteExercise
         key={next.exerciseId}
         exercise={next}
+        hintUnlocked={hintUnlocked}
         submitting={answer.isPending}
         error={answerError}
         onAnswer={(value) => submit(next.exerciseId, value)}

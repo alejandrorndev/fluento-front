@@ -1,5 +1,7 @@
 import { useState, type FormEvent } from 'react';
+import { dictationHintText } from '@/features/study/hints';
 import { AnswerErrorAlert } from '@/features/study/parts';
+import { TipBox } from '@/features/study/TipBox';
 import { useFocusOnMount } from '@/features/study/use-focus-on-mount';
 import type { ApiError } from '@/shared/api/api-error';
 import { Button } from '@/shared/ui/Button';
@@ -13,6 +15,8 @@ type DictationItemProps = {
   error: ApiError | null;
   /** Texto escrito; vacío con "No lo entendí". */
   onAnswer: (text: string) => void;
+  /** La sesión ya acumula fallos suficientes: pista con cuántas palabras son y sus iniciales. */
+  hintUnlocked?: boolean;
 };
 
 /** Dictado: el audio y un campo para escribir lo que se oyó. "Comprobar" también con Enter. */
@@ -22,6 +26,7 @@ export function DictationItem({
   submitting,
   error,
   onAnswer,
+  hintUnlocked = false,
 }: DictationItemProps) {
   const [text, setText] = useState('');
   /** Lo último enviado, para reintentar lo mismo si falla la red. */
@@ -45,6 +50,11 @@ export function DictationItem({
     <Card role="region" aria-label="Escribe lo que oíste" className="flex flex-col gap-5">
       <p className="text-center text-lg font-bold text-muted">Escribe lo que oíste</p>
       <ListeningAudio text={audioText} />
+      {hintUnlocked && (
+        <TipBox>
+          <p>{dictationHintText(audioText)}</p>
+        </TipBox>
+      )}
 
       <form onSubmit={submit} className="flex flex-col gap-3 sm:flex-row">
         <label htmlFor={inputId} className="sr-only">

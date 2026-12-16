@@ -10,6 +10,8 @@ type GrammarChoiceExerciseProps = {
   onSelect: (optionId: string) => void;
   /** Siguiente / Ver resultado: se dibuja bajo las opciones. */
   footer: ReactNode;
+  /** Pista bajo la frase (tras varios fallos en el intento). */
+  tip?: ReactNode;
 };
 
 function isTypingTarget(target: EventTarget | null): boolean {
@@ -28,6 +30,7 @@ export function GrammarChoiceExercise({
   selected,
   onSelect,
   footer,
+  tip,
 }: GrammarChoiceExerciseProps) {
   const cardRef = useFocusOnMount<HTMLDivElement>();
   const [before, after] = splitAtBlank(exercise.promptEn);
@@ -75,6 +78,7 @@ export function GrammarChoiceExercise({
         </span>
         {after}
       </p>
+      {tip}
 
       <div role="group" aria-label="Opciones" className="grid gap-3 sm:grid-cols-2">
         {options.map((option, index) => {
