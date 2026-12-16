@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.8.0](https://github.com/alejandrorndev/fluento-front/compare/v0.7.0...v0.8.0) (2026-12-16)
+
+
+### Funcionalidades
+
+* **auth:** el enlace de restablecer se comprueba al abrirlo ([9d406a7](https://github.com/alejandrorndev/fluento-front/commit/9d406a78be2195e8a528d99e5c2ae97363832525))
+
 ## [0.7.0](https://github.com/alejandrorndev/fluento-front/compare/v0.6.0...v0.7.0) (2026-12-16)
 
 
