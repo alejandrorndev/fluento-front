@@ -5,6 +5,7 @@ import { AuthScreen } from '@/features/auth/AuthScreen';
 import { useSession } from '@/features/auth/queries';
 import { Button } from '@/shared/ui/Button';
 import { Dialog } from '@/shared/ui/Dialog';
+import { FORGOT_PASSWORD_PATH } from './account-paths';
 import { loginErrorMessage, normalizeEmail, validateEmail } from './credentials-form';
 import { Field, FormError } from './form-field';
 import { a11yProps, controlClasses } from './form-controls';
@@ -88,7 +89,19 @@ export function LoginPage() {
             className={controlClasses}
           />
         </Field>
-        <Field id={passwordId} label="Contraseña" error={errors.password}>
+        <Field
+          id={passwordId}
+          label="Contraseña"
+          error={errors.password}
+          after={
+            <Link
+              to={FORGOT_PASSWORD_PATH}
+              className="-my-2 inline-flex min-h-11 items-center self-end rounded-lg px-1 text-sm font-bold text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+            >
+              ¿Olvidaste tu contraseña?
+            </Link>
+          }
+        >
           <input
             {...a11yProps(passwordId, errors.password)}
             type="password"

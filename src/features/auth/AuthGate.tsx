@@ -1,10 +1,11 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState, type ReactNode } from 'react';
-import { useNavigate } from 'react-router';
+import { useLocation, useNavigate } from 'react-router';
 import { ErrorState } from '@/shared/ui/ErrorState';
 import type { GuestCreatedDto } from './api-types';
 import { AuthScreen } from './AuthScreen';
 import { useSession } from './queries';
+import { initialAuthStep } from './recover-step';
 import { RecoverScreen } from './RecoverScreen';
 import { RecoveryCodeScreen } from './RecoveryCodeScreen';
 import { WAKE_SLOW_AFTER_MS } from './server-wake';
@@ -14,21 +15,25 @@ import { WelcomeScreen } from './WelcomeScreen';
 
 /**
  * Puerta de la app: con sesión muestra `children` (el armazón); sin sesión, la Bienvenida a
- * pantalla completa ("Tengo un código" es un paso interno, sin ruta). Tras crear un invitado
+ * pantalla completa ("Tengo un código" es un paso interno, sin ruta; se abre directo con
+ * `RECOVER_WITH_CODE_STATE` en el estado de la navegación). Tras crear un invitado
  * muestra su código y luego lleva al panel, donde sigue la elección de nivel.
  */
 export function AuthGate({ children }: { children: ReactNode }) {
   const session = useSession();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
-  const [step, setStep] = useState<'welcome' | 'recover'>('welcome');
+  const location = useLocation();
+  // Se puede llegar directo a "Tengo un código" (p. ej. desde `/recuperar-contrasena`).
+  const [step, setStep] = useState(() => initialAuthStep(location.state));
   const [created, setCreated] = useState<GuestCreatedDto | null>(null);
 
-  // Al perder la sesión se vuelve siempre al primer paso de la Bienvenida.
+  // Al perder la sesión se vuelve siempre al primer paso de la Bienvenida. Al terminar de cargar
+  // (`loading` → `anonymous`) se respeta el paso pedido al llegar.
   const [lastStatus, setLastStatus] = useState(session.status);
   if (session.status !== lastStatus) {
     setLastStatus(session.status);
-    if (session.status === 'anonymous') setStep('welcome');
+    if (session.status === 'anonymous' && lastStatus === 'authenticated') setStep('welcome');
   }
 
   if (created) {
