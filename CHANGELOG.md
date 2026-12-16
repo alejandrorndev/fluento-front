@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.10.0](https://github.com/alejandrorndev/fluento-front/compare/v0.9.0...v0.10.0) (2026-12-16)
+
+
+### Funcionalidades
+
+* **grammar:** frase completa y traducción al responder ([b04cb2e](https://github.com/alejandrorndev/fluento-front/commit/b04cb2e2ec1381fc9149d55b90433f8f88ca39a4))
+* **grammar:** mostrar la frase completa y su traducción al responder ([ee296ad](https://github.com/alejandrorndev/fluento-front/commit/ee296ad25de121c81d53fccb1687ee40bd2a6f32))
+
 ## [0.9.0](https://github.com/alejandrorndev/fluento-front/compare/v0.8.0...v0.9.0) (2026-12-16)
 
 
