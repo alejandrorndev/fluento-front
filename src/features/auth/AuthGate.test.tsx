@@ -109,6 +109,13 @@ describe('AuthGate', () => {
       const me = serveMe((call) => (call <= 2 ? unavailable() : HttpResponse.json(registeredMe)));
 
       await advance(0);
+      // En CI la primera respuesta de MSW puede tardar más de una vuelta del bucle: se espera
+      // con vueltas reales, sin mover el reloj falso (así no cuentan los 2,5 s).
+      await act(async () => {
+        for (let i = 0; i < 50 && !screen.queryByRole('heading', { name: wakingHeading }); i += 1) {
+          await realTick();
+        }
+      });
       // Tras el primer fallo ya se explica, sin esperar los 2,5 s.
       expect(screen.getByRole('heading', { name: wakingHeading })).toBeInTheDocument();
       expect(screen.getByRole('status')).toHaveTextContent('lo intentamos de nuevo');
