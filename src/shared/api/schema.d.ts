@@ -2482,6 +2482,11 @@ export interface components {
              * @example Con they se usa are.
              */
             explanationEs: string | null;
+            /**
+             * @description Traducción al español de la frase completa. Solo en ejercicios `choice`; null en `order` o en intentos antiguos (creados antes de que existiera). Solo llega ya respondido el ejercicio: nunca en `exercises`.
+             * @example Ellos están en la oficina.
+             */
+            translationEs: string | null;
         };
         GrammarAttemptDto: {
             /** Format: uuid */

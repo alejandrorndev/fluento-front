@@ -28,6 +28,11 @@ export function stripMarkers(text: string): string {
 /** Hueco de los ejercicios `choice`. */
 export const BLANK = '___';
 
+/** La frase trae el hueco `___`. */
+export function hasBlank(prompt: string): boolean {
+  return prompt.includes(BLANK);
+}
+
 /** Parte la frase en lo que va antes y después del hueco. */
 export function splitAtBlank(prompt: string): [string, string] {
   const index = prompt.indexOf(BLANK);
