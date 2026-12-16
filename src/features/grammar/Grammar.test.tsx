@@ -598,3 +598,52 @@ describe('gramática: 🔊', () => {
     expect(screen.queryAllByRole('button', { name: /^Escuchar/ })).toHaveLength(0);
   });
 });
+
+describe('pista de gramática tras varios fallos', () => {
+  const tip = () => screen.queryByRole('note', { name: 'Pista' });
+
+  it('sin pista con 2 fallos; tras el 3.º, el ejercicio siguiente trae la regla y un ejemplo de la lección', async () => {
+    setupApi({
+      extraChoices: 3,
+      // Dos fallos ya guardados en el intento abierto: al retomar cuentan.
+      openAttemptAnswers: [
+        { exerciseId: 'g1', optionId: 'g1-b' },
+        { exerciseId: 'g2', wordIds: ['g2-a', 'g2-b', 'g2-c'] },
+      ],
+    });
+    const user = userEvent.setup();
+    renderAt('/grammar/verb-to-be');
+
+    await user.click(await screen.findByRole('button', { name: 'Continuar' }));
+    expect(await screen.findByRole('region', { name: 'Completa la frase' })).toBeInTheDocument();
+    expect(screen.getByText('3 de 5')).toBeInTheDocument();
+    expect(tip()).not.toBeInTheDocument();
+
+    // 3.er fallo.
+    await user.keyboard('2');
+    await user.click(screen.getByRole('button', { name: 'Comprobar' }));
+    await feedback();
+    await user.click(screen.getByRole('button', { name: 'Siguiente' }));
+
+    const exercise = await screen.findByRole('region', { name: 'Completa la frase' });
+    expect(screen.getByText('4 de 5')).toBeInTheDocument();
+    const note = within(exercise).getByRole('note', { name: 'Pista' });
+    expect(note).toHaveTextContent('El verbo to be significa ser o estar.');
+    expect(note).toHaveTextContent('She is a developer.');
+    expect(note).toHaveTextContent('Ella es desarrolladora.');
+    expect(within(note).getByText('is', { selector: 'mark' })).toBeInTheDocument();
+    expect(note).not.toHaveTextContent('{{');
+    // Nunca la explicación del ejercicio, que delataría la respuesta.
+    expect(note).not.toHaveTextContent('Con I siempre se usa am.');
+  });
+
+  it('un intento sin fallos no muestra pista', async () => {
+    setupApi();
+    const user = userEvent.setup();
+    renderAt('/grammar/verb-to-be');
+
+    await user.click(await screen.findByRole('button', { name: 'Practicar' }));
+    expect(await screen.findByRole('region', { name: 'Completa la frase' })).toBeInTheDocument();
+    expect(tip()).not.toBeInTheDocument();
+  });
+});

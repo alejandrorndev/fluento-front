@@ -1,9 +1,11 @@
 import { useRef, useState } from 'react';
 import { useParams } from 'react-router';
 import { AnswerErrorAlert } from '@/features/study/parts';
+import { TipBox } from '@/features/study/TipBox';
 import { useFocusOnMount } from '@/features/study/use-focus-on-mount';
 import { useSound } from '@/shared/sound';
 import { MicButton } from '@/shared/speech/MicButton';
+import { SpeakButton } from '@/shared/speech/SpeakButton';
 import { isRecognitionSupported, type RecognitionErrorCode } from '@/shared/speech/recognition';
 import { Button } from '@/shared/ui/Button';
 import { ButtonLink } from '@/shared/ui/ButtonLink';
@@ -82,7 +84,16 @@ type PracticeProps = {
   onCompleted: (result: PronunciationCompleteResultDto) => void;
 };
 
-type LastResult = { itemId: string; result: PronunciationAttemptResultDto; attempt: number };
+type LastResult = {
+  itemId: string;
+  result: PronunciationAttemptResultDto;
+  attempt: number;
+  /** Intentos fallidos (🔴) del ítem en esta visita. */
+  failures: number;
+};
+
+/** Intentos fallidos del mismo ítem tras los que aparece la pista (antes del último intento). */
+const FAILURES_BEFORE_TIP = 2;
 
 function Practice({ session, reload, onCompleted }: PracticeProps) {
   const attempt = useSubmitPronunciationAttempt(session.id);
@@ -147,6 +158,9 @@ function Practice({ session, reload, onCompleted }: PracticeProps) {
             itemId: item.itemId,
             result,
             attempt: (previous?.attempt ?? 0) + 1,
+            failures:
+              (previous?.itemId === item.itemId ? previous.failures : 0) +
+              (isGoodQuality(result.quality) ? 0 : 1),
           }));
         },
         onError: (error) => {
@@ -185,6 +199,14 @@ function Practice({ session, reload, onCompleted }: PracticeProps) {
   const touched = result !== null || isItemTouched(item);
   const noAttemptsLeft = item.attemptsLeft === 0;
   const isLast = activeIndex + 1 >= total;
+  // Tras el 2.º intento fallido, si queda alguno: oírlo lento y fijarse en lo que no se reconoció.
+  const showTip =
+    result !== null &&
+    lastResult !== null &&
+    lastResult.failures >= FAILURES_BEFORE_TIP &&
+    !isGoodQuality(result.quality) &&
+    !noAttemptsLeft;
+  const missedWords = result?.words.filter((word) => !word.matched).map((word) => word.word) ?? [];
   const attemptError =
     attempt.error && attempt.error.code !== PronunciationErrorCode.SessionFinished
       ? attempt.error
@@ -200,6 +222,24 @@ function Practice({ session, reload, onCompleted }: PracticeProps) {
 
       <PronunciationItemCard key={item.itemId} item={item}>
         {result && <AttemptResult key={lastResult?.attempt} result={result} />}
+
+        {showTip && (
+          <TipBox
+            key={`tip-${lastResult?.attempt}`}
+            action={<SpeakButton text={item.textEn} slow label="Escuchar lento otra vez" />}
+          >
+            {missedWords.length > 0 ? (
+              <p>
+                Escúchalo lento y fíjate en:{' '}
+                <span lang="en" className="font-extrabold">
+                  {missedWords.join(', ')}
+                </span>
+              </p>
+            ) : (
+              <p>Escúchalo lento y dilo con calma, palabra por palabra.</p>
+            )}
+          </TipBox>
+        )}
 
         {attemptError?.code === PronunciationErrorCode.NoAttemptsLeft ? (
           <p role="alert" className="text-center font-semibold text-error">

@@ -1,4 +1,5 @@
 import { apiClient, request } from '@/shared/api/client';
+import type { ChoiceExerciseDto, WriteExerciseDto } from '@/features/study/api';
 import type { components } from '@/shared/api/schema';
 
 /* Único punto de acceso a `/survival` y `/survival-runs`, con los tipos generados por `pnpm gen:api`. */
@@ -16,8 +17,8 @@ export type SurvivalCorrectAnswerDto = Schemas['SurvivalCorrectAnswerDto'];
 export type SurvivalRunStatus = SurvivalRunDto['status'];
 /** `lost`: sin vidas · `cleared`: se acabaron las palabras · `abandoned`: el usuario la terminó. */
 export type SurvivalFinishedReason = NonNullable<SurvivalRunDto['finishedReason']>;
-/** Ejercicio vigente: el mismo `ExerciseDto` (choice/write) de la sesión de estudio. */
-export type SurvivalExerciseDto = Schemas['ChoiceExerciseDto'] | Schemas['WriteExerciseDto'];
+/** Ejercicio vigente: el mismo `ExerciseDto` (choice/write) de la sesión de estudio, con su pista. */
+export type SurvivalExerciseDto = ChoiceExerciseDto | WriteExerciseDto;
 /** Cuerpo de `POST /survival-runs/:id/answers`: el mismo de la sesión de estudio. */
 export type SurvivalAnswerBody = Schemas['SubmitAnswerDto'];
 

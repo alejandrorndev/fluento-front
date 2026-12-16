@@ -34,7 +34,7 @@ const titles: [string, string, 'A1' | 'A2' | 'B1'][] = [
 ];
 
 /** Ejercicios del intento: un `choice` (correcta `am`, opción 1) y un `order`. */
-const exercises: GrammarAttemptDto['exercises'] = [
+const baseExercises: GrammarAttemptDto['exercises'] = [
   {
     exerciseId: 'g1',
     type: 'choice',
@@ -58,13 +58,27 @@ const exercises: GrammarAttemptDto['exercises'] = [
   },
 ];
 
-const correct = { g1: 'g1-a', g2: ['g2-c', 'g2-b', 'g2-a'] };
+/** `choice` extra (`g3`, `g4`…) para intentos más largos: correcta `are`, opción 1. */
+const extraChoice = (n: number): GrammarAttemptDto['exercises'][number] => ({
+  exerciseId: `g${n}`,
+  type: 'choice',
+  promptEn: 'They ___ at the office.',
+  options: [
+    { id: `g${n}-a`, text: 'are' },
+    { id: `g${n}-b`, text: 'is' },
+    { id: `g${n}-c`, text: 'am' },
+    { id: `g${n}-d`, text: 'be' },
+  ],
+});
+const extraPool = Array.from({ length: 8 }, (_, index) => extraChoice(index + 3));
+
+const correct = { g2: ['g2-c', 'g2-b', 'g2-a'] };
 const POINTS_PER_CORRECT = 5;
 const FIRST_PASS_BONUS = 20;
 const DAILY_BONUS = 30;
 
 const wordText = (id: string) =>
-  exercises
+  [...baseExercises, ...extraPool]
     .flatMap((exercise) => (exercise.type === 'choice' ? exercise.options : exercise.words))
     .find((token) => token.id === id)?.text ?? '';
 
@@ -79,13 +93,14 @@ function grade(
   answer: GrammarAnswerDto,
   translationEs: string | null = G1_TRANSLATION,
 ): GrammarExerciseResultDto {
-  if (answer.exerciseId === 'g1') {
+  if (answer.exerciseId !== 'g2') {
+    const isFirst = answer.exerciseId === 'g1';
     return {
-      exerciseId: 'g1',
+      exerciseId: answer.exerciseId,
       type: 'choice',
-      correct: answer.optionId === correct.g1,
+      correct: answer.optionId === `${answer.exerciseId}-a`,
       answerGiven: wordText(answer.optionId ?? ''),
-      correctAnswer: 'am',
+      correctAnswer: isFirst ? 'am' : 'are',
       explanationEs: 'Con I siempre se usa am.',
       translationEs,
     };
@@ -114,6 +129,8 @@ type GrammarApiOptions = {
   studiedToday?: boolean;
   /** `translationEs` de `choice` (null: como un intento antiguo, sin traducción). */
   translation?: string | null;
+  /** Ejercicios `choice` extra tras los dos de siempre (para intentos más largos). */
+  extraChoices?: number;
 };
 
 /** Imitación con estado: lección 1 abierta; aprobar (2/2) desbloquea la 2. */
@@ -124,7 +141,9 @@ export function createGrammarApi({
   openAttemptAnswers,
   studiedToday = true,
   translation = G1_TRANSLATION,
+  extraChoices = 0,
 }: GrammarApiOptions = {}) {
+  const exercises = [...baseExercises, ...extraPool.slice(0, extraChoices)];
   const gradeAnswer = (answer: GrammarAnswerDto) => grade(answer, translation);
   let totalPoints = 420;
   let currentStreak = 4;

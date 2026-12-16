@@ -68,6 +68,14 @@ function choiceExercise(
       ? { meaningEs: word.meaningEs, exampleEn: word.exampleEn, exampleEs: word.exampleEs }
       : null,
     result: null,
+    needsHint: false,
+    // Como el back: dos opciones incorrectas, nunca la correcta.
+    hint: {
+      eliminatedOptionIds: options
+        .filter((item) => item.id !== correctOptionIds[exerciseId])
+        .slice(-2)
+        .map((item) => item.id),
+    },
   };
 }
 
@@ -99,6 +107,11 @@ function writeExercise(
     options: null,
     presentation: null,
     result: null,
+    needsHint: false,
+    hint: {
+      ...writeHintOf(word.term),
+      exampleEs: withoutExample ? null : word.exampleEs,
+    },
   };
 }
 
@@ -164,12 +177,15 @@ type StudyApiOptions = {
   writeWithoutExample?: boolean;
   /** Logros que desbloquea completar la sesión (`newAchievements`, corte 9). */
   newAchievements?: AchievementDto[];
+  /** Ejercicios cuya palabra acumula fallos: vienen con `needsHint: true`. */
+  needsHintExerciseIds?: string[];
 };
 
 const newSession = (
   id: string,
   topicId: string | null,
   writeWithoutExample = false,
+  needsHintExerciseIds: string[] = [],
 ): StudySessionDto => ({
   id,
   status: 'open',
@@ -177,7 +193,10 @@ const newSession = (
   startedAt: '2026-12-10T15:00:00.000Z',
   completedAt: null,
   progress: { answered: 0, total: 3, consecutiveCorrect: 0, pointsEarned: 0 },
-  exercises: initialExercises(writeWithoutExample),
+  exercises: initialExercises(writeWithoutExample).map((exercise) => ({
+    ...exercise,
+    needsHint: needsHintExerciseIds.includes(exercise.exerciseId),
+  })),
   summary: null,
 });
 
@@ -194,6 +213,7 @@ export function createStudyApi(
     exhaustedTopicIds = [],
     writeWithoutExample = false,
     newAchievements = [],
+    needsHintExerciseIds = [],
   }: StudyApiOptions = {},
 ) {
   const user: UserGameState = { ...defaultGameState, ...game };
@@ -203,6 +223,7 @@ export function createStudyApi(
     SESSION_ID,
     openSessionTopicId ?? null,
     writeWithoutExample,
+    needsHintExerciseIds,
   );
   let firstTryWrong: HiddenWord[] = [];
   let correctCount = 0;
@@ -422,5 +443,17 @@ export function createStudyApi(
     get stats() {
       return toStats(user);
     },
+  };
+}
+
+/** Pista `write` como la calcula el back: largo sin espacios y largo de cada palabra. */
+export function writeHintOf(answer: string) {
+  const words = answer.trim().split(/\s+/);
+  const wordLengths = words.map((w) => w.length);
+  return {
+    firstLetter: answer.trim().length > 1 ? answer.trim()[0] : null,
+    length: wordLengths.reduce((a, b) => a + b, 0),
+    wordCount: words.length,
+    wordLengths,
   };
 }

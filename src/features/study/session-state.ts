@@ -12,6 +12,14 @@ export function nextExercise(session: StudySessionDto): ExerciseDto | undefined 
 }
 
 /**
+ * Fallos de la sesión (también los de los reintentos). Sale de la propia sesión, así que al retomarla
+ * cuenta los fallos ya registrados.
+ */
+export function sessionMistakes(session: StudySessionDto): number {
+  return session.exercises.filter((exercise) => exercise.result?.isCorrect === false).length;
+}
+
+/**
  * Aplica a la sesión la respuesta del servidor, sin volver a pedirla:
  * marca el ejercicio como respondido con su resultado, agrega el reintento al final
  * (si lo hay y no estaba ya) y actualiza el progreso.

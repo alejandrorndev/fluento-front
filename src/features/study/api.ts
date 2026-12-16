@@ -11,6 +11,10 @@ export type SessionSummaryDto = Schemas['SessionSummaryDto'] & {
 };
 export type StudySessionDto = Schemas['StudySessionDto'];
 export type SessionProgressDto = Schemas['SessionProgressDto'];
+/** `write`: primera letra, largo, palabras y la frase de ejemplo en español (si la hay). */
+export type WriteHintDto = Schemas['WriteHintDto'];
+/** `choice`: dos opciones incorrectas que se descartan. */
+export type ChoiceHintDto = Schemas['ChoiceHintDto'];
 export type ChoiceExerciseDto = Schemas['ChoiceExerciseDto'];
 export type WriteExerciseDto = Schemas['WriteExerciseDto'];
 /** Unión por `type` (`oneOf` con discriminador en el back). */

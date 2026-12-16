@@ -389,3 +389,49 @@ describe('Pronunciar sin reconocimiento de voz', () => {
     expect(screen.getByRole('button', { name: 'Empezar' })).toBeEnabled();
   });
 });
+
+describe('Pronunciar: pista tras dos intentos fallidos', () => {
+  beforeEach(() => {
+    installSpeechSynthesisMock();
+  });
+  afterEach(() => uninstallSpeechSynthesisMock());
+
+  const tip = () => screen.queryByRole('note', { name: 'Pista' });
+
+  it('tras el 2.º fallo del mismo ítem (antes del último intento) pide oírlo lento y señala lo no reconocido', async () => {
+    setupApi({ existingSession: true });
+    const user = userEvent.setup();
+    renderAt(`/pronunciation/${PRONUNCIATION_SESSION_ID}`);
+    await screen.findByRole('heading', { name: 'schedule' }, slow);
+
+    await say(user, 'Dilo', ['shed']);
+    await screen.findByRole('button', { name: 'Intentar de nuevo (quedan 2)' });
+    expect(tip()).not.toBeInTheDocument();
+
+    await say(user, 'Intentar de nuevo (quedan 2)', ['shed']);
+    await screen.findByRole('button', { name: 'Intentar de nuevo (quedan 1)' });
+    const note = screen.getByRole('note', { name: 'Pista' });
+    expect(note).toHaveTextContent('Escúchalo lento y fíjate en: schedule');
+    expect(
+      within(note).getByRole('button', { name: 'Escuchar lento otra vez' }),
+    ).toBeInTheDocument();
+
+    // Al acertar desaparece.
+    await say(user, 'Intentar de nuevo (quedan 1)', ['schedule']);
+    expect(await screen.findByRole('heading', { name: '¡Excelente!' })).toBeInTheDocument();
+    expect(tip()).not.toBeInTheDocument();
+  });
+
+  it('un acierto en medio no cuenta como fallo: sin pista con un solo intento fallido', async () => {
+    setupApi({ existingSession: true });
+    const user = userEvent.setup();
+    renderAt(`/pronunciation/${PRONUNCIATION_SESSION_ID}`);
+    await screen.findByRole('heading', { name: 'schedule' }, slow);
+
+    await say(user, 'Dilo', ['schedule']);
+    await screen.findByRole('button', { name: 'Intentar de nuevo (quedan 2)' });
+    await say(user, 'Intentar de nuevo (quedan 2)', ['shed']);
+    await screen.findByRole('button', { name: 'Intentar de nuevo (quedan 1)' });
+    expect(tip()).not.toBeInTheDocument();
+  });
+});

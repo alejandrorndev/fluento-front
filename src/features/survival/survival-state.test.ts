@@ -13,6 +13,8 @@ const exercise = (exerciseId: string): SurvivalExerciseDto => ({
   options: [{ id: 'o-1', text: 'posponer' }],
   presentation: null,
   result: null,
+  needsHint: false,
+  hint: { eliminatedOptionIds: [] },
 });
 
 const run: SurvivalRunDto = {

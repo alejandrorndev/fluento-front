@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 import { useParams } from 'react-router';
 import type { AchievementDto } from '@/features/achievements/api';
 import { ChoiceExercise } from '@/features/study/ChoiceExercise';
+import { tipsUnlocked } from '@/features/study/hints';
 import { WriteExercise } from '@/features/study/WriteExercise';
 import { useSound, type SoundName } from '@/shared/sound';
 import { ButtonLink } from '@/shared/ui/ButtonLink';
@@ -150,6 +151,8 @@ function RunView({ run, reload }: RunViewProps) {
   const answerError =
     answer.error && !reloadCodes.includes(answer.error.code) ? answer.error : null;
   const exercise = run.exercise;
+  // Cada fallo quita una vida: las perdidas son los fallos de la partida (también al retomarla).
+  const hintUnlocked = tipsUnlocked(run.maxLives - run.lives);
 
   let content;
   if (feedback) {
@@ -171,6 +174,7 @@ function RunView({ run, reload }: RunViewProps) {
       <ChoiceExercise
         key={exercise.exerciseId}
         exercise={exercise}
+        hintUnlocked={hintUnlocked}
         submitting={answer.isPending}
         error={answerError}
         onAnswer={(value) => submit(exercise, value)}
@@ -181,6 +185,7 @@ function RunView({ run, reload }: RunViewProps) {
       <WriteExercise
         key={exercise.exerciseId}
         exercise={exercise}
+        hintUnlocked={hintUnlocked}
         submitting={answer.isPending}
         error={answerError}
         onAnswer={(value) => submit(exercise, value)}

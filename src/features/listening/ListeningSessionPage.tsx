@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useParams } from 'react-router';
 import type { AchievementDto } from '@/features/achievements/api';
+import { tipsUnlocked } from '@/features/study/hints';
 import { AnswerErrorAlert } from '@/features/study/parts';
 import { useSound } from '@/shared/sound';
 import { Button } from '@/shared/ui/Button';
@@ -25,7 +26,13 @@ import {
   useListeningSession,
   useStartListeningSession,
 } from './queries';
-import { answeredCount, currentItem, isLastPending, pointsSoFar } from './session-state';
+import {
+  answeredCount,
+  currentItem,
+  isLastPending,
+  mistakesCount,
+  pointsSoFar,
+} from './session-state';
 import { VoiceGate } from './VoiceGate';
 
 /** Errores que se resuelven volviendo a pedir la sesión: el servidor ya va por delante. */
@@ -155,6 +162,7 @@ function SessionView({ session, reload }: SessionViewProps) {
       ? complete.error
       : null;
   const item = currentItem(session);
+  const hintUnlocked = tipsUnlocked(mistakesCount(session));
 
   let content;
   if (feedback) {
@@ -188,6 +196,7 @@ function SessionView({ session, reload }: SessionViewProps) {
         key={item.itemId}
         audioText={item.audioText}
         options={item.options}
+        hintUnlocked={hintUnlocked}
         submitting={answer.isPending}
         error={answerError}
         onAnswer={(optionId) => submit(item, { optionId })}
@@ -199,6 +208,7 @@ function SessionView({ session, reload }: SessionViewProps) {
         key={item.itemId}
         itemId={item.itemId}
         audioText={item.audioText}
+        hintUnlocked={hintUnlocked}
         submitting={answer.isPending}
         error={answerError}
         onAnswer={(text) => submit(item, { text })}

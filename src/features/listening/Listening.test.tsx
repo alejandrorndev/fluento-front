@@ -6,6 +6,7 @@ import { MOBILE_TAB_COUNT, NAV_ITEMS } from '@/app/shell/nav-items';
 import {
   answerFor,
   createListeningApi,
+  fixtureItems,
   LISTENING_SESSION_ID,
   listeningAchievement,
   serverSession,
@@ -495,5 +496,76 @@ describe('escuchar: navegación', () => {
       'aria-current',
       'page',
     );
+  });
+});
+
+describe('escuchar: pista tras varios fallos', () => {
+  const tip = () => screen.queryByRole('note', { name: 'Pista' });
+
+  /** Cinco ítems con los dos primeros ya fallados (al retomar, cuentan). */
+  const twoMistakes = () => {
+    const [choose, dictation] = fixtureItems();
+    const session = serverSession({
+      items: [
+        choose,
+        dictation,
+        { id: 'item-3', type: 'dictation', audioText: 'see you soon', meaningEs: 'hasta pronto' },
+        {
+          id: 'item-4',
+          type: 'choose',
+          audioText: 'orange',
+          options: [
+            { id: 'o-a', text: 'range' },
+            { id: 'o-b', text: 'orange' },
+            { id: 'o-c', text: 'arrange' },
+            { id: 'o-d', text: 'origin' },
+          ],
+          answerId: 'o-b',
+          meaningEs: 'naranja',
+        },
+        {
+          id: 'item-5',
+          type: 'dictation',
+          audioText: 'Good morning, Anna!',
+          meaningEs: 'buenos días, Anna',
+        },
+      ],
+    });
+    session.items[0].answer = answerFor(session.items[0], { optionId: 'opt-a' });
+    session.items[1].answer = answerFor(session.items[1], { text: '' });
+    return session;
+  };
+
+  it('sin pista con 2 fallos; tras el 3.º, "choose" da la primera letra y el dictado las iniciales', async () => {
+    setupApi({ sessions: [twoMistakes()] });
+    const user = userEvent.setup();
+    renderAt(`/listening/${LISTENING_SESSION_ID}`);
+
+    await user.type(await dictationInput(), 'see you');
+    expect(tip()).not.toBeInTheDocument();
+    await user.keyboard('{Enter}');
+    await feedback();
+    await user.click(screen.getByRole('button', { name: 'Siguiente' }));
+
+    const region = await chooseRegion();
+    expect(within(region).getByRole('note', { name: 'Pista' })).toHaveTextContent(
+      'Escúchalo lento 🐢 · empieza por «o»',
+    );
+    // La pista no muestra lo que suena.
+    expect(within(region).getByRole('note', { name: 'Pista' })).not.toHaveTextContent('orange');
+    await user.keyboard('2');
+    await feedback();
+    await user.click(screen.getByRole('button', { name: /Siguiente|Ver resultado/ }));
+
+    expect(await dictationInput()).toBeInTheDocument();
+    expect(tip()).toHaveTextContent('Son 3 palabras: g… m… a…');
+  });
+
+  it('sin fallos no hay pista', async () => {
+    setupApi({ sessions: [serverSession()] });
+    renderAt(`/listening/${LISTENING_SESSION_ID}`);
+
+    expect(await chooseRegion()).toBeInTheDocument();
+    expect(tip()).not.toBeInTheDocument();
   });
 });

@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
+import { firstLetterOf } from '@/features/study/hints';
 import { AnswerErrorAlert } from '@/features/study/parts';
+import { TipBox } from '@/features/study/TipBox';
 import { useFocusOnMount } from '@/features/study/use-focus-on-mount';
 import type { ApiError } from '@/shared/api/api-error';
 import { Card } from '@/shared/ui/Card';
@@ -12,6 +14,8 @@ type ChooseItemProps = {
   submitting: boolean;
   error: ApiError | null;
   onAnswer: (optionId: string) => void;
+  /** La sesión ya acumula fallos suficientes: pista con la primera letra de lo que suena. */
+  hintUnlocked?: boolean;
 };
 
 function isTypingTarget(target: EventTarget | null): boolean {
@@ -22,7 +26,14 @@ function isTypingTarget(target: EventTarget | null): boolean {
 }
 
 /** "¿Qué oíste?": el audio y cuatro términos en inglés. Se responde con clic o con las teclas 1–4. */
-export function ChooseItem({ audioText, options, submitting, error, onAnswer }: ChooseItemProps) {
+export function ChooseItem({
+  audioText,
+  options,
+  submitting,
+  error,
+  onAnswer,
+  hintUnlocked = false,
+}: ChooseItemProps) {
   const [selected, setSelected] = useState<string | null>(null);
   const cardRef = useFocusOnMount<HTMLDivElement>();
 
@@ -60,6 +71,14 @@ export function ChooseItem({ audioText, options, submitting, error, onAnswer }: 
     >
       <p className="text-center text-lg font-bold text-muted">¿Qué oíste?</p>
       <ListeningAudio text={audioText} />
+      {hintUnlocked && (
+        <TipBox>
+          <p>
+            Escúchalo lento <span aria-hidden="true">🐢</span>
+            {` · empieza por «${firstLetterOf(audioText)}»`}
+          </p>
+        </TipBox>
+      )}
 
       <div role="group" aria-label="Opciones" className="grid gap-3 sm:grid-cols-2">
         {options.map((option, index) => {

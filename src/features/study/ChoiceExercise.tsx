@@ -3,6 +3,7 @@ import type { ApiError } from '@/shared/api/api-error';
 import { Card } from '@/shared/ui/Card';
 import type { ChoiceExerciseDto } from './api';
 import { AnswerErrorAlert, RetryBadge, SpokenSentence, SpokenTerm, WordTags } from './parts';
+import { TipBox } from './TipBox';
 import { useFocusOnMount } from './use-focus-on-mount';
 
 type ChoiceExerciseProps = {
@@ -10,6 +11,8 @@ type ChoiceExerciseProps = {
   submitting: boolean;
   error: ApiError | null;
   onAnswer: (optionId: string) => void;
+  /** La sesión ya acumula fallos suficientes: se muestra la pista (si el ejercicio la trae). */
+  hintUnlocked?: boolean;
 };
 
 function isTypingTarget(target: EventTarget | null): boolean {
@@ -19,13 +22,25 @@ function isTypingTarget(target: EventTarget | null): boolean {
   );
 }
 
-/** Opción múltiple: término y frase, cuatro significados. Responde con clic o con las teclas 1–4. */
-export function ChoiceExercise({ exercise, submitting, error, onAnswer }: ChoiceExerciseProps) {
+/**
+ * Opción múltiple: término y frase, cuatro significados. Responde con clic o con las teclas 1–4.
+ * Con pista (tras varios fallos en la sesión, o si la palabra la necesita) dos opciones incorrectas
+ * quedan tachadas y no se pueden elegir.
+ */
+export function ChoiceExercise({
+  exercise,
+  submitting,
+  error,
+  onAnswer,
+  hintUnlocked = false,
+}: ChoiceExerciseProps) {
   const [selected, setSelected] = useState<string | null>(null);
   const cardRef = useFocusOnMount<HTMLDivElement>();
+  const hint = hintUnlocked || exercise.needsHint ? (exercise.hint ?? null) : null;
+  const eliminated = new Set(hint?.eliminatedOptionIds ?? []);
 
   const choose = (optionId: string) => {
-    if (submitting) return;
+    if (submitting || eliminated.has(optionId)) return;
     setSelected(optionId);
     onAnswer(optionId);
   };
@@ -67,19 +82,27 @@ export function ChoiceExercise({ exercise, submitting, error, onAnswer }: Choice
         <SpokenSentence sentence={exercise.prompt.exampleEn} term={exercise.word.term} />
       )}
 
+      {hint && <TipBox>Quitamos dos opciones que no son.</TipBox>}
+
       <div role="group" aria-label="Opciones" className="grid gap-3 sm:grid-cols-2">
         {options.map((option, index) => {
           const isSelected = option.id === selected;
+          const isEliminated = eliminated.has(option.id);
           return (
             <button
               key={option.id}
               type="button"
               aria-pressed={isSelected}
-              aria-keyshortcuts={String(index + 1)}
+              aria-disabled={isEliminated || undefined}
+              aria-keyshortcuts={isEliminated ? undefined : String(index + 1)}
               disabled={submitting}
               onClick={() => choose(option.id)}
-              className={`flex min-h-16 items-center gap-3 rounded-2xl border-2 px-4 py-3 text-left text-lg font-bold shadow-[0_4px_0_0_var(--border)] transition hover:-translate-y-0.5 hover:border-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary active:translate-y-0.5 active:shadow-none disabled:cursor-wait motion-reduce:transition-none motion-reduce:hover:translate-y-0 ${
-                isSelected ? 'border-primary bg-primary/15' : 'border-border bg-surface'
+              className={`flex min-h-16 items-center gap-3 rounded-2xl border-2 px-4 py-3 text-left text-lg font-bold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-wait motion-reduce:transition-none ${
+                isEliminated
+                  ? 'cursor-not-allowed border-dashed border-border bg-background text-muted line-through opacity-60'
+                  : `shadow-[0_4px_0_0_var(--border)] hover:-translate-y-0.5 hover:border-primary active:translate-y-0.5 active:shadow-none motion-reduce:hover:translate-y-0 ${
+                      isSelected ? 'border-primary bg-primary/15' : 'border-border bg-surface'
+                    }`
               }`}
             >
               <kbd
@@ -89,6 +112,7 @@ export function ChoiceExercise({ exercise, submitting, error, onAnswer }: Choice
                 {index + 1}
               </kbd>
               <span className="min-w-0 break-words">{option.text}</span>
+              {isEliminated && <span className="sr-only"> (descartada)</span>}
             </button>
           );
         })}

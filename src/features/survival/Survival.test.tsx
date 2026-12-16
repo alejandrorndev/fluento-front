@@ -8,6 +8,7 @@ import {
   NEXT_RUN_ID,
   RUN_ID,
   survivalStatusResolver,
+  survivalWords,
 } from '@/test/fixtures/survival';
 import { renderWithProviders } from '@/test/render';
 import { apiUrl, server } from '@/test/server';
@@ -453,5 +454,76 @@ describe('supervivencia: 🔊', () => {
     result = await feedback();
     await user.click(within(result).getByRole('button', { name: 'Escuchar: deadline' }));
     expect(tts.current?.text).toBe('deadline');
+  });
+});
+
+describe('pista tras varios fallos en la partida', () => {
+  const tip = () => screen.queryByRole('note', { name: 'Pista' });
+  const fiveWords = [
+    ...survivalWords,
+    {
+      term: 'luggage',
+      meaningEs: 'equipaje de mano',
+      exampleEn: 'My luggage is heavy.',
+      type: 'choice' as const,
+    },
+    {
+      term: 'meeting',
+      meaningEs: 'reunión',
+      exampleEn: 'The meeting starts at nine.',
+      type: 'write' as const,
+    },
+  ];
+
+  it('sin pista con 2 fallos; tras el 3.º, los ejercicios siguientes la muestran', async () => {
+    const api = setupApi({ openRun: true, words: fiveWords });
+    // Dos fallos ya guardados (dos vidas perdidas): al retomar cuentan.
+    api.answer({ exerciseId: 'sx-1', answer: 'sx-1-x1' });
+    api.answer({ exerciseId: 'sx-2', answer: 'nope' });
+    const user = userEvent.setup();
+    renderAt(`/survival/${RUN_ID}`);
+
+    expect(await screen.findByRole('heading', { name: 'agenda' })).toBeInTheDocument();
+    expect(tip()).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /descartada/ })).not.toBeInTheDocument();
+
+    // 3.er fallo.
+    await user.click(screen.getByRole('button', { name: /equipaje/ }));
+    await user.click(within(await feedback()).getByRole('button', { name: 'Siguiente' }));
+
+    // Opción múltiple con pista: dos incorrectas tachadas, nunca la correcta.
+    expect(await screen.findByRole('heading', { name: 'luggage' })).toBeInTheDocument();
+    expect(tip()).toHaveTextContent('Quitamos dos opciones que no son.');
+    expect(screen.getByRole('button', { name: /reunión/ })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
+    expect(screen.getByRole('button', { name: /puntual/ })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
+    expect(screen.getByRole('button', { name: /equipaje de mano/ })).not.toHaveAttribute(
+      'aria-disabled',
+    );
+    expect(screen.getAllByRole('button', { name: /descartada/ })).toHaveLength(2);
+    await user.click(screen.getByRole('button', { name: /equipaje de mano/ }));
+    await user.click(within(await feedback()).getByRole('button', { name: 'Siguiente' }));
+
+    // Escritura con pista: primera letra y largo (sin ejemplo en español, no se muestra).
+    const note = await screen.findByRole('note', { name: 'Pista' });
+    expect(note).toHaveTextContent('Empieza por «m» y tiene 7 letras.');
+    expect(note).not.toHaveTextContent('Ejemplo');
+  });
+
+  it('una palabra con needsHint muestra la pista desde el primer ejercicio', async () => {
+    setupApi({
+      openRun: true,
+      words: [{ ...survivalWords[0], needsHint: true }, ...survivalWords.slice(1)],
+    });
+    renderAt(`/survival/${RUN_ID}`);
+
+    expect(await screen.findByRole('heading', { name: 'postpone' })).toBeInTheDocument();
+    expect(tip()).toHaveTextContent('Quitamos dos opciones que no son.');
+    expect(screen.getByRole('button', { name: /posponer/ })).not.toHaveAttribute('aria-disabled');
   });
 });

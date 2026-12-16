@@ -11,6 +11,8 @@ type GrammarOrderExerciseProps = {
   placed: string[];
   onChange: (placed: string[]) => void;
   footer: ReactNode;
+  /** Pista bajo la consigna (tras varios fallos en el intento). */
+  tip?: ReactNode;
 };
 
 const chipClasses =
@@ -26,6 +28,7 @@ export function GrammarOrderExercise({
   placed,
   onChange,
   footer,
+  tip,
 }: GrammarOrderExerciseProps) {
   const cardRef = useFocusOnMount<HTMLDivElement>();
   const poolRef = useRef<HTMLDivElement>(null);
@@ -80,6 +83,7 @@ export function GrammarOrderExercise({
       className="flex flex-col gap-4 outline-none"
     >
       <p className="text-xl font-bold">{exercise.promptEs}</p>
+      {tip}
 
       <div
         ref={sentenceRef}
