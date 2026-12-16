@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.0.0](https://github.com/alejandrorndev/fluento-front/compare/v0.10.0...v1.0.0) (2026-12-16)
+
+
+### Funcionalidades
+
+* **practice:** pista de ayuda tras 3 fallos en la sesión ([2614bb3](https://github.com/alejandrorndev/fluento-front/commit/2614bb3b834efc1582cc76fb00543dd4b60b2f1c))
+
+
+### Tareas
+
+* publicar el front como versión 1.0.0 (cierre de la fase 6) ([424d7cd](https://github.com/alejandrorndev/fluento-front/commit/424d7cdd4f32643eef90cd57613552a1235d25d7))
+
 ## [0.10.0](https://github.com/alejandrorndev/fluento-front/compare/v0.9.0...v0.10.0) (2026-12-16)
 
 
