@@ -34,13 +34,13 @@ describe('Ajustes: Acerca de', () => {
 
   it('muestra la versión de la app sin commit fuera de Vercel', () => {
     const panel = renderAbout();
-    expect(valueOf(panel, 'App')).toHaveTextContent(/^v0\.6\.0$/);
+    expect(valueOf(panel, 'App')).toHaveTextContent(`v${__APP_VERSION__}`);
   });
 
   it('muestra la versión de la app con el commit si el build lo trae', () => {
     Object.assign(globalThis, { __APP_COMMIT__: 'abcdef1' });
     const panel = renderAbout();
-    expect(valueOf(panel, 'App')).toHaveTextContent(/^v0\.6\.0 · abcdef1$/);
+    expect(valueOf(panel, 'App')).toHaveTextContent(`v${__APP_VERSION__} · abcdef1`);
   });
 
   it('muestra "Consultando…" mientras el servidor responde', () => {
@@ -53,7 +53,7 @@ describe('Ajustes: Acerca de', () => {
     const panel = renderAbout();
     expect(valueOf(panel, 'Servidor')).toHaveTextContent('Consultando…');
     // La app no depende del servidor.
-    expect(valueOf(panel, 'App')).toHaveTextContent('v0.6.0');
+    expect(valueOf(panel, 'App')).toHaveTextContent(`v${__APP_VERSION__}`);
   });
 
   it('muestra la versión y el commit del servidor', async () => {
