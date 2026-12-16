@@ -19,6 +19,7 @@ Este repositorio contiene la aplicación React. La API, el contenido y **todos l
 - [Estructura del proyecto](#estructura-del-proyecto)
 - [Marca](#marca)
 - [Pruebas y calidad](#pruebas-y-calidad)
+- [Integración continua](#integración-continua)
 - [Flujo de trabajo](#flujo-de-trabajo)
 
 ## Funcionalidades
@@ -199,6 +200,7 @@ Haz commit y Vercel vuelve a desplegar solo. No hay que tocar código ni variabl
 | `pnpm build`        | Comprueba los tipos (`tsc -b`) y genera la versión de producción en `dist/`. |
 | `pnpm preview`      | Sirve localmente el contenido de `dist/`.                                    |
 | `pnpm gen:api`      | Regenera `src/shared/api/schema.d.ts` desde el Swagger del backend.          |
+| `pnpm check:deploy` | Valida `vercel.json` y que `dist/` no lleve `localhost` (ver CI).            |
 | `pnpm lint`         | ESLint.                                                                      |
 | `pnpm format`       | Formatea el código con Prettier.                                             |
 | `pnpm format:check` | Comprueba el formato sin modificar archivos.                                 |
@@ -296,6 +298,27 @@ Antes de cada commit:
 ```bash
 pnpm lint && pnpm format:check && pnpm build && pnpm test
 ```
+
+## Integración continua
+
+GitHub Actions (`.github/workflows/ci.yml`) ejecuta el job `ci` en cada pull request hacia `main` o `develop` y en cada push a esas ramas. Si hay una ejecución anterior del mismo ref en curso, se cancela. Comprueba:
+
+1. Instalación limpia con `pnpm install --frozen-lockfile` (Node de `.nvmrc`, pnpm de `packageManager`).
+2. `pnpm lint`, `pnpm format:check` y `pnpm test`.
+3. El build igual que Vercel: `VITE_API_URL= pnpm build`.
+4. `pnpm check:deploy` (`scripts/check-deploy.mjs`): que `vercel.json` sea JSON válido, que el rewrite `/api/:path*` apunte a `https://fluento-back.onrender.com/api/:path*`, que exista el fallback SPA a `/index.html`, que `buildCommand` vacíe `VITE_API_URL` y que ningún archivo de `dist/` contenga `localhost` ni `127.0.0.1` (solo se permite el literal `"http://localhost"` sin puerto que react-router usa como URL base interna).
+
+Para correr la comprobación de despliegue en local (el `VITE_API_URL=` vacío hace que se ignore la del `.env`):
+
+```bash
+VITE_API_URL= pnpm build && pnpm check:deploy
+```
+
+Después, un `pnpm build` normal vuelve a dejar en `dist/` la versión con la URL del `.env`.
+
+### Antes de cada push (hook local)
+
+`pnpm install` activa el hook versionado `.githooks/pre-push` (`git config core.hooksPath .githooks`). Antes de cada `git push` corre lint y las pruebas unitarias (en el front también el formato; en el back también el build) y cancela el push si algo falla. Para una emergencia: `git push --no-verify`; el CI lo revisa igual en GitHub.
 
 ## Flujo de trabajo
 

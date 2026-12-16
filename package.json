@@ -8,12 +8,14 @@
   },
   "packageManager": "pnpm@11.4.0",
   "scripts": {
+    "prepare": "node scripts/install-hooks.mjs",
     "dev": "vite",
     "build": "tsc -b && vite build",
     "lint": "eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "gen:api": "node scripts/gen-api.mjs",
+    "check:deploy": "node scripts/check-deploy.mjs",
     "test": "jest",
     "test:watch": "jest --watch",
     "preview": "vite preview"

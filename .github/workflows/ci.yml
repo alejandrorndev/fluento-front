@@ -1,0 +1,52 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [main, develop]
+  push:
+    branches: [main, develop]
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  ci:
+    name: ci
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Instalar pnpm (versión de packageManager)
+        uses: pnpm/action-setup@v4
+
+      - name: Instalar Node
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Instalar dependencias
+        run: pnpm install --frozen-lockfile
+
+      - name: Lint
+        run: pnpm lint
+
+      - name: Formato
+        run: pnpm format:check
+
+      - name: Pruebas
+        run: pnpm test
+
+      - name: Build como en Vercel
+        # Igual que buildCommand de vercel.json (VITE_API_URL= pnpm build); las comillas vacías
+        # equivalen y evitan el aviso SC1007 de shellcheck.
+        run: VITE_API_URL='' pnpm build
+
+      - name: Comprobar despliegue (vercel.json y dist sin localhost)
+        run: pnpm check:deploy
