@@ -1,5 +1,18 @@
 # Changelog
 
+## [1.1.0](https://github.com/alejandrorndev/fluento-front/compare/v1.0.0...v1.1.0) (2026-12-17)
+
+
+### Funcionalidades
+
+* nivel de inglés y examen de nivel (fase 7) ([a8805d3](https://github.com/alejandrorndev/fluento-front/commit/a8805d30f19f0ae5d6ce095c1a2684868efee3a1))
+* nivel de inglés y examen de nivel (fase 7) ([93fbbdc](https://github.com/alejandrorndev/fluento-front/commit/93fbbdc68237ed946c1f052f00d285b94dfb3fa1))
+
+
+### Correcciones
+
+* **placement:** estados sin salida del examen de nivel ([c66e5af](https://github.com/alejandrorndev/fluento-front/commit/c66e5af80f3b39bc5363675cc45ebc09e166bb7a))
+
 ## [1.0.0](https://github.com/alejandrorndev/fluento-front/compare/v0.10.0...v1.0.0) (2026-12-16)
 
 
