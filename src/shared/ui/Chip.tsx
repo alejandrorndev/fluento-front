@@ -27,7 +27,7 @@ export function Chip({ active, onClick, children, count }: ChipProps) {
           {' '}
           <span
             className={`shrink-0 rounded-full px-2 text-xs font-extrabold whitespace-nowrap ${
-              active ? 'bg-on-primary/20' : 'bg-primary/10 text-primary'
+              active ? 'bg-on-primary text-primary' : 'bg-primary/10 text-primary'
             }`}
           >
             {count}

@@ -2,8 +2,12 @@ import type { CefrLevel } from '@/features/vocabulary/api';
 import { exampleSentence, parseStoryParagraph, stripGlossary } from './glossary-text';
 import { GlossaryWord } from './GlossaryWord';
 import { SpeakButton } from '@/shared/speech/SpeakButton';
+import { useAutoplaySlow } from '@/shared/speech/useAutoplaySlow';
 
-/** Los párrafos del nodo, en inglés, con las palabras del glosario como botones. */
+/**
+ * Los párrafos del nodo, en inglés, con las palabras del glosario como botones. Al aparecer el
+ * nodo se lee entero, lento (si la reproducción automática está activa).
+ */
 export function StoryText({
   paragraphs,
   cefrLevel,
@@ -11,6 +15,7 @@ export function StoryText({
   paragraphs: string[];
   cefrLevel: CefrLevel;
 }) {
+  useAutoplaySlow(paragraphs.map(stripGlossary).join(' '));
   return (
     <div className="flex flex-col gap-5">
       {paragraphs.map((paragraph, index) => (

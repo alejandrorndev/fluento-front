@@ -58,12 +58,28 @@ describe('Ajustes: Voz', () => {
 
     await user.click(screen.getByRole('button', { name: /Reino Unido/ }));
 
-    expect(readSpeechPreferences()).toEqual({ accent: 'en-GB', voiceURI: null, rate: 1 });
+    expect(readSpeechPreferences()).toEqual({
+      accent: 'en-GB',
+      voiceURI: null,
+      rate: 1,
+      autoplay: true,
+    });
     expect(voiceNames()).toEqual([
       'Automática (la más natural)',
       SONIA,
       'Google UK English Female',
     ]);
+  });
+
+  it('"Reproducir audio automáticamente (lento)" viene activado y se guarda al apagarlo', async () => {
+    const user = userEvent.setup();
+    const panel = renderSettings();
+    const toggle = within(panel).getByRole('switch', { name: /Reproducir audio automáticamente/ });
+    expect(toggle).toHaveAttribute('aria-checked', 'true');
+
+    await user.click(toggle);
+    expect(toggle).toHaveAttribute('aria-checked', 'false');
+    expect(readSpeechPreferences().autoplay).toBe(false);
   });
 
   it('guarda la velocidad lenta', async () => {

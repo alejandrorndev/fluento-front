@@ -12,8 +12,15 @@ import type { StorySummaryDto } from './api';
 import { useStories } from './queries';
 
 /**
- * `/stories`: tarjetas agrupadas por nivel (y por `order` dentro de cada nivel). Las tarjetas se
- * reparten según el ancho del contenido: una, dos o tres columnas.
+ * Rejilla de tarjetas según el ancho del contenido (consulta de contenedor `historias`, como el
+ * Inicio): una columna en celular, dos desde 36rem (tablet) y tres desde 56rem (escritorio con el
+ * menú lateral). Las filas estiran las tarjetas a igual alto y el pie queda abajo con `mt-auto`.
+ */
+const STORY_GRID =
+  'grid gap-4 @xl/historias:grid-cols-2 @4xl/historias:grid-cols-3 @4xl/historias:gap-5';
+
+/**
+ * `/stories`: tarjetas agrupadas por nivel (y por `order` dentro de cada nivel), en `STORY_GRID`.
  */
 export function StoriesPage() {
   const stories = useStories();
@@ -43,10 +50,10 @@ export function StoriesPage() {
   }
 
   return (
-    <section className="@container flex flex-col gap-6">
+    <section className="@container/historias flex flex-col gap-6">
       <header className="flex flex-col gap-2">
         <h1 className="text-3xl font-extrabold text-primary">Historias</h1>
-        <p className="text-muted">
+        <p className="max-w-prose text-muted">
           Lee relatos cortos en inglés, toca las palabras marcadas para ver su traducción y decide
           qué pasa: cada decisión lleva a un final distinto.
         </p>
@@ -97,7 +104,7 @@ function StoryGroups({ stories }: { stories: StorySummaryDto[] }) {
             </span>
             {dialogueLevelNames[level]}
           </h2>
-          <ul className="grid gap-4 @xl:grid-cols-2 @5xl:grid-cols-3">
+          <ul className={STORY_GRID}>
             {group.map((story) => (
               <li key={story.slug} className="relative flex min-w-0">
                 <StoryCard story={story} />
@@ -237,7 +244,7 @@ function EndingDots({ found, total }: { found: number; total: number }) {
 
 function ListSkeleton() {
   return (
-    <div aria-busy="true" className="grid gap-4 @xl:grid-cols-2 @5xl:grid-cols-3">
+    <div aria-busy="true" className={STORY_GRID}>
       <span className="sr-only">Cargando las historias…</span>
       {Array.from({ length: 6 }, (_, index) => (
         <Card key={index} className="flex flex-col gap-3">

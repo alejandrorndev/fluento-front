@@ -16,7 +16,8 @@ const focusRing =
  * Un único `<nav>` que cambia de forma con CSS según el ancho, para que los lectores de pantalla
  * encuentren siempre una sola navegación con un enlace por sección:
  * - celular (< 640 px): barra de pestañas fija abajo (ícono + nombre corto) y botón "Más";
- * - tablet (640–1023 px): barra lateral de íconos con el nombre como etiqueta flotante;
+ * - tablet (640–1023 px): barra lateral de íconos con el nombre como etiqueta flotante; si el alto
+ *   no alcanza (p. ej. celular en horizontal), el riel se desplaza y se compacta;
  * - computador (≥ 1024 px): menú lateral con ícono y nombre completo.
  * El nombre accesible de cada enlace es siempre el nombre completo.
  */
@@ -30,9 +31,9 @@ export function MainNav({ items, moreOpen, onOpenMore }: MainNavProps) {
   return (
     <nav
       aria-label="Principal"
-      className="fixed inset-x-0 bottom-0 z-30 border-t-2 border-border bg-surface/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md sm:static sm:flex-1 sm:border-t-0 sm:bg-transparent sm:pb-0 sm:backdrop-blur-none lg:overflow-y-auto"
+      className="fixed inset-x-0 bottom-0 z-30 border-t-2 border-border bg-surface/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md sm:static sm:flex-1 sm:border-t-0 sm:bg-transparent sm:pb-0 sm:min-h-0 sm:backdrop-blur-none sm:short-rail:overflow-y-auto lg:overflow-y-auto"
     >
-      <ul className="grid auto-cols-fr grid-flow-col px-1 sm:flex sm:flex-col sm:items-center sm:gap-2 sm:px-0 sm:py-4 lg:items-stretch lg:gap-1 lg:px-3">
+      <ul className="grid auto-cols-fr grid-flow-col px-1 sm:flex sm:flex-col sm:items-center sm:gap-2 sm:px-0 sm:py-4 sm:short:gap-1 sm:short:py-2 lg:items-stretch lg:gap-1 lg:px-3">
         {items.map((item, index) => (
           <li
             key={item.to}
@@ -42,7 +43,7 @@ export function MainNav({ items, moreOpen, onOpenMore }: MainNavProps) {
               to={item.to}
               end={item.end}
               className={({ isActive }) =>
-                `group flex h-16 flex-col items-center justify-center gap-0.5 rounded-2xl text-[0.6875rem] leading-tight font-bold transition-colors motion-reduce:transition-none sm:size-14 sm:gap-0 lg:h-12 lg:w-full lg:flex-row lg:justify-start lg:gap-3 lg:rounded-full lg:px-4 lg:text-base ${focusRing} ${
+                `group flex h-16 flex-col items-center justify-center gap-0.5 rounded-2xl text-[0.6875rem] leading-tight font-bold transition-colors motion-reduce:transition-none sm:size-14 sm:gap-0 sm:max-lg:short:size-12 lg:h-12 lg:w-full lg:flex-row lg:justify-start lg:gap-3 lg:rounded-full lg:px-4 lg:text-base ${focusRing} ${
                   isActive
                     ? 'text-primary sm:bg-primary sm:text-on-primary sm:shadow-[0_3px_0_0_rgb(0_0_0/0.2)]'
                     : 'text-muted hover:text-primary sm:hover:bg-primary/10'

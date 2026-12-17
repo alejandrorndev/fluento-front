@@ -124,6 +124,33 @@ export function VoiceSettings() {
         </ChipRow>
       </div>
 
+      <button
+        type="button"
+        role="switch"
+        aria-checked={preferences.autoplay}
+        onClick={() => updatePreferences({ autoplay: !preferences.autoplay })}
+        className="flex min-h-11 items-center justify-between gap-4 rounded-2xl text-left font-bold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+      >
+        <span className="flex flex-col gap-0.5">
+          Reproducir audio automáticamente (lento)
+          <span className="text-sm font-semibold text-muted">
+            Escuchar, Pronunciar, Diálogos, Historias y Estudiar dicen cada ítem al aparecer.
+          </span>
+        </span>
+        <span
+          aria-hidden="true"
+          className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full transition ${
+            preferences.autoplay ? 'bg-primary' : 'bg-border'
+          }`}
+        >
+          <span
+            className={`inline-block size-5 rounded-full bg-surface shadow transition ${
+              preferences.autoplay ? 'translate-x-6' : 'translate-x-1'
+            }`}
+          />
+        </span>
+      </button>
+
       {status === 'ready' && (
         <Button
           variant="secondary"

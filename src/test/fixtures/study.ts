@@ -10,7 +10,7 @@ import type {
 } from '@/features/study/api';
 import type { ProgressUpdateDto } from '@/shared/progress/api-types';
 import { apiUrl } from '@/test/server';
-import { toDashboard } from './dashboard';
+import { defaultDailyGoals, defaultWeek, toDashboard } from './dashboard';
 import { defaultGameState, levelForPoints, toStats, type UserGameState } from './gamification';
 
 export const SESSION_ID = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
@@ -452,6 +452,19 @@ export function createStudyApi(
             nextReviewOn: done ? NEXT_REVIEW_ON : null,
             unseenWords,
           },
+          // Al completar la sesión del día, hoy cuenta para la racha y se cumple esa meta.
+          week: done
+            ? defaultWeek.map((day) => (day.isToday ? { ...day, studied: true } : day))
+            : undefined,
+          dailyGoals: done
+            ? {
+                ...defaultDailyGoals,
+                items: defaultDailyGoals.items.map((goal) =>
+                  goal.id === 'session' ? { ...goal, done: goal.target, completed: true } : goal,
+                ),
+                completedCount: 1,
+              }
+            : undefined,
         }),
       );
     }),

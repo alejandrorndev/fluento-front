@@ -2,6 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { routes } from '@/app/routes';
 import { createDialoguesApi, dialogueAchievement, midRun, RUN_ID } from '@/test/fixtures/dialogues';
+import { SPEECH_PREFERENCES_KEY } from '@/shared/speech/preferences';
 import { renderWithProviders } from '@/test/render';
 import { server } from '@/test/server';
 import {
@@ -384,5 +385,37 @@ describe('diálogos: 🔊', () => {
     // Con el foco en el 🔊, la tecla 2 elige la opción 2.
     await user.keyboard('2');
     expect(await feedback()).toHaveTextContent('¡La mejor respuesta!');
+  });
+
+  it('la línea nueva del personaje suena sola y lenta al aparecer, una sola vez', async () => {
+    setupApi();
+    const user = userEvent.setup();
+    renderAt(`/dialogues/${SLUG}`);
+    await startDialogue(user);
+
+    const first = 'Hi! Thanks for coming in. Could you tell me a bit about yourself?';
+    await waitFor(() => expect(tts.utterances.map((u) => u.text)).toEqual([first]));
+    expect(tts.utterances[0].rate).toBe(0.75);
+    tts.finish();
+
+    await user.keyboard('2');
+    await feedback();
+    // Responder no repite la línea anterior.
+    expect(tts.utterances).toHaveLength(1);
+
+    await user.keyboard('{Enter}');
+    await choices();
+    await waitFor(() => expect(tts.utterances).toHaveLength(2));
+    expect(tts.utterances[1].text).toBe('Great. Why do you want to work with us?');
+    expect(tts.utterances[1].rate).toBe(0.75);
+  });
+
+  it('con la reproducción automática apagada no suena nada solo', async () => {
+    localStorage.setItem(SPEECH_PREFERENCES_KEY, JSON.stringify({ autoplay: false }));
+    setupApi();
+    const user = userEvent.setup();
+    renderAt(`/dialogues/${SLUG}`);
+    await startDialogue(user);
+    expect(tts.speak).not.toHaveBeenCalled();
   });
 });

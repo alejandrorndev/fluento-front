@@ -11,7 +11,12 @@ beforeEach(() => localStorage.clear());
 
 describe('preferencias de voz', () => {
   it('por defecto: en-US, voz automática y velocidad normal', () => {
-    expect(readSpeechPreferences()).toEqual({ accent: 'en-US', voiceURI: null, rate: 1 });
+    expect(readSpeechPreferences()).toEqual({
+      accent: 'en-US',
+      voiceURI: null,
+      rate: 1,
+      autoplay: true,
+    });
   });
 
   it('guarda cambios parciales en localStorage', () => {
@@ -22,8 +27,14 @@ describe('preferencias de voz', () => {
       accent: 'en-GB',
       voiceURI: null,
       rate: 0.75,
+      autoplay: true,
     });
-    expect(readSpeechPreferences()).toEqual({ accent: 'en-GB', voiceURI: null, rate: 0.75 });
+    expect(readSpeechPreferences()).toEqual({
+      accent: 'en-GB',
+      voiceURI: null,
+      rate: 0.75,
+      autoplay: true,
+    });
   });
 
   it('descarta valores corruptos o inválidos', () => {
@@ -38,9 +49,14 @@ describe('preferencias de voz', () => {
 
     localStorage.setItem(
       SPEECH_PREFERENCES_KEY,
-      JSON.stringify({ accent: 'en-GB', voiceURI: 'Daniel', rate: 0.75 }),
+      JSON.stringify({ accent: 'en-GB', voiceURI: 'Daniel', rate: 0.75, autoplay: false }),
     );
-    expect(readSpeechPreferences()).toEqual({ accent: 'en-GB', voiceURI: 'Daniel', rate: 0.75 });
+    expect(readSpeechPreferences()).toEqual({
+      accent: 'en-GB',
+      voiceURI: 'Daniel',
+      rate: 0.75,
+      autoplay: false,
+    });
   });
 
   it('el hook se actualiza en todos los que lo usan', () => {
@@ -53,6 +69,7 @@ describe('preferencias de voz', () => {
       accent: 'en-GB',
       voiceURI: 'Daniel',
       rate: 1,
+      autoplay: true,
     });
   });
 });

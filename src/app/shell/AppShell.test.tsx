@@ -207,6 +207,8 @@ describe('AppShell', () => {
     expect(within(nav).getByRole('link', { name: 'Inicio' }).closest('li')).not.toHaveClass(
       'max-sm:hidden',
     );
+    // Riel (desde 640 px): con poco alto (celular en horizontal) se desplaza para llegar a todas.
+    expect(nav).toHaveClass('sm:min-h-0', 'sm:short-rail:overflow-y-auto', 'lg:overflow-y-auto');
 
     await user.click(within(nav).getByRole('button', { name: 'Más' }));
     const sheet = screen.getByRole('dialog', { name: 'Más' });

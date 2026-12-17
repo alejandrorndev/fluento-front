@@ -132,26 +132,17 @@ describe('navegación', () => {
   });
 });
 
-describe('tarjeta del panel', () => {
-  it('muestra "🏅 7/20 logros", los últimos íconos y enlaza a /achievements', async () => {
+describe('acceso del panel', () => {
+  it('la celda "Puntos" muestra "Logros 7/20" y enlaza a /achievements', async () => {
     const user = userEvent.setup();
     const { router } = renderAt('/');
 
-    const card = await screen.findByRole('region', { name: 'Logros' });
-    expect(card).toHaveTextContent('🏅 7/20 logros');
-    expect(within(card).getByRole('progressbar')).toHaveAttribute(
-      'aria-valuetext',
-      '7 de 20 logros',
-    );
-    const recent = await within(card).findByRole('list', { name: 'Últimos logros' });
-    // Del más reciente al más antiguo; como mucho cuatro.
-    expect(
-      within(recent)
-        .getAllByRole('listitem')
-        .map((item) => item.textContent),
-    ).toEqual(['🔥En racha I', '📖Gramático I', '🏆Maestro I', '❤️Superviviente I']);
+    const points = await screen.findByRole('region', { name: 'Puntos' });
+    const link = within(points).getByRole('link', { name: /^Logros/ });
+    expect(link).toHaveTextContent('Logros 7/20');
+    expect(link).toHaveAttribute('href', '/achievements');
 
-    await user.click(within(card).getByRole('link', { name: 'Ver logros' }));
+    await user.click(link);
     expect(router.state.location.pathname).toBe('/achievements');
     expect(await screen.findByText(/de 20 desbloqueados/)).toBeInTheDocument();
   });

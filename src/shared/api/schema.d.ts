@@ -2409,6 +2409,88 @@ export interface components {
              */
             mastered: number;
         };
+        /**
+         * @description Inicial del día en español: `L` lunes, `M` martes, `X` miércoles, `J` jueves, `V` viernes, `S` sábado, `D` domingo.
+         * @enum {string}
+         */
+        WeekdayLetter: "L" | "M" | "X" | "J" | "V" | "S" | "D";
+        DashboardWeekDayDto: {
+            /**
+             * Format: date
+             * @description Fecha `YYYY-MM-DD` en la zona horaria del usuario.
+             * @example 2026-12-14
+             */
+            date: string;
+            /**
+             * @description Inicial del día en español: `L` lunes, `M` martes, `X` miércoles, `J` jueves, `V` viernes, `S` sábado, `D` domingo.
+             * @example L
+             */
+            weekday: components["schemas"]["WeekdayLetter"];
+            /**
+             * @description Ese día contó para la racha: tuvo al menos una actividad (la primera respuesta puntuada del día en cualquier módulo), la misma definición que `stats.currentStreak`. Los días futuros son false.
+             * @example true
+             */
+            studied: boolean;
+            /**
+             * @description Es hoy (zona horaria del usuario).
+             * @example false
+             */
+            isToday: boolean;
+        };
+        /**
+         * @description Meta del día (siempre en este orden):
+         *     - `session`: completar hoy una sesión de estudio (de cualquier modo). Con una sesión completada hoy, `done = target` = sus ejercicios; si no, con una sesión abierta, sus ejercicios respondidos / sus ejercicios (sin reintentos; se cumple al completarla); si no, 0 / `gameConfig.dailyGoals.sessionExercises` (15).
+         *     - `newWords`: palabras disponibles vistas por primera vez hoy / el cupo diario (`newWordsPerDay`), sin pasar de las que puede ver hoy (vistas hoy + disponibles sin ver). Con objetivo 0 está cumplida.
+         *     - `dialogue`: diálogos completados hoy / 1.
+         * @enum {string}
+         */
+        DailyGoalId: "session" | "newWords" | "dialogue";
+        DashboardDailyGoalDto: {
+            /**
+             * @description Meta del día (siempre en este orden):
+             *     - `session`: completar hoy una sesión de estudio (de cualquier modo). Con una sesión completada hoy, `done = target` = sus ejercicios; si no, con una sesión abierta, sus ejercicios respondidos / sus ejercicios (sin reintentos; se cumple al completarla); si no, 0 / `gameConfig.dailyGoals.sessionExercises` (15).
+             *     - `newWords`: palabras disponibles vistas por primera vez hoy / el cupo diario (`newWordsPerDay`), sin pasar de las que puede ver hoy (vistas hoy + disponibles sin ver). Con objetivo 0 está cumplida.
+             *     - `dialogue`: diálogos completados hoy / 1.
+             * @example session
+             */
+            id: components["schemas"]["DailyGoalId"];
+            /**
+             * @description Avance de hoy; nunca mayor que `target`.
+             * @example 6
+             */
+            done: number;
+            /** @example 15 */
+            target: number;
+            /**
+             * @description La meta está cumplida hoy.
+             * @example false
+             */
+            completed: boolean;
+        };
+        DashboardDailyGoalsDto: {
+            /** @description Las 3 metas, en orden: `session`, `newWords`, `dialogue`. */
+            items: components["schemas"]["DashboardDailyGoalDto"][];
+            /** @example 1 */
+            completedCount: number;
+            /**
+             * @description Número de metas: siempre 3.
+             * @example 3
+             * @enum {integer}
+             */
+            total: 3;
+        };
+        DashboardDailyBonusDto: {
+            /**
+             * @description Puntos del bonus (`gameConfig.dailyBonus.points`). Se suman una sola vez por día local, al cumplir la tercera meta (en la acción que la cumple; si no, al leer el panel).
+             * @example 30
+             */
+            points: number;
+            /**
+             * @description El bonus ya se otorgó hoy (ya está sumado en `stats.totalPoints`).
+             * @example false
+             */
+            awarded: boolean;
+        };
         DashboardLevelUpDto: {
             /**
              * @description Nivel al que se sugiere subir: el siguiente seleccionable.
@@ -2422,6 +2504,39 @@ export interface components {
              * @enum {string}
              */
             reason: "mastery";
+        };
+        DashboardLevelProgressDto: {
+            /**
+             * @description Nivel siguiente (el mismo de `levelUp.nextLevel`). null en B2 o más (no hay nivel seleccionable por encima); entonces el resto va en 0 (no se consulta).
+             * @example A2
+             * @enum {string|null}
+             */
+            nextLevel: "A1" | "A2" | "B1" | "B2" | null;
+            /**
+             * @description Avance hacia la condición de `levelUp` (no mira el "Ahora no"): `floor(100 × ((1 − w) × min(1, consolidated / required) + w × grammarPassed / grammarTotal))`, con `w = 0.25` si el nivel tiene gramática y `w = 0` si no. Si `required` es 0 (nivel sin palabras del seed) la parte de palabras cuenta 0. Es 100 solo cuando se cumple la condición.
+             * @example 46
+             */
+            percent: number;
+            /**
+             * @description Palabras del seed del nivel actual en caja >= 3 (consolidadas).
+             * @example 120
+             */
+            consolidated: number;
+            /**
+             * @description Consolidadas que pide la condición: `ceil(80 % × palabras del seed del nivel)`.
+             * @example 240
+             */
+            required: number;
+            /**
+             * @description Lecciones de gramática del nivel aprobadas.
+             * @example 1
+             */
+            grammarPassed: number;
+            /**
+             * @description Lecciones de gramática del nivel (0 si no tiene: no cuenta).
+             * @example 4
+             */
+            grammarTotal: number;
         };
         DashboardGrammarNextLessonDto: {
             /** @example articles */
@@ -2551,8 +2666,16 @@ export interface components {
             stats: components["schemas"]["MeStatsDto"];
             today: components["schemas"]["DashboardTodayDto"];
             vocabulary: components["schemas"]["DashboardVocabularyDto"];
+            /** @description Semana actual del usuario (su zona horaria), de lunes a domingo: 7 días. */
+            week: components["schemas"]["DashboardWeekDayDto"][];
+            /** @description Metas del día (zona horaria del usuario). */
+            dailyGoals: components["schemas"]["DashboardDailyGoalsDto"];
+            /** @description Bonus por cumplir las 3 metas del día. */
+            dailyBonus: components["schemas"]["DashboardDailyBonusDto"];
             /** @description Sugerencia de subir de nivel. null si no se cumple la condición, si ya está en B2 (no hay nivel seleccionable por encima) o si pulsó "Ahora no" (`POST /me/level-up/dismiss`) hace menos de 7 días. */
             levelUp: components["schemas"]["DashboardLevelUpDto"] | null;
+            /** @description Avance hacia la sugerencia de subir de nivel, con los mismos datos y umbrales que `levelUp`. */
+            levelProgress: components["schemas"]["DashboardLevelProgressDto"];
             /** @description Gramática: próxima lección para practicar y avance. */
             grammar: components["schemas"]["DashboardGrammarDto"];
             /** @description Diálogos: el siguiente para jugar y el avance. */

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useId, useState, type ReactNode } from 'react';
 import { TopicPicker } from '@/features/vocabulary/TopicPicker';
 import { useTopics } from '@/features/vocabulary/queries';
 import { Button } from '@/shared/ui/Button';
@@ -12,15 +12,30 @@ type StudyLauncherProps = {
   startLabel: string;
   /** `extra`: seguir aprendiendo tras la meta del día. Por defecto, la sesión del día. */
   mode?: StudySessionMode;
+  /**
+   * Compacto (el Inicio): primero el botón, a lo ancho, y el selector de tema plegado tras
+   * "Elegir tema". Por defecto, el selector a la vista y el botón debajo.
+   */
+  compact?: boolean;
+  /** Texto junto al botón en el modo compacto (p. ej. lo que espera). */
+  hint?: ReactNode;
 };
 
 /**
  * Selector de tema y botón para empezar. El tema solo elige las palabras nuevas (spec 4.1):
  * los repasos son siempre de todos los temas.
  */
-export function StudyLauncher({ start, startLabel, mode = 'daily' }: StudyLauncherProps) {
+export function StudyLauncher({
+  start,
+  startLabel,
+  mode = 'daily',
+  compact = false,
+  hint,
+}: StudyLauncherProps) {
   const topics = useTopics();
   const [selected, setSelected] = useState<string | null>(null);
+  const [topicsOpen, setTopicsOpen] = useState(!compact);
+  const pickerId = useId();
   const selectedTopic = selected
     ? topics.data?.find((topic) => topic.slug === selected)
     : undefined;
@@ -38,8 +53,8 @@ export function StudyLauncher({ start, startLabel, mode = 'daily' }: StudyLaunch
     if (nothingInTopic) start.reset();
   };
 
-  return (
-    <div className="flex w-full flex-col gap-4 text-left">
+  const picker = (
+    <div id={pickerId} className="flex flex-col gap-4">
       {topics.error ? (
         <p className="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm font-semibold text-muted">
           No pudimos cargar los temas; puedes estudiar de todos.
@@ -62,7 +77,11 @@ export function StudyLauncher({ start, startLabel, mode = 'daily' }: StudyLaunch
       <p className="text-sm text-muted">
         El tema elige tus palabras nuevas; los repasos son siempre de todos los temas.
       </p>
+    </div>
+  );
 
+  const notices = (
+    <>
       {nothingInTopic && (
         <p
           role="status"
@@ -79,7 +98,42 @@ export function StudyLauncher({ start, startLabel, mode = 'daily' }: StudyLaunch
       {otherError && (
         <AnswerErrorAlert error={otherError} onRetry={() => start.mutate(start.variables ?? {})} />
       )}
+    </>
+  );
 
+  if (compact) {
+    return (
+      <div className="flex w-full flex-col gap-3 text-left">
+        {notices}
+        <div className="flex flex-col gap-1.5">
+          <Button
+            onClick={launch}
+            disabled={start.isPending}
+            className="min-h-14 w-full text-lg font-extrabold"
+          >
+            {start.isPending ? 'Preparando…' : startLabel}
+          </Button>
+          {hint && <p className="text-center text-sm font-semibold text-muted">{hint}</p>}
+        </div>
+        <button
+          type="button"
+          aria-expanded={topicsOpen}
+          aria-controls={pickerId}
+          onClick={() => setTopicsOpen((open) => !open)}
+          className="inline-flex min-h-11 items-center gap-1 self-start rounded-xl px-2 text-sm font-bold text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+        >
+          {selectedTopic ? `Tema: ${selectedTopic.name}` : 'Elegir tema'}
+          <span aria-hidden="true">{topicsOpen ? '▴' : '▾'}</span>
+        </button>
+        {topicsOpen && picker}
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex w-full flex-col gap-4 text-left">
+      {picker}
+      {notices}
       <Button
         onClick={launch}
         disabled={start.isPending}

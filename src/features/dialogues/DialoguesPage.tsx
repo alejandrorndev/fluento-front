@@ -138,7 +138,7 @@ function DialogueGroups({ dialogues }: { dialogues: DialogueSummaryDto[] }) {
             </span>
             {dialogueLevelNames[level]}
           </h2>
-          <ul className="grid gap-4 @xl:grid-cols-2 @5xl:grid-cols-3">
+          <ul className="grid gap-4 @xl:grid-cols-2 @4xl:grid-cols-3 @4xl:gap-5">
             {group.map((dialogue) => (
               <li key={dialogue.slug} className="relative flex min-w-0">
                 <DialogueCard dialogue={dialogue} />
@@ -255,7 +255,7 @@ function DialogueCard({ dialogue }: { dialogue: DialogueSummaryDto }) {
 
 function ListSkeleton() {
   return (
-    <div aria-busy="true" className="grid gap-4 @xl:grid-cols-2 @5xl:grid-cols-3">
+    <div aria-busy="true" className="grid gap-4 @xl:grid-cols-2 @4xl:grid-cols-3 @4xl:gap-5">
       <span className="sr-only">Cargando los diálogos…</span>
       {Array.from({ length: 6 }, (_, index) => (
         <Card key={index} className="flex flex-col gap-3">

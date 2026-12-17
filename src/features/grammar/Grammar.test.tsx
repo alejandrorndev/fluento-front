@@ -32,6 +32,8 @@ type User = ReturnType<typeof userEvent.setup>;
 
 const feedback = () => screen.findByRole('region', { name: 'Corrección' });
 const toastRegion = () => screen.getByRole('region', { name: 'Avisos' });
+/** Celda "Siguiente lección" del panel: toda ella es un enlace. */
+const nextLessonCard = () => screen.findByRole('link', { name: /· Gramática/ });
 const pointsChip = () => screen.getByText(/puntos en este intento/).parentElement!;
 
 /** Abre la práctica de la lección 1, elige con la tecla dada y comprueba. */
@@ -582,22 +584,20 @@ describe('gramática', () => {
     expect(screen.getByRole('link', { name: 'Ver mi nivel' })).toHaveAttribute('href', '/settings');
   });
 
-  it('el panel muestra la tarjeta con la próxima lección y el progreso', async () => {
+  it('el panel muestra la próxima lección con el progreso y lleva a ella', async () => {
     setupApi({ passed: 1 });
-    renderAt('/');
+    const user = userEvent.setup();
+    const { router } = renderAt('/');
 
-    const card = (await screen.findByRole('heading', { name: 'Gramática' })).closest('section')!;
-    expect(within(card).getByText('Artículos a / an / the')).toBeInTheDocument();
-    expect(within(card).getByRole('progressbar', { name: 'Lecciones aprobadas' })).toHaveAttribute(
-      'aria-valuenow',
-      '1',
-    );
-    expect(
-      within(card).getByRole('link', { name: 'Ir a la lección: Artículos a / an / the' }),
-    ).toHaveTextContent('Continuar');
-    expect(
-      within(card).getByRole('link', { name: 'Ir a la lección: Artículos a / an / the' }),
-    ).toHaveAttribute('href', '/grammar/articles');
+    const card = await nextLessonCard();
+    expect(card).toHaveTextContent('Siguiente lección · Gramática');
+    expect(card).toHaveTextContent('Artículos a / an / the');
+    expect(card).toHaveTextContent('Lección 2 · A1 · 1/12 aprobadas');
+    expect(card).toHaveAttribute('href', '/grammar/articles');
+
+    await user.click(card);
+
+    expect(router.state.location.pathname).toBe('/grammar/articles');
   });
 
   it('el panel invita a empezar cuando no hay ninguna aprobada', async () => {
@@ -615,11 +615,11 @@ describe('gramática', () => {
     );
     renderAt('/');
 
-    const card = (await screen.findByRole('heading', { name: 'Gramática' })).closest('section')!;
-    expect(card).toHaveTextContent('Empieza por · Lección 1 · A1');
-    expect(
-      within(card).getByRole('link', { name: 'Ir a la lección: El verbo to be' }),
-    ).toHaveTextContent('Empezar');
+    const card = await nextLessonCard();
+    expect(card).toHaveTextContent('Empieza por · Gramática');
+    expect(card).toHaveTextContent('El verbo to be');
+    expect(card).toHaveTextContent('Lección 1 · A1 · 0/12 aprobadas');
+    expect(card).toHaveAttribute('href', '/grammar/verb-to-be');
   });
 
   it('con todas aprobadas, el panel lo celebra y enlaza al camino', async () => {
@@ -631,13 +631,9 @@ describe('gramática', () => {
     );
     renderAt('/');
 
-    const card = (await screen.findByRole('heading', { name: 'Gramática' })).closest('section')!;
-    expect(card).toHaveTextContent('¡Aprobaste todas las lecciones!');
-    expect(within(card).getByRole('progressbar')).toHaveAttribute('aria-valuenow', '12');
-    expect(within(card).getByRole('link', { name: 'Ver lecciones' })).toHaveAttribute(
-      'href',
-      '/grammar',
-    );
+    const card = await screen.findByRole('link', { name: /¡Aprobaste todas las lecciones!/ });
+    expect(card).toHaveTextContent('Ver lecciones');
+    expect(card).toHaveAttribute('href', '/grammar');
   });
 
   it('Gramática está en la navegación', async () => {

@@ -1,5 +1,7 @@
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
+import { useSpeechPreferences } from '@/shared/speech/preferences';
 import { SLOW_RATE } from '@/shared/speech/synthesis';
+import { useAutoplaySlow } from '@/shared/speech/useAutoplaySlow';
 import { useSpeak } from '@/shared/speech/useSpeak';
 
 type ListeningAudioProps = {
@@ -10,25 +12,19 @@ type ListeningAudioProps = {
 type Mode = 'normal' | 'slow';
 
 /**
- * Audio del ítem: suena solo al aparecer y se repite con el 🔊 grande o lento con la 🐢. Los dos
+ * Audio del ítem: suena solo y lento al aparecer (si el ajuste de reproducción automática está
+ * activo) y se repite con el 🔊 grande o lento con la 🐢. Los dos
  * botones comparten el estado "sonando" con la reproducción automática; un clic mientras suena lo
  * detiene. Si el navegador bloquea la reproducción automática (p. ej. al recargar sin haber tocado
  * la página), el 🔊 sigue a mano. Se monta con `key` del ítem: suena una vez por ítem.
  */
 export function ListeningAudio({ text }: ListeningAudioProps) {
-  const { status, speaking, speak, cancel } = useSpeak();
-  const [mode, setMode] = useState<Mode>('normal');
-
-  const speakRef = useRef(speak);
-  useEffect(() => {
-    speakRef.current = speak;
-  });
-  const played = useRef(false);
-  useEffect(() => {
-    if (status !== 'ready' || played.current) return;
-    played.current = true;
-    void speakRef.current(text);
-  }, [status, text]);
+  const speaker = useSpeak();
+  const { speaking, speak, cancel } = speaker;
+  const { preferences } = useSpeechPreferences();
+  // La reproducción automática es lenta: la 🐢 queda marcada mientras suena.
+  const [mode, setMode] = useState<Mode>(preferences.autoplay ? 'slow' : 'normal');
+  useAutoplaySlow(text, { speaker });
 
   const play = (next: Mode) => {
     if (speaking && mode === next) {

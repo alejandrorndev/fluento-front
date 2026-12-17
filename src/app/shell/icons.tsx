@@ -176,3 +176,12 @@ export function GearIcon(props: IconProps) {
     </Icon>
   );
 }
+
+/** Marca de "hecho" (los días estudiados de la semana y las metas cumplidas). */
+export function CheckIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="m5 12 5 5 9-10" />
+    </Icon>
+  );
+}

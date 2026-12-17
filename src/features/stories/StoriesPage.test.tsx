@@ -34,6 +34,18 @@ describe('lista de historias', () => {
     ).toEqual(['/stories/the-lost-laptop', '/stories/the-mountain-trip']);
   });
 
+  it('cada nivel es una lista en rejilla: 1 columna en celular, 2 en tablet y 3 en escritorio', async () => {
+    setupApi();
+    renderList();
+
+    const a2 = await screen.findByRole('region', { name: 'Nivel A2 Elemental' });
+    const list = within(a2).getByRole('list');
+    expect(within(list).getAllByRole('listitem')).toHaveLength(2);
+    // Las columnas dependen del ancho del contenido (contenedor `historias`), no de la ventana.
+    expect(list.closest('.\\@container\\/historias')).not.toBeNull();
+    expect(list).toHaveClass('grid', '@xl/historias:grid-cols-2', '@4xl/historias:grid-cols-3');
+  });
+
   it('cada tarjeta tiene portada, resumen, nivel, recomendada y finales, con un nombre accesible', async () => {
     setupApi();
     renderList();

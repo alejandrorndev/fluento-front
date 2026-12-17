@@ -40,6 +40,9 @@ function setupApi(options: Parameters<typeof createSurvivalApi>[0] = {}) {
 const gameState = () => screen.getByRole('region', { name: 'Estado de la partida' });
 const feedback = () => screen.findByRole('region', { name: 'Corrección' });
 const hearts = (kind: 'full' | 'empty') => screen.queryAllByTestId(`heart-${kind}`);
+/** Acceso a Supervivencia de la franja "Practicar" del panel, con su detalle en el nombre. */
+const survivalAccess = async (name: string) =>
+  within(await screen.findByRole('navigation', { name: 'Practicar' })).findByRole('link', { name });
 const statValue = (label: string) => screen.getByText(label).closest('div')!.querySelector('dd');
 
 describe('supervivencia', () => {
@@ -192,19 +195,18 @@ describe('supervivencia', () => {
     expect(screen.getByText(/Tu récord/)).toHaveTextContent('Tu récord: 7');
   });
 
-  it('con una partida abierta, el inicio y el panel ofrecen "Continuar partida"', async () => {
+  it('con una partida abierta, el panel lleva a ella y el inicio ofrece "Continuar partida"', async () => {
     setupApi({ openRun: true });
     const user = userEvent.setup();
     const { router } = renderAt('/');
 
-    const card = (await screen.findByRole('heading', { name: 'Supervivencia' })).closest(
-      'section',
-    )!;
-    const resume = await within(card).findByRole('link', { name: 'Continuar partida' });
+    const resume = await survivalAccess('Supervivencia Tienes una partida a medias');
     expect(resume).toHaveAttribute('href', `/survival/${RUN_ID}`);
 
     await user.click(
-      within(screen.getByRole('navigation')).getByRole('link', { name: 'Supervivencia' }),
+      within(screen.getByRole('navigation', { name: 'Principal' })).getByRole('link', {
+        name: 'Supervivencia',
+      }),
     );
     expect(router.state.location.pathname).toBe('/survival');
     expect(await screen.findByRole('link', { name: 'Continuar partida' })).toHaveAttribute(
@@ -384,32 +386,22 @@ describe('supervivencia: logros', () => {
 });
 
 describe('supervivencia en el panel', () => {
-  it('muestra el récord y "Jugar"', async () => {
+  it('muestra el récord y lleva a Supervivencia', async () => {
     renderAt('/');
 
-    const card = (await screen.findByRole('heading', { name: 'Supervivencia' })).closest(
-      'section',
-    )!;
-    expect(await within(card).findByText(/Tu récord/)).toHaveTextContent('Tu récord: 7 aciertos');
-    expect(within(card).getByRole('link', { name: 'Jugar' })).toHaveAttribute('href', '/survival');
+    const link = await survivalAccess('Supervivencia Tu récord: 7 aciertos');
+    expect(link).toHaveAttribute('href', '/survival');
   });
 
-  it('bloqueada: muestra cuántas palabras faltan con barra de progreso', async () => {
+  it('bloqueada: muestra cuántas palabras faltan para desbloquearla', async () => {
     server.use(
       http.get(apiUrl('/survival'), survivalStatusResolver({ unlocked: false, startedWords: 12 })),
     );
     renderAt('/');
 
-    const card = (await screen.findByRole('heading', { name: 'Supervivencia' })).closest(
-      'section',
-    )!;
-    expect(await within(card).findByText(/Aprende 20 palabras para desbloquear/)).toHaveTextContent(
-      'Aprende 20 palabras para desbloquear (12/20)',
-    );
-    const bar = within(card).getByRole('progressbar', { name: 'Palabras para desbloquear' });
-    expect(bar).toHaveAttribute('aria-valuenow', '12');
-    expect(bar).toHaveAttribute('aria-valuemax', '20');
-    expect(within(card).queryByRole('link', { name: 'Jugar' })).not.toBeInTheDocument();
+    const link = await survivalAccess('Supervivencia 12/20 palabras para desbloquear');
+    expect(link).toHaveTextContent('🔒');
+    expect(link).toHaveAttribute('href', '/survival');
   });
 
   it('bloqueada: la página de Supervivencia no deja empezar', async () => {

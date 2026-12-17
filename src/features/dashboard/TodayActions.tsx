@@ -8,12 +8,13 @@ import { StudyLauncher } from '@/features/study/StudyLauncher';
 import { formatCalendarDate } from '@/shared/lib/dates';
 import { buttonClasses } from '@/shared/ui/button-classes';
 import { ButtonLink } from '@/shared/ui/ButtonLink';
-import { Card } from '@/shared/ui/Card';
 import type { DashboardTodayDto } from './api';
+import { getTodayState, primaryLabel, quickSummary } from './today-plan';
 
-type TodayCardProps = {
+type TodayActionsProps = {
   today: DashboardTodayDto;
   studiedToday: boolean;
+  currentStreak: number;
   /**
    * Sin nivel elegido se avisa y se enlaza a la bienvenida de arriba, pero no se bloquea: se
    * estudia con el nivel actual (A1 por defecto).
@@ -24,43 +25,45 @@ type TodayCardProps = {
 };
 
 /**
- * Lo que toca hoy: retomar, estudiar (con selector de tema) o, al día, la fecha del próximo repaso
- * y la invitación a una sesión extra. Si ya vio todas las palabras de su nivel de inglés, lo avisa
- * (con la sesión reto); si tiene palabras en pausa, enlaza a ellas. Sin nivel elegido, además,
- * invita a elegirlo sin impedir estudiar.
+ * El botón principal del Inicio y lo que lo rodea: retomar, estudiar (con el tema plegado) o, al
+ * día, la fecha del próximo repaso y la sesión extra. Si ya vio todas las palabras de su nivel de
+ * inglés, lo avisa (con la sesión reto); si tiene palabras en pausa, enlaza a ellas. Sin nivel
+ * elegido, además, invita a elegirlo sin impedir estudiar. El estado sale de `getTodayState`.
  */
-export function TodayCard({ today, studiedToday, levelChosen, cefrLevel }: TodayCardProps) {
-  const pending = today.dueReviews + today.newWordsAvailable;
-  const levelExhausted = !today.openSessionId && today.levelExhausted === true;
-  const pausedWords = today.pausedWords ?? 0;
+export function TodayActions({
+  today,
+  studiedToday,
+  currentStreak,
+  levelChosen,
+  cefrLevel,
+}: TodayActionsProps) {
+  const state = getTodayState(today, { studiedToday, currentStreak });
+  const { plan, levelExhausted, pausedWords } = state;
+  const label = primaryLabel(state);
 
   return (
-    <Card className="@container relative flex flex-col gap-4 overflow-hidden border-primary/40 pt-7 sm:pt-8">
-      <div aria-hidden="true" className="absolute inset-x-0 top-0 h-2 bg-brand-warm" />
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-2xl font-extrabold">Hoy</h2>
-        {studiedToday && (
-          <p className="inline-flex items-center gap-1 rounded-full border-2 border-success/50 bg-success/10 px-3 py-1 text-sm font-extrabold text-foreground motion-safe:animate-pop">
-            <span aria-hidden="true">✅</span> Meta de hoy cumplida
-          </p>
-        )}
-      </div>
+    <div className="flex flex-col gap-4">
       {!levelChosen && <ChooseLevelNotice cefrLevel={cefrLevel ?? 'A1'} />}
-      {today.openSessionId ? (
-        <OpenSession sessionId={today.openSessionId} />
-      ) : pending > 0 ? (
-        <ReadyToStudy dueReviews={today.dueReviews} newWords={today.newWordsAvailable} />
+      {plan.kind === 'open' ? (
+        <OpenSession sessionId={plan.sessionId} label={label ?? 'Continuar'} />
+      ) : plan.kind === 'study' ? (
+        <ReadyToStudy
+          dueReviews={plan.dueReviews}
+          newWords={plan.newWords}
+          label={label ?? 'Estudiar ahora'}
+          streakAtStake={state.streakAtStake}
+        />
       ) : (
         <UpToDate
-          nextReviewOn={today.nextReviewOn}
-          unseenWords={today.unseenWords}
+          nextReviewOn={plan.nextReviewOn}
+          unseenWords={plan.unseenWords}
           cefrLevel={cefrLevel}
           levelExhausted={levelExhausted}
         />
       )}
-      {levelExhausted && pending > 0 && <LevelExhaustedNotice currentLevel={cefrLevel} />}
+      {levelExhausted && plan.kind === 'study' && <LevelExhaustedNotice currentLevel={cefrLevel} />}
       {pausedWords > 0 && <PausedWordsLink count={pausedWords} />}
-    </Card>
+    </div>
   );
 }
 
@@ -84,19 +87,17 @@ function ChooseLevelNotice({ cefrLevel }: { cefrLevel: string }) {
   );
 }
 
-function OpenSession({ sessionId }: { sessionId: string }) {
+function OpenSession({ sessionId, label }: { sessionId: string; label: string }) {
   return (
-    <div className="flex flex-col items-center gap-3 text-center @lg:flex-row @lg:text-left">
-      <span aria-hidden="true" className="text-5xl">
-        📖
-      </span>
-      <div className="flex flex-1 flex-col gap-1">
-        <p className="text-xl font-bold">Tienes una sesión a medias</p>
-        <p className="text-muted">Sigue donde la dejaste.</p>
-      </div>
-      <ButtonLink to={`/study/${sessionId}`} className="w-full text-lg @lg:w-auto">
-        Continuar
+    <div className="flex flex-col gap-1.5">
+      <ButtonLink to={`/study/${sessionId}`} className="min-h-14 w-full text-lg font-extrabold">
+        {label}
       </ButtonLink>
+      <p className="text-center text-sm font-semibold text-muted">
+        <span aria-hidden="true">📖 </span>
+        <span className="font-bold text-foreground">Tienes una sesión a medias</span>. Sigue donde
+        la dejaste.
+      </p>
     </div>
   );
 }
@@ -129,16 +130,27 @@ function pendingMessage(dueReviews: number, newWords: number): ReactNode {
   );
 }
 
-function ReadyToStudy({ dueReviews, newWords }: { dueReviews: number; newWords: number }) {
+function ReadyToStudy({
+  dueReviews,
+  newWords,
+  label,
+  streakAtStake,
+}: {
+  dueReviews: number;
+  newWords: number;
+  label: string;
+  streakAtStake: boolean;
+}) {
   const start = useStartSession();
   return (
-    <div className="flex flex-col gap-4">
-      <p className="text-xl font-bold">
-        <span aria-hidden="true">🎯 </span>
-        {pendingMessage(dueReviews, newWords)}
-      </p>
-      <StudyLauncher start={start} startLabel="Estudiar ahora" />
-    </div>
+    <StudyLauncher
+      start={start}
+      startLabel={label}
+      compact
+      hint={
+        streakAtStake ? quickSummary(dueReviews, newWords) : pendingMessage(dueReviews, newWords)
+      }
+    />
   );
 }
 
@@ -168,12 +180,16 @@ function UpToDate({
   levelExhausted: boolean;
 }) {
   return (
-    <div className="flex flex-col items-center gap-3 text-center">
-      <span aria-hidden="true" className="text-6xl motion-safe:animate-pop">
+    <div className="flex flex-col items-center gap-3 text-center short:gap-1.5">
+      {/* Con poco alto (celular en horizontal) se omite el trofeo: el botón debe verse sin desplazar. */}
+      <span
+        aria-hidden="true"
+        className="text-4xl motion-safe:animate-pop sm:text-6xl short:hidden"
+      >
         🏆
       </span>
-      <p className="text-2xl font-extrabold text-success-strong">¡Estás al día!</p>
-      <p className="font-semibold text-muted">
+      <p className="text-2xl font-extrabold text-success-strong short:text-xl">¡Estás al día!</p>
+      <p className="font-semibold text-muted short:text-sm">
         {nextReviewOn ? (
           <>
             Tu próximo repaso es el{' '}
@@ -191,7 +207,7 @@ function UpToDate({
       {levelExhausted ? (
         <LevelExhaustedNotice currentLevel={cefrLevel} />
       ) : (
-        <LearnMore unseenWords={unseenWords} currentLevel={cefrLevel} />
+        <LearnMore unseenWords={unseenWords} currentLevel={cefrLevel} compact />
       )}
       <ButtonLink to="/vocabulary" variant="secondary">
         Mi vocabulario

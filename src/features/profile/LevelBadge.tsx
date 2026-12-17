@@ -26,7 +26,7 @@ export function LevelBadge({ level }: LevelBadgeProps) {
             setSaved(null);
             setOpen(true);
           }}
-          className="inline-flex min-h-9 items-center rounded-full border-2 border-border bg-surface px-3 text-sm font-bold text-primary transition hover:border-primary active:translate-y-0.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+          className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-full border-2 border-border bg-surface px-4 text-sm font-bold text-primary transition hover:border-primary active:translate-y-0.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
         >
           Cambiar
         </button>

@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { SpeakButton } from '@/shared/speech/SpeakButton';
+import { useAutoplaySlow } from '@/shared/speech/useAutoplaySlow';
 import type { PronunciationItemDto } from './api';
 import { kindLabels } from './labels';
 
@@ -11,6 +12,7 @@ export function PronunciationItemCard({
   item: PronunciationItemDto;
   children?: ReactNode;
 }) {
+  useAutoplaySlow(item.textEn);
   return (
     <section
       aria-labelledby={`item-${item.itemId}-text`}

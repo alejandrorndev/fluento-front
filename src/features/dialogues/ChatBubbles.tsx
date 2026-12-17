@@ -1,5 +1,6 @@
 import { useId, useState, type Ref } from 'react';
 import { SpeakButton } from '@/shared/speech/SpeakButton';
+import { useAutoplaySlow } from '@/shared/speech/useAutoplaySlow';
 import { Button } from '@/shared/ui/Button';
 import type { DialogueCharacterDto, DialogueQuality, DialogueTurnResultDto } from './api';
 import { earnedLabel, qualityInfo } from './labels';
@@ -26,10 +27,18 @@ type CharacterBubbleProps = {
   character: DialogueCharacterDto;
   textEn: string;
   textEs: string;
+  /** Decirla sola y lenta al aparecer (solo la última línea de la conversación). */
+  autoplay?: boolean;
 };
 
 /** Lo que dice el personaje, a la izquierda, con "Traducir" para ver el texto en español. */
-export function CharacterBubble({ character, textEn, textEs }: CharacterBubbleProps) {
+export function CharacterBubble({
+  character,
+  textEn,
+  textEs,
+  autoplay = false,
+}: CharacterBubbleProps) {
+  useAutoplaySlow(textEn, { enabled: autoplay });
   const [translated, setTranslated] = useState(false);
   const translationId = useId();
   return (
