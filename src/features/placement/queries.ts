@@ -45,8 +45,12 @@ export function usePlacementAttempt(id: string) {
   return useQuery<PlacementAttemptDto, ApiError>({
     queryKey: placementAttemptQueryKey(id),
     queryFn: () => fetchPlacementAttempt(id),
-    // El estado vive en el reductor de la pantalla: no se vuelve a pedir por sí solo.
+    // El estado vive en el reductor de la pantalla: mientras está abierta no se vuelve a pedir por
+    // sí solo (ni al volver a la pestaña). Pero cada vez que se monta sí: lo que haya en caché
+    // puede ser viejo (se respondieron preguntas desde entonces) y el reductor debe nacer con lo
+    // que dice el servidor, o repetiría preguntas ya respondidas.
     staleTime: Infinity,
+    refetchOnMount: 'always',
     refetchOnWindowFocus: false,
   });
 }

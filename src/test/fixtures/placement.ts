@@ -119,7 +119,13 @@ type PlacementApiOptions = {
    * lo marca `abandoned` y responde 404 `PLACEMENT_ATTEMPT_NOT_FOUND` (también en `finish`).
    */
   expiresOn?: 'answer' | 'finish';
+  /** Las primeras N llamadas a `finish` dan 409 `PLACEMENT_INCOMPLETE` aunque esté todo respondido. */
+  finishFailures?: number;
+  /** Desde la N-ésima (contando desde 1), `GET /attempts/:id` da 500. */
+  fetchFailsFrom?: number;
 };
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export function createPlacementApi({
   canStartAt = null,
@@ -134,6 +140,8 @@ export function createPlacementApi({
   finished,
   unavailable,
   expiresOn,
+  finishFailures = 0,
+  fetchFailsFrom,
 }: PlacementApiOptions = {}) {
   const starts: StartPlacementDto[] = [];
   const answers: PlacementAnswerDto[] = [];
@@ -257,6 +265,11 @@ export function createPlacementApi({
     }),
     http.get(apiUrl('/placement/attempts/:id'), ({ params }) => {
       fetched.push(String(params.id));
+      // Como el back: un id que no es uuid no pasa la validación.
+      if (!UUID.test(String(params.id))) return error(400, 'VALIDATION_ERROR');
+      if (fetchFailsFrom !== undefined && fetched.length >= fetchFailsFrom) {
+        return error(500, 'INTERNAL_ERROR');
+      }
       if (!attempt || params.id !== PLACEMENT_ATTEMPT_ID) {
         return error(404, 'PLACEMENT_ATTEMPT_NOT_FOUND');
       }
@@ -295,7 +308,7 @@ export function createPlacementApi({
       if (!attempt || attempt.abandoned) return error(404, 'PLACEMENT_ATTEMPT_NOT_FOUND');
       // Idempotente: sobre uno terminado devuelve el mismo resultado.
       if (attempt.result) return HttpResponse.json(attempt.result);
-      if (!readyToFinish(attempt)) {
+      if (!readyToFinish(attempt) || finishes <= finishFailures) {
         return error(409, 'PLACEMENT_INCOMPLETE', {
           answered: answeredCount(attempt),
           total: TOTAL,

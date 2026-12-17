@@ -12,6 +12,20 @@ import {
 
 const UNSUPPORTED: VoicesState = { status: 'unsupported', voices: [] };
 
+/**
+ * Tiempo máximo que se espera a que termine una lectura. Chrome a veces no dispara `end` ni
+ * `error` (sobre todo con textos largos o tras un rato en segundo plano): pasado este tiempo se
+ * cancela y el botón se libera, en vez de quedarse en "Reproduciendo…" para siempre.
+ */
+export function speakTimeoutMs(text: string): number {
+  return Math.max(8000, text.length * 120);
+}
+
+function clearTimer(timer: { current: ReturnType<typeof setTimeout> | null }) {
+  if (timer.current !== null) clearTimeout(timer.current);
+  timer.current = null;
+}
+
 /** Voces en inglés del navegador; se actualiza con `voiceschanged`. */
 export function useVoices(): VoicesState {
   return useSyncExternalStore(subscribeVoices, getVoicesSnapshot, () => UNSUPPORTED);
@@ -41,19 +55,40 @@ export function useSpeak(): {
     statusRef.current = status;
   }, [status]);
 
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
   const speak = useCallback((text: string, options?: { rate?: SpeechRate }) => {
     if (statusRef.current !== 'ready') return Promise.resolve<SpeakOutcome>('error');
     const request = ++counterRef.current;
     requestRef.current = request;
     setSpeaking(true);
+    let started = false;
+    let timedOut = false;
+    const release = () => {
+      if (requestRef.current !== request) return;
+      requestRef.current = null;
+      clearTimer(timerRef);
+      setSpeaking(false);
+    };
+    clearTimer(timerRef);
+    timerRef.current = setTimeout(() => {
+      timerRef.current = null;
+      if (requestRef.current !== request) return;
+      timedOut = true;
+      cancelSpeech();
+      // Por si la cancelación tampoco avisa: se libera igual.
+      release();
+    }, speakTimeoutMs(text));
     return speakText(text, {
       rate: options?.rate,
-      onEnd: () => {
-        if (requestRef.current !== request) return;
-        requestRef.current = null;
-        setSpeaking(false);
+      onStart: () => {
+        started = true;
       },
-    });
+      onEnd: release,
+    }).then<SpeakOutcome>((outcome) =>
+      // Si se cortó por tiempo sin que llegara a empezar, no sonó: es un error, no una cancelación.
+      timedOut && !started ? 'error' : outcome,
+    );
   }, []);
 
   const cancel = useCallback(() => {
@@ -69,6 +104,7 @@ export function useSpeak(): {
   // Al salir de la pantalla no sigue sonando.
   useEffect(
     () => () => {
+      clearTimer(timerRef);
       if (requestRef.current !== null) {
         requestRef.current = null;
         cancelSpeech();

@@ -10,11 +10,13 @@ type ListenButtonProps = {
 
 /**
  * "▶ Escuchar" de los ítems de comprensión auditiva: como mucho `MAX_PLAYS` veces. El componente
- * se monta de nuevo en cada ítem (clave del padre), así que el contador empieza en cero.
+ * se monta de nuevo en cada ítem (clave del padre), así que el contador empieza en cero. Una
+ * reproducción que falla (no llegó a sonar) no gasta una de las escuchas.
  */
 export function ListenButton({ audioText }: ListenButtonProps) {
   const { available, speaking, speak } = useSpeak();
   const [plays, setPlays] = useState(0);
+  const [failed, setFailed] = useState(false);
   const left = MAX_PLAYS - plays;
 
   if (!available) {
@@ -28,7 +30,12 @@ export function ListenButton({ audioText }: ListenButtonProps) {
   const onListen = () => {
     if (left <= 0 || speaking) return;
     setPlays((count) => count + 1);
-    void speak(audioText);
+    setFailed(false);
+    void speak(audioText).then((outcome) => {
+      if (outcome !== 'error') return;
+      setPlays((count) => Math.max(0, count - 1));
+      setFailed(true);
+    });
   };
 
   return (
@@ -38,6 +45,7 @@ export function ListenButton({ audioText }: ListenButtonProps) {
         {speaking ? 'Reproduciendo…' : plays === 0 ? 'Escuchar' : 'Escuchar otra vez'}
       </Button>
       <p className="text-sm font-semibold text-muted" aria-live="polite">
+        {failed && 'No se pudo reproducir el audio. '}
         {left > 0
           ? `Puedes escucharlo ${left === 1 ? '1 vez más' : `${left} veces`}.`
           : 'Ya no quedan reproducciones.'}

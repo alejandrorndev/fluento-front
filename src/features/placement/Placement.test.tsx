@@ -1,5 +1,6 @@
-import { screen, waitFor } from '@testing-library/react';
+import { act, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { http, HttpResponse } from 'msw';
 import { registeredMe } from '@/test/fixtures/auth';
 import {
   createPlacementApi,
@@ -8,7 +9,7 @@ import {
   placementResult,
 } from '@/test/fixtures/placement';
 import { renderWithProviders } from '@/test/render';
-import { server } from '@/test/server';
+import { apiUrl, server } from '@/test/server';
 import {
   installSpeechSynthesisMock,
   uninstallSpeechSynthesisMock,
@@ -161,13 +162,43 @@ describe('examen de nivel', () => {
     expect(screen.queryByRole('button', { name: 'Empezar el examen' })).not.toBeInTheDocument();
   });
 
+  it('al salir y volver a un examen a medias sigue en la pregunta siguiente (no repite)', async () => {
+    const { api, user, router } = setup();
+    await user.click(await screen.findByRole('button', { name: 'Empezar el examen' }));
+    await answerRange(user, 1, 3, 1);
+    await screen.findByText('Pregunta 4 de 12 · Etapa 1 de 2');
+
+    await act(() => router.navigate('/'));
+    expect(await screen.findByText('Inicio')).toBeInTheDocument();
+    // Antes de 5 minutos: el intento sigue en caché, pero con 0 respuestas.
+    await act(() => router.navigate(`/placement/${PLACEMENT_ATTEMPT_ID}`));
+
+    expect(await screen.findByText('Pregunta 4 de 12 · Etapa 1 de 2')).toBeInTheDocument();
+    expect(screen.queryByText('Pregunta 1 de 12 · Etapa 1 de 2')).not.toBeInTheDocument();
+    await answer(user, 4, 1);
+    await screen.findByText('Pregunta 5 de 12 · Etapa 1 de 2');
+    expect(api.answers.map((sent) => sent.itemId)).toEqual(['s1-1', 's1-2', 's1-3', 's1-4']);
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
   it('un intento que no existe ofrece volver', async () => {
-    setup({}, '/placement/otro');
+    setup({}, '/placement/dddddddd-dddd-4ddd-8ddd-dddddddddddd');
     expect(await screen.findByText('No encontramos este examen.')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Volver al examen de nivel' })).toHaveAttribute(
       'href',
       '/placement',
     );
+  });
+
+  it('un id que no es uuid (400 VALIDATION_ERROR) también es "no encontrado", sin Reintentar', async () => {
+    const { api } = setup({}, '/placement/otro');
+    expect(await screen.findByText('No encontramos este examen.')).toBeInTheDocument();
+    expect(api.fetched).toEqual(['otro']);
+    expect(screen.getByRole('link', { name: 'Volver al examen de nivel' })).toHaveAttribute(
+      'href',
+      '/placement',
+    );
+    expect(screen.queryByRole('button', { name: 'Reintentar' })).not.toBeInTheDocument();
   });
 
   it('con cooldown dice cuándo podrá repetirlo y no deja empezar', async () => {
@@ -325,6 +356,73 @@ describe('examen de nivel', () => {
     ).toBeInTheDocument();
     expect(api.finishes).toBe(1);
     expect(screen.queryByText('Calculando tu nivel de inglés…')).not.toBeInTheDocument();
+  });
+
+  it('si finish falla y tampoco se puede releer el intento, ofrece reintentar', async () => {
+    const { api, user } = setup(
+      // El GET 1 es el de la página; el 2, el de ponerse al día tras el fallo de finish.
+      { openStage2Answered: 11, finishFailures: 1, fetchFailsFrom: 2 },
+      `/placement/${PLACEMENT_ATTEMPT_ID}`,
+    );
+    await answer(user, 12, 2);
+
+    expect(await screen.findByRole('button', { name: 'Reintentar' })).toBeInTheDocument();
+    expect(screen.getByRole('alert')).toHaveTextContent('Error PLACEMENT_INCOMPLETE.');
+    expect(screen.queryByText('Calculando tu nivel de inglés…')).not.toBeInTheDocument();
+    expect(api.finishes).toBe(1);
+
+    await user.click(screen.getByRole('button', { name: 'Reintentar' }));
+    expect(
+      await screen.findByRole('heading', { name: 'Tu nivel de inglés estimado: B1' }),
+    ).toBeInTheDocument();
+    expect(api.finishes).toBe(2);
+  });
+
+  it('si finish sigue fallando tras ponerse al día, no lo pide sin fin: ofrece reintentar', async () => {
+    const { api, user } = setup(
+      { openStage2Answered: 11, finishFailures: 2 },
+      `/placement/${PLACEMENT_ATTEMPT_ID}`,
+    );
+    await answer(user, 12, 2);
+
+    expect(await screen.findByRole('button', { name: 'Reintentar' })).toBeInTheDocument();
+    expect(api.finishes).toBe(2);
+    await user.click(screen.getByRole('button', { name: 'Reintentar' }));
+    expect(
+      await screen.findByRole('heading', { name: 'Tu nivel de inglés estimado: B1' }),
+    ).toBeInTheDocument();
+    expect(api.finishes).toBe(3);
+  });
+
+  it('si responder da 409 y tampoco se puede releer el intento, lo dice', async () => {
+    const { user } = setup(
+      { openAnswered: 3, fetchFailsFrom: 2 },
+      `/placement/${PLACEMENT_ATTEMPT_ID}`,
+    );
+    await screen.findByText('Pregunta 4 de 12 · Etapa 1 de 2');
+    // Otra pestaña respondió la 4 mientras tanto.
+    server.use(
+      http.post(apiUrl('/placement/attempts/:id/answers'), () =>
+        HttpResponse.json(
+          { statusCode: 409, code: 'PLACEMENT_ALREADY_ANSWERED', message: 'Ya respondida.' },
+          { status: 409 },
+        ),
+      ),
+    );
+    await answer(user, 4, 1);
+    expect(await screen.findByRole('alert')).toHaveTextContent('Ya respondida.');
+    expect(screen.getByRole('button', { name: 'No lo sé' })).toBeEnabled();
+  });
+
+  it('una reproducción que falla no gasta una escucha', async () => {
+    const { user } = setup({ openAnswered: 2 }, `/placement/${PLACEMENT_ATTEMPT_ID}`);
+    await user.click(await screen.findByRole('button', { name: 'Escuchar' }));
+    expect(screen.getByRole('button', { name: 'Reproduciendo…' })).toBeDisabled();
+    speech.fail();
+
+    expect(await screen.findByText(/No se pudo reproducir el audio/)).toBeInTheDocument();
+    expect(screen.getByText(/Puedes escucharlo 2 veces\./)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Escuchar' })).toBeEnabled();
   });
 
   it('un resultado ya aplicado lo dice sin romperse', async () => {

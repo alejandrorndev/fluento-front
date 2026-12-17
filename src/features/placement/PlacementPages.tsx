@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { useEffect, useReducer, useRef, type ReactNode } from 'react';
+import { useEffect, useReducer, useRef, useState, type ReactNode } from 'react';
 import { useParams } from 'react-router';
 import type { ApiError } from '@/shared/api/api-error';
 import { ButtonLink } from '@/shared/ui/ButtonLink';
@@ -21,6 +21,7 @@ import { PlacementResult } from './PlacementResult';
 import { currentItem, placementReducer, progressOf, stateFromAttempt } from './placement-state';
 import {
   placementAttemptQueryKey,
+  placementStatusQueryKey,
   useAnswerPlacement,
   useFinishPlacement,
   usePlacementAttempt,
@@ -57,17 +58,29 @@ export function PlacementPage() {
   );
 }
 
+/**
+ * Un intento que no se puede abrir: no existe (404) o el id ni siquiera es un uuid (el back
+ * responde 400 `VALIDATION_ERROR`). Reintentar daría lo mismo.
+ */
+function isAttemptMissing(error: ApiError): boolean {
+  return (
+    error.code === PlacementErrorCode.AttemptNotFound ||
+    error.statusCode === 404 ||
+    error.statusCode === 400
+  );
+}
+
 /** `/placement/:attemptId`: el examen en curso (nuevo o retomado) y su resultado. */
 export function PlacementAttemptPage() {
   const { attemptId = '' } = useParams();
   const attempt = usePlacementAttempt(attemptId);
   return (
     <PageShell>
-      {attempt.isPending ? (
+      {/* Lo que haya en caché puede ser viejo: el examen espera a lo que diga el servidor. */}
+      {attempt.isPending || !attempt.isFetchedAfterMount ? (
         <Loading />
       ) : attempt.error ? (
-        attempt.error.code === PlacementErrorCode.AttemptNotFound ||
-        attempt.error.statusCode === 404 ? (
+        isAttemptMissing(attempt.error) ? (
           <Gone text="No encontramos este examen." />
         ) : (
           <ErrorState message={attempt.error.message} onRetry={() => void attempt.refetch()} />
@@ -101,29 +114,46 @@ const RESYNC_ERRORS: ReadonlySet<string> = new Set([
   PlacementErrorCode.Incomplete,
 ]);
 
+/**
+ * Resultado de ponerse al día con el servidor: `expired` (la página muestra el aviso "caducó"),
+ * `loaded` (se sigue donde va) o `failed` (tampoco se pudo leer el intento).
+ */
+type ResyncOutcome = 'expired' | 'loaded' | 'failed';
+
 function PlacementRunner({ attempt }: { attempt: PlacementAttemptDto }) {
   const queryClient = useQueryClient();
   const [state, dispatch] = useReducer(placementReducer, attempt, stateFromAttempt);
   const answer = useAnswerPlacement();
   const finish = useFinishPlacement();
   const finishRequested = useRef(false);
+  /** Ya se reintentó `finish` solo una vez tras ponerse al día: si vuelve a fallar, decide el usuario. */
+  const finishResynced = useRef(false);
+  /** El último error no se pudo arreglar poniéndose al día: se muestra con su salida. */
+  const [stuck, setStuck] = useState(false);
 
-  /** Se pone al día con el intento del servidor; devuelve si caducó (`abandoned`). */
-  const resync = async (): Promise<boolean> => {
+  const resync = async (): Promise<ResyncOutcome> => {
+    let fresh: PlacementAttemptDto;
     try {
-      const fresh = await fetchPlacementAttempt(state.attemptId);
-      // Un intento caducado lo muestra la página (aviso "caducó"); si no, se sigue donde va.
-      queryClient.setQueryData(placementAttemptQueryKey(fresh.id), fresh);
-      if (fresh.status === 'abandoned') return true;
-      dispatch({ type: 'loaded', attempt: fresh });
+      fresh = await fetchPlacementAttempt(state.attemptId);
     } catch {
-      // Si tampoco se puede leer el intento, el aviso del error original sigue en pantalla.
+      return 'failed';
     }
-    return false;
+    // Un intento caducado lo muestra la página (aviso "caducó"); si no, se sigue donde va.
+    queryClient.setQueryData(placementAttemptQueryKey(fresh.id), fresh);
+    if (fresh.status === 'abandoned') {
+      // Que el Inicio y la intro dejen de ofrecer "Continuar el examen".
+      void queryClient.invalidateQueries({ queryKey: placementStatusQueryKey });
+      return 'expired';
+    }
+    dispatch({ type: 'loaded', attempt: fresh });
+    return 'loaded';
   };
 
-  const onError = (error: ApiError) => {
-    if (RESYNC_ERRORS.has(error.code)) void resync();
+  const onAnswerError = (error: ApiError) => {
+    if (!RESYNC_ERRORS.has(error.code)) return;
+    void resync().then((outcome) => {
+      if (outcome === 'failed') setStuck(true);
+    });
   };
 
   useEffect(() => {
@@ -133,16 +163,28 @@ function PlacementRunner({ attempt }: { attempt: PlacementAttemptDto }) {
       onSuccess: (result) => dispatch({ type: 'finished', result }),
       onError: (error) => {
         finishRequested.current = false;
+        if (!RESYNC_ERRORS.has(error.code)) return;
         // Un 404 en `finish` es un intento caducado: no se vuelve a pedir el resultado, la página
-        // muestra el aviso "caducó" (igual que al responder).
-        if (RESYNC_ERRORS.has(error.code)) {
-          void resync().then((expired) => {
-            if (!expired) finish.reset();
-          });
-        }
+        // muestra el aviso "caducó" (igual que al responder). Con otro de estos errores se pone al
+        // día y, si sigue tocando pedir el resultado, lo pide otra vez (una sola vez: si no, cada
+        // nuevo fallo dejaría la pantalla pidiendo sin fin).
+        void resync().then((outcome) => {
+          if (outcome === 'expired') return;
+          if (outcome === 'loaded' && !finishResynced.current) {
+            finishResynced.current = true;
+            finish.reset();
+            return;
+          }
+          setStuck(true);
+        });
       },
     });
   });
+
+  const retryFinish = () => {
+    setStuck(false);
+    finish.reset();
+  };
 
   const item = currentItem(state);
 
@@ -165,8 +207,8 @@ function PlacementRunner({ attempt }: { attempt: PlacementAttemptDto }) {
   }
 
   if (state.phase === 'finishing') {
-    return finish.error && !RESYNC_ERRORS.has(finish.error.code) ? (
-      <ErrorState message={finish.error.message} onRetry={() => finish.reset()} />
+    return finish.error && (stuck || !RESYNC_ERRORS.has(finish.error.code)) ? (
+      <ErrorState message={placementErrorMessage(finish.error)} onRetry={retryFinish} />
     ) : (
       <Card role="status" className="text-center text-lg font-bold">
         Calculando tu nivel de inglés…
@@ -174,14 +216,24 @@ function PlacementRunner({ attempt }: { attempt: PlacementAttemptDto }) {
     );
   }
 
-  if (!item) return null;
+  // No debería pasar (una etapa sin preguntas): en vez de una pantalla en blanco, se ofrece
+  // volver a cargar el intento.
+  if (!item) {
+    return (
+      <ErrorState
+        message="No pudimos mostrar la siguiente pregunta."
+        onRetry={() => void resync()}
+      />
+    );
+  }
 
   const onAnswer = (optionId: string | null) => {
+    setStuck(false);
     answer.mutate(
       { attemptId: state.attemptId, body: { itemId: item.id, optionId } },
       {
         onSuccess: (response) => dispatch({ type: 'answered', itemId: item.id, response }),
-        onError,
+        onError: onAnswerError,
       },
     );
   };
@@ -195,13 +247,19 @@ function PlacementRunner({ attempt }: { attempt: PlacementAttemptDto }) {
         onAnswer={onAnswer}
         pending={answer.isPending}
       />
-      {answer.error && !RESYNC_ERRORS.has(answer.error.code) && (
+      {answer.error && (stuck || !RESYNC_ERRORS.has(answer.error.code)) && (
         <div
           role="alert"
           className="flex flex-col gap-3 rounded-2xl border-2 border-error/50 bg-error/10 p-4 sm:flex-row sm:items-center sm:justify-between"
         >
           <p className="font-semibold text-error">{placementErrorMessage(answer.error)}</p>
-          <Button variant="secondary" onClick={() => answer.reset()}>
+          <Button
+            variant="secondary"
+            onClick={() => {
+              setStuck(false);
+              answer.reset();
+            }}
+          >
             Cerrar
           </Button>
         </div>
