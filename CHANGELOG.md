@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.2.0](https://github.com/alejandrorndev/fluento-front/compare/v1.1.0...v1.2.0) (2026-12-17)
+
+
+### Funcionalidades
+
+* nuevo Inicio, audio automático lento y rejillas de 3 columnas ([d0e38f0](https://github.com/alejandrorndev/fluento-front/commit/d0e38f0828e61ba9faffaa323669df23b4d47436))
+* nuevo Inicio, audio automático lento y rejillas de 3 columnas ([e563e27](https://github.com/alejandrorndev/fluento-front/commit/e563e27505cbbc887b8328e1cb96968c39f15f8f))
+
 ## [1.1.0](https://github.com/alejandrorndev/fluento-front/compare/v1.0.0...v1.1.0) (2026-12-17)
 
 
