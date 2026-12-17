@@ -9,12 +9,15 @@ export type SpeechPreferences = {
   /** Voz concreta elegida en los ajustes; null = la preferida del acento. */
   voiceURI: string | null;
   rate: SpeechRate;
+  /** Decir el audio solo, a velocidad lenta, al aparecer cada ítem (Escuchar, Diálogos…). */
+  autoplay: boolean;
 };
 
 export const DEFAULT_SPEECH_PREFERENCES: SpeechPreferences = {
   accent: 'en-US',
   voiceURI: null,
   rate: 1,
+  autoplay: true,
 };
 
 function readRaw(): string | null {
@@ -40,6 +43,7 @@ function parse(raw: string | null): SpeechPreferences {
     accent: data.accent === 'en-GB' ? 'en-GB' : 'en-US',
     voiceURI: typeof data.voiceURI === 'string' && data.voiceURI !== '' ? data.voiceURI : null,
     rate: data.rate === 0.75 ? 0.75 : 1,
+    autoplay: data.autoplay !== false,
   };
 }
 

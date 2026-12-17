@@ -6,9 +6,9 @@ import { useStartSession } from './queries';
 import { StudyLauncher } from './StudyLauncher';
 
 /** Aclaración de la sesión extra: ya no da bono diario, pero sí puntos. */
-export function ExtraSessionNote() {
+export function ExtraSessionNote({ className = '' }: { className?: string }) {
   return (
-    <p className="text-sm font-semibold text-muted">
+    <p className={`text-sm font-semibold text-muted ${className}`}>
       Ya cumpliste tu meta de hoy. Estas palabras son extra: no dan bono, pero suman puntos.
     </p>
   );
@@ -46,6 +46,8 @@ type LearnMoreProps = {
   unseenWords?: number;
   /** Nivel de inglés actual: si se agotó, se ofrece la sesión reto del siguiente. */
   currentLevel?: string;
+  /** Selector de tema plegado tras "Elegir tema" (el Inicio). */
+  compact?: boolean;
 };
 
 /**
@@ -53,7 +55,7 @@ type LearnMoreProps = {
  * tema (`NOTHING_TO_STUDY`), lo dice según el motivo: extra de hoy ya hecha, nivel agotado o, si
  * no quedan palabras nunca vistas (también lo puede decir el panel), lo celebra.
  */
-export function LearnMore({ unseenWords, currentLevel }: LearnMoreProps) {
+export function LearnMore({ unseenWords, currentLevel, compact = false }: LearnMoreProps) {
   const start = useStartSession();
   const headingId = useId();
   const reason = start.variables?.topicId === undefined ? nothingToStudyReason(start.error) : null;
@@ -64,13 +66,19 @@ export function LearnMore({ unseenWords, currentLevel }: LearnMoreProps) {
   return (
     <section
       aria-labelledby={headingId}
-      className="flex w-full flex-col gap-3 rounded-3xl border-2 border-primary/30 bg-primary/10 p-4 text-left"
+      className={`flex w-full flex-col gap-3 rounded-3xl border-2 border-primary/30 bg-primary/10 p-4 text-left ${compact ? 'short:p-3' : ''}`}
     >
-      <h3 id={headingId} className="text-lg font-extrabold">
+      <h3 id={headingId} className={`text-lg font-extrabold ${compact ? 'short:sr-only' : ''}`}>
         <span aria-hidden="true">🚀 </span>¿Quieres seguir? Aprende 10 palabras más
       </h3>
-      <ExtraSessionNote />
-      <StudyLauncher start={start} startLabel="Aprender 10 palabras más" mode="extra" />
+      {/* En el Inicio con poco alto (celular en horizontal) la nota se omite: el botón va primero. */}
+      <ExtraSessionNote className={compact ? 'short:hidden' : ''} />
+      <StudyLauncher
+        start={start}
+        startLabel="Aprender 10 palabras más"
+        mode="extra"
+        compact={compact}
+      />
     </section>
   );
 }

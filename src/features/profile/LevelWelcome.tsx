@@ -42,12 +42,12 @@ export function LevelWelcome({ variant = 'card', onDone }: LevelWelcomeProps) {
 
   const body = (
     <>
-      <p className="font-semibold text-muted">
+      <p className="text-sm font-semibold text-muted sm:text-base">
         {kept
           ? `Tu nivel de inglés actual es ${kept} por las palabras que ya estudiaste: ¿hacer el examen o seguir en ${kept}?`
           : 'Elige cómo empezar. Podrás cambiarlo cuando quieras.'}
       </p>
-      <div className="grid gap-3 sm:grid-cols-3">
+      <div className="grid gap-2 sm:grid-cols-3 sm:gap-3">
         {kept ? (
           <Button variant="secondary" disabled={update.isPending} onClick={() => save(kept)}>
             Seguir en {kept}
@@ -100,13 +100,13 @@ export function LevelWelcome({ variant = 'card', onDone }: LevelWelcomeProps) {
       aria-labelledby={titleId}
       // Destino del enlace "Elegir nivel" de la tarjeta "Hoy": recibe el foco al saltar.
       tabIndex={-1}
-      className="flex scroll-mt-6 flex-col outline-none gap-4 border-primary bg-gradient-to-br from-primary/10 to-surface motion-safe:animate-pop"
+      className="flex scroll-mt-6 flex-col gap-3 p-4 outline-none sm:gap-4 sm:p-6 border-primary bg-gradient-to-br from-primary/10 to-surface motion-safe:animate-pop"
     >
       <div className="flex items-center gap-3">
-        <span aria-hidden="true" className="text-5xl">
+        <span aria-hidden="true" className="text-3xl sm:text-5xl">
           🧭
         </span>
-        <h2 id={titleId} className="text-2xl font-extrabold">
+        <h2 id={titleId} className="text-xl font-extrabold sm:text-2xl">
           ¿Cuál es tu nivel de inglés?
         </h2>
       </div>

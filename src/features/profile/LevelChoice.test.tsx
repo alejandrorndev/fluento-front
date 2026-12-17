@@ -12,7 +12,9 @@ import { freezeToday } from '@/test/today';
 const renderAt = (route = '/') => renderWithProviders(null, { route, routes });
 const greeting = () => screen.findByRole('heading', { name: '¡Hola, Estudiante!' });
 const welcome = () => screen.queryByRole('region', { name: '¿Cuál es tu nivel de inglés?' });
-const todayCard = () => screen.getByRole('heading', { name: 'Hoy' }).closest('div')!.parentElement!;
+/** Celda principal del Inicio (🔥 racha, metas y el botón principal). */
+const todayCard = () =>
+  screen.getByRole('region', { name: /^\d+ días? de racha$|^Empieza tu racha$/ });
 const levelBadge = () => screen.getByText('Tu nivel de inglés');
 const openPicker = (user: ReturnType<typeof userEvent.setup>) =>
   user.click(screen.getByRole('button', { name: 'Elegir mi nivel' }));
@@ -67,7 +69,7 @@ describe('elegir nivel la primera vez', () => {
       'href',
       '#elige-tu-nivel',
     );
-    expect(within(today).getByRole('button', { name: 'Estudiar ahora' })).toBeEnabled();
+    expect(within(today).getByRole('button', { name: 'Mantener mi racha' })).toBeEnabled();
     expect(screen.queryByText('Tu nivel de inglés')).not.toBeInTheDocument();
   });
 
@@ -78,7 +80,7 @@ describe('elegir nivel la primera vez', () => {
     renderAt();
 
     await greeting();
-    expect(within(todayCard()).getByRole('link', { name: 'Continuar' })).toHaveAttribute(
+    expect(within(todayCard()).getByRole('link', { name: 'Mantener mi racha' })).toHaveAttribute(
       'href',
       '/study/abc',
     );
@@ -101,7 +103,9 @@ describe('elegir nivel la primera vez', () => {
       within(todayCard()).queryByText('Aún no elegiste tu nivel de inglés'),
     ).not.toBeInTheDocument();
     expect(levelBadge()).toHaveTextContent('A1');
-    expect(within(todayCard()).getByRole('button', { name: 'Estudiar ahora' })).toBeInTheDocument();
+    expect(
+      within(todayCard()).getByRole('button', { name: 'Mantener mi racha' }),
+    ).toBeInTheDocument();
     expect(invalidate.mock.calls.map(([filters]) => filters?.queryKey)).toEqual([
       ['dashboard'],
       ['dialogues'],
@@ -211,6 +215,8 @@ describe('cambiar el nivel', () => {
     expect(welcome()).not.toBeInTheDocument();
     const trigger = screen.getByRole('button', { name: 'Cambiar nivel' });
     expect(trigger).toHaveTextContent('Cambiar');
+    // Objetivo táctil de al menos 44 × 44 px en el celular.
+    expect(trigger).toHaveClass('min-h-11', 'min-w-11');
     await user.click(trigger);
 
     const dialog = screen.getByRole('dialog', { name: 'Cambia tu nivel de inglés' });

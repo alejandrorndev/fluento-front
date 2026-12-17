@@ -14,6 +14,7 @@ import {
 import { dashboardResolver, defaultDashboardListening } from '@/test/fixtures/dashboard';
 import { renderWithProviders } from '@/test/render';
 import { apiUrl, server } from '@/test/server';
+import { SPEECH_PREFERENCES_KEY, writeSpeechPreferences } from '@/shared/speech/preferences';
 import {
   fakeVoice,
   installSpeechSynthesisMock,
@@ -74,7 +75,10 @@ beforeEach(() => {
   mockSound.suppressed = 0;
   mockSound.playedWhileSuppressed = [];
 });
-afterEach(() => uninstallSpeechSynthesisMock());
+afterEach(() => {
+  uninstallSpeechSynthesisMock();
+  localStorage.removeItem(SPEECH_PREFERENCES_KEY);
+});
 
 describe('escuchar: elegir lo que se oyó', () => {
   it('empieza una sesión, el audio suena solo y sin mostrar el texto; se responde con las teclas 1–4', async () => {
@@ -87,9 +91,9 @@ describe('escuchar: elegir lo que se oyó', () => {
 
     expect(api.created()).toBe(1);
     expect(router.state.location.pathname).toBe('/listening/listening-new-1');
-    // Suena una vez al aparecer, a velocidad normal.
+    // Suena una vez al aparecer, a velocidad lenta.
     await waitFor(() => expect(spoken(tts)).toEqual(['apple']));
-    expect(tts.utterances[0].rate).toBe(1);
+    expect(tts.utterances[0].rate).toBe(0.75);
     // Los botones no revelan lo que suena y no hay texto fuera de las opciones.
     expect(within(region).getByRole('button', { name: 'Escuchar el audio' })).toBeVisible();
     expect(within(region).getByRole('button', { name: 'Escuchar lento' })).toBeVisible();
@@ -163,10 +167,13 @@ describe('escuchar: elegir lo que se oyó', () => {
     const region = await startSession(user);
     await waitFor(() => expect(spoken(tts)).toEqual(['apple']));
 
+    // La reproducción automática es lenta: queda marcada la 🐢.
     const replay = within(region).getByRole('button', { name: 'Escuchar el audio' });
-    expect(replay).toHaveAttribute('aria-pressed', 'true');
+    const slow = within(region).getByRole('button', { name: 'Escuchar lento' });
+    expect(slow).toHaveAttribute('aria-pressed', 'true');
+    expect(replay).toHaveAttribute('aria-pressed', 'false');
     tts.finish();
-    await waitFor(() => expect(replay).toHaveAttribute('aria-pressed', 'false'));
+    await waitFor(() => expect(slow).toHaveAttribute('aria-pressed', 'false'));
 
     await user.click(replay);
     expect(spoken(tts)).toEqual(['apple', 'apple']);
@@ -177,6 +184,19 @@ describe('escuchar: elegir lo que se oyó', () => {
     await user.click(within(region).getByRole('button', { name: 'Escuchar lento' }));
     expect(spoken(tts)).toEqual(['apple', 'apple', 'apple']);
     expect(tts.utterances[2].rate).toBe(0.75);
+  });
+
+  it('con la reproducción automática apagada en Ajustes, no suena hasta tocar 🔊', async () => {
+    writeSpeechPreferences({ autoplay: false });
+    setupApi();
+    const user = userEvent.setup();
+    renderAt('/listening');
+    const region = await startSession(user);
+    expect(tts.speak).not.toHaveBeenCalled();
+
+    await user.click(within(region).getByRole('button', { name: 'Escuchar el audio' }));
+    expect(spoken(tts)).toEqual(['apple']);
+    expect(tts.utterances[0].rate).toBe(1);
   });
 });
 

@@ -6,6 +6,7 @@ import type { ApiError } from '@/shared/api/api-error';
 import { Button } from '@/shared/ui/Button';
 import { Card } from '@/shared/ui/Card';
 import { SpeakButton } from '@/shared/speech/SpeakButton';
+import { useAutoplaySlow } from '@/shared/speech/useAutoplaySlow';
 
 /** Tipo de palabra y nivel, con los mismos colores que "Mi vocabulario". */
 export function WordTags({
@@ -69,8 +70,9 @@ export function SpokenSentence({ sentence, term }: { sentence: string; term?: st
   );
 }
 
-/** Término grande con su 🔊 al lado. */
+/** Término grande con su 🔊 al lado; se dice solo y lento al aparecer. */
 export function SpokenTerm({ term, className }: { term: string; className: string }) {
+  useAutoplaySlow(term);
   return (
     <div className="flex items-center gap-3">
       <h2 lang="en" className={`min-w-0 font-extrabold break-words text-foreground ${className}`}>

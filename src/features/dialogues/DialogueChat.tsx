@@ -192,13 +192,14 @@ export function DialogueChat({
 
       <div className="flex flex-col gap-4 rounded-3xl border-2 border-border bg-background/60 p-3 sm:p-5">
         <ol aria-label="Conversación" className="flex flex-col gap-4">
-          {entries.map((entry) => (
+          {entries.map((entry, index) => (
             <li key={entry.key} className="flex flex-col">
               {entry.kind === 'character' ? (
                 <CharacterBubble
                   character={character}
                   textEn={entry.textEn}
                   textEs={entry.textEs}
+                  autoplay={index === entries.length - 1}
                 />
               ) : (
                 <UserBubble textEn={entry.textEn} quality={entry.quality} />

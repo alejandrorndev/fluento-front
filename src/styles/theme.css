@@ -7,6 +7,19 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 /*
+ * `short:` pantallas bajas (celular en horizontal, ≤ 500 px de alto): se compacta lo que va arriba
+ * para que el botón principal se vea sin desplazar. Se declara después de los cortes de ancho, así
+ * que gana a `sm:`/`@2xl:` cuando ambos aplican.
+ */
+@custom-variant short (@media (max-height: 500px));
+
+/*
+ * `short-rail:` alto insuficiente para la barra de íconos completa (once secciones + pie, ≈ 870 px):
+ * ahí el riel se desplaza. Por encima no, para no recortar la etiqueta flotante de cada ícono.
+ */
+@custom-variant short-rail (@media (max-height: 56rem));
+
+/*
  * Paleta sacada del ícono (public/favicon.svg): fondo azul noche, cerebro-bocadillo cálido
  * (naranja → magenta), F fría (lavanda → violeta) y esquina dorada.
  */

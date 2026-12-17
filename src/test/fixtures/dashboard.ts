@@ -1,6 +1,10 @@
 import { HttpResponse } from 'msw';
 import type {
+  DashboardDailyBonusDto,
+  DashboardDailyGoalsDto,
   DashboardDto,
+  DashboardWeekDayDto,
+  DashboardLevelProgressDto,
   DashboardLevelUpDto,
   DashboardTodayDto,
   DashboardUserDto,
@@ -79,7 +83,55 @@ export const defaultDashboardListening: DashboardListeningDto = {
   activeSessionId: null,
 };
 
+/**
+ * Semana del panel por defecto: la de `FIXTURE_NOW` (jueves 10 de diciembre de 2026), con la racha
+ * de 4 días (domingo a miércoles) y hoy sin estudiar.
+ */
+export const defaultWeek: DashboardWeekDayDto[] = (
+  [
+    ['2026-12-07', 'L', true],
+    ['2026-12-08', 'M', true],
+    ['2026-12-09', 'X', true],
+    ['2026-12-10', 'J', false],
+    ['2026-12-11', 'V', false],
+    ['2026-12-12', 'S', false],
+    ['2026-12-13', 'D', false],
+  ] as const
+).map(([date, weekday, studied]) => ({
+  date,
+  weekday,
+  studied,
+  isToday: date === '2026-12-10',
+}));
+
+/** Metas de hoy por defecto: ninguna cumplida, con algo de avance en la sesión. */
+export const defaultDailyGoals: DashboardDailyGoalsDto = {
+  items: [
+    { id: 'session', done: 5, target: 20, completed: false },
+    { id: 'newWords', done: 0, target: 10, completed: false },
+    { id: 'dialogue', done: 0, target: 1, completed: false },
+  ],
+  completedCount: 0,
+  total: 3,
+};
+
+export const defaultDailyBonus: DashboardDailyBonusDto = { points: 30, awarded: false };
+
+/** Avance hacia B2 por defecto (el usuario está en B1). */
+export const defaultLevelProgress: DashboardLevelProgressDto = {
+  nextLevel: 'B2',
+  percent: 46,
+  consolidated: 120,
+  required: 240,
+  grammarPassed: 1,
+  grammarTotal: 4,
+};
+
 export type DashboardOverrides = {
+  /** Semana (Inicio H); por defecto `defaultWeek`. */
+  week?: DashboardWeekDayDto[];
+  dailyGoals?: DashboardDailyGoalsDto;
+  dailyBonus?: Partial<DashboardDailyBonusDto>;
   achievements?: DashboardAchievementsDto;
   grammar?: DashboardGrammarDto;
   dialogues?: DashboardDialoguesDto;
@@ -94,6 +146,7 @@ export type DashboardOverrides = {
   vocabulary?: Partial<DashboardVocabularyDto>;
   /** Propuesta de subir de nivel de inglés (fase 7); por defecto `null`. */
   levelUp?: DashboardLevelUpDto | null;
+  levelProgress?: Partial<DashboardLevelProgressDto>;
 };
 
 /** Panel con los valores por defecto (plan del corte 5, P1) y los cambios dados. */
@@ -110,6 +163,10 @@ export function toDashboard(overrides: DashboardOverrides = {}): DashboardDto {
     pronunciation: overrides.pronunciation ?? defaultDashboardPronunciation,
     listening: overrides.listening ?? defaultDashboardListening,
     levelUp: overrides.levelUp ?? null,
+    levelProgress: { ...defaultLevelProgress, ...overrides.levelProgress },
+    week: overrides.week ?? defaultWeek,
+    dailyGoals: overrides.dailyGoals ?? defaultDailyGoals,
+    dailyBonus: { ...defaultDailyBonus, ...overrides.dailyBonus },
   };
   return dashboard;
 }

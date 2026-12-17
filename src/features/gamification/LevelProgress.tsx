@@ -1,20 +1,13 @@
-import type { MeStatsDto } from './api';
+import { levelProgress, type LevelProgressStats } from './level-progress';
 
 type LevelProgressProps = {
-  stats: Pick<
-    MeStatsDto,
-    'gameLevel' | 'totalPoints' | 'pointsForCurrentLevel' | 'pointsForNextLevel'
-  >;
+  stats: LevelProgressStats;
 };
 
 /** Nivel de juego y avance de `pointsForCurrentLevel` a `pointsForNextLevel`. */
 export function LevelProgress({ stats }: LevelProgressProps) {
   const { gameLevel, totalPoints, pointsForCurrentLevel, pointsForNextLevel } = stats;
-  const nextLevel = gameLevel + 1;
-  const span = pointsForNextLevel - pointsForCurrentLevel;
-  const current = Math.min(Math.max(totalPoints, pointsForCurrentLevel), pointsForNextLevel);
-  const percent = span > 0 ? Math.round(((current - pointsForCurrentLevel) / span) * 100) : 100;
-  const missing = Math.max(pointsForNextLevel - totalPoints, 0);
+  const { nextLevel, current, percent, missing } = levelProgress(stats);
 
   return (
     <section aria-label="Progreso de nivel" className="flex flex-col gap-3">

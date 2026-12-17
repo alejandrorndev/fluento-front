@@ -8,6 +8,7 @@ import {
   type SpeechLang,
 } from './recognition';
 import { readSpeechPreferences } from './preferences';
+import { cancelSpeech } from './synthesis';
 
 export type UseSpeechRecognition = {
   supported: boolean;
@@ -34,6 +35,8 @@ export function useSpeechRecognition({ lang }: { lang?: SpeechLang } = {}): UseS
 
   const start = useCallback(() => {
     handle.current?.abort();
+    // Corta la voz (p. ej. el audio automático) para que el micrófono no la capte.
+    cancelSpeech();
     const current: { handle: ListenHandle | null } = { handle: null };
     current.handle = listen({
       lang: lang ?? readSpeechPreferences().accent,
