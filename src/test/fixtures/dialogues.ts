@@ -1,4 +1,5 @@
 import { http, HttpResponse } from 'msw';
+import { unlockLevelFor } from '@/shared/level';
 import type { AchievementDto } from '@/features/achievements/api';
 import type {
   DialogueChoiceBody,
@@ -147,6 +148,10 @@ type DialoguesApiOptions = {
   newAchievements?: AchievementDto[];
   /** Racha que avanza con el primer turno (corte 5.1): `progress.streakExtended` y el bono diario. */
   streakOnFirstTurn?: { currentStreak: number; dailyBonus: number };
+  /** Diálogos por encima del nivel de inglés (`locked`): empezarlos da 403 `CONTENT_LEVEL_LOCKED`. */
+  lockedSlugs?: string[];
+  /** Responder 403 `CONTENT_LEVEL_LOCKED` al empezar aunque el detalle diga otra cosa (nivel bajado en otra pestaña). */
+  lockOnStart?: boolean;
 };
 
 export const RUN_ID = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd';
@@ -166,6 +171,8 @@ export function createDialoguesApi({
   finishedElsewhere = false,
   newAchievements = [],
   streakOnFirstTurn,
+  lockedSlugs = [],
+  lockOnStart = false,
 }: DialoguesApiOptions = {}) {
   const serverRuns = new Map(
     runs.map((run) => [run.id, { ...run, qualities: [...run.qualities] }]),
@@ -188,6 +195,11 @@ export function createDialoguesApi({
       summaryEs: `Resumen de ${title}.`,
       character,
       recommended: cefrLevel === 'B1',
+      levelState: lockedSlugs.includes(slug)
+        ? 'locked'
+        : cefrLevel === 'B2'
+          ? 'challenge'
+          : 'available',
       bestStars: best.get(slug) ?? null,
       completions: completions.get(slug) ?? 0,
       activeRunId:
@@ -219,8 +231,21 @@ export function createDialoguesApi({
       return HttpResponse.json(detail);
     }),
     http.post(apiUrl('/dialogues/:slug/runs'), ({ params }) => {
-      created += 1;
       const slug = String(params.slug);
+      const target = summaries().find((item) => item.slug === slug);
+      if (lockOnStart || target?.levelState === 'locked') {
+        return HttpResponse.json(
+          {
+            statusCode: 403,
+            code: 'CONTENT_LEVEL_LOCKED',
+            message: 'Este contenido está por encima de tu nivel de inglés.',
+            // Como el back: el nivel del usuario con el que se abre como reto (el anterior).
+            details: { requiredLevel: unlockLevelFor(target?.cefrLevel ?? 'C1') ?? 'A1' },
+          },
+          { status: 403 },
+        );
+      }
+      created += 1;
       for (const run of serverRuns.values()) {
         if (run.slug === slug && run.status === 'active') run.status = 'abandoned';
       }

@@ -28,6 +28,7 @@ export function ownWord(overrides: Partial<WordDto> & Pick<WordDto, 'id' | 'term
     exampleEs: null,
     partOfSpeech: 'noun',
     cefrLevel: 'B1',
+    levelState: 'available',
     topic: topicRef,
     isMine: true,
     progress: null,

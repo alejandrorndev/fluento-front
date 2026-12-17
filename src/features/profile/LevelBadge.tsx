@@ -1,9 +1,6 @@
 import { useState } from 'react';
-import { Dialog } from '@/shared/ui/Dialog';
 import type { MeDto } from './api';
-import { isChoosableLevel } from './levels';
-import { LevelPicker } from './LevelPicker';
-import { useUpdateLevel } from './queries';
+import { ChangeLevelDialog } from './ChangeLevelDialog';
 
 type LevelBadgeProps = {
   level: MeDto['cefrLevel'];
@@ -13,12 +10,6 @@ type LevelBadgeProps = {
 export function LevelBadge({ level }: LevelBadgeProps) {
   const [open, setOpen] = useState(false);
   const [saved, setSaved] = useState<string | null>(null);
-  const update = useUpdateLevel();
-
-  const close = () => {
-    setOpen(false);
-    update.reset();
-  };
 
   return (
     <div className="flex flex-col items-start gap-1 sm:items-end">
@@ -47,22 +38,12 @@ export function LevelBadge({ level }: LevelBadgeProps) {
           </>
         )}
       </p>
-      <Dialog open={open} onClose={close} title="Cambia tu nivel">
-        <LevelPicker
-          initial={isChoosableLevel(level) ? level : null}
-          onSubmit={(chosen) =>
-            update.mutate(chosen, {
-              onSuccess: () => {
-                setSaved(chosen);
-                close();
-              },
-            })
-          }
-          isPending={update.isPending}
-          error={update.error}
-          submitLabel={() => 'Guardar'}
-        />
-      </Dialog>
+      <ChangeLevelDialog
+        open={open}
+        onClose={() => setOpen(false)}
+        current={level}
+        onSaved={setSaved}
+      />
     </div>
   );
 }

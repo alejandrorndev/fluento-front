@@ -177,3 +177,71 @@ describe('lista de diálogos', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 });
+
+describe('diálogos: nivel de inglés (fase 7)', () => {
+  const lockedRun = { ...midRun, slug: 'salary-negotiation' };
+
+  it('marca el nivel siguiente como reto y los bloqueados no son enlace', async () => {
+    setupApi({ lockedSlugs: ['client-demo'] });
+    renderList();
+
+    const challenge = await screen.findByRole('link', {
+      name: 'Negocia tu salario, B2, Trabajo, reto, nuevo',
+    });
+    expect(challenge).toHaveTextContent('Reto');
+
+    const locked = screen.getByRole('group', {
+      // Contenido B2: se abre (como reto) al llegar a B1, el mismo nivel que manda el 403.
+      name: 'Presenta una demo a un cliente, B2, Trabajo, se desbloquea al llegar a B1, nuevo',
+    });
+    expect(locked).toHaveAttribute('aria-disabled', 'true');
+    expect(locked).toHaveTextContent('Se desbloquea al llegar a B1');
+    expect(locked.closest('a')).toBeNull();
+    expect(screen.queryByRole('link', { name: /Presenta una demo/ })).not.toBeInTheDocument();
+  });
+
+  it('una partida en curso de un diálogo bloqueado sigue teniendo "Continuar"', async () => {
+    setupApi({ lockedSlugs: ['salary-negotiation'], runs: [lockedRun] });
+    renderList();
+
+    const resume = await screen.findByRole('link', { name: 'Continuar: Negocia tu salario' });
+    expect(resume).toHaveAttribute('href', `/dialogues/salary-negotiation?run=${RUN_ID}`);
+  });
+
+  it('el detalle de un diálogo bloqueado muestra el candado con "Ver mi nivel"', async () => {
+    setupApi({ lockedSlugs: ['client-demo'] });
+    renderWithProviders(null, { route: '/dialogues/client-demo', routes });
+
+    // El mismo texto que en la lista.
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('Se desbloquea al llegar a B1');
+    expect(within(alert).getByRole('link', { name: 'Ver mi nivel' })).toHaveAttribute(
+      'href',
+      '/settings',
+    );
+    expect(screen.queryByRole('button', { name: 'Empezar' })).not.toBeInTheDocument();
+  });
+
+  it('bloqueado con una partida en curso: deja continuar pero no empezar de nuevo', async () => {
+    setupApi({ lockedSlugs: ['salary-negotiation'], runs: [lockedRun] });
+    renderWithProviders(null, { route: '/dialogues/salary-negotiation', routes });
+
+    expect(await screen.findByRole('link', { name: /Continuar/ })).toHaveAttribute(
+      'href',
+      `/dialogues/salary-negotiation?run=${RUN_ID}`,
+    );
+    expect(screen.queryByRole('button', { name: 'Empezar de nuevo' })).not.toBeInTheDocument();
+  });
+
+  it('un 403 CONTENT_LEVEL_LOCKED al empezar muestra el candado', async () => {
+    const user = userEvent.setup();
+    setupApi({ lockOnStart: true });
+    renderWithProviders(null, { route: '/dialogues/coffee-order', routes });
+
+    await user.click(await screen.findByRole('button', { name: 'Empezar' }));
+
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('Se desbloquea al llegar a A1');
+    expect(within(alert).getByRole('link', { name: 'Ver mi nivel' })).toBeInTheDocument();
+  });
+});

@@ -5,6 +5,8 @@ import type { CefrLevel } from '@/features/vocabulary/api';
 import { Card } from '@/shared/ui/Card';
 import { Chip, ChipGroupLabel, ChipRow } from '@/shared/ui/Chip';
 import { ErrorState } from '@/shared/ui/ErrorState';
+import { unlockLevelFor, unlockText } from '@/shared/level';
+import { LevelStateBadge } from '@/shared/ui/LevelStateBadge';
 import { Skeleton } from '@/shared/ui/Skeleton';
 import type { DialogueCategory, DialogueSummaryDto } from './api';
 import { ContinueLink, ContinueSlot } from './ContinueLink';
@@ -162,6 +164,10 @@ function DialogueGroups({ dialogues }: { dialogues: DialogueSummaryDto[] }) {
 function dialogueCardLabel(dialogue: DialogueSummaryDto) {
   const parts = [dialogue.title, dialogue.cefrLevel, categoryLabels[dialogue.category]];
   if (dialogue.recommended) parts.push('recomendado');
+  if (dialogue.levelState === 'challenge') parts.push('reto');
+  if (dialogue.levelState === 'locked') {
+    parts.push(unlockText(unlockLevelFor(dialogue.cefrLevel), { lowercase: true }));
+  }
   parts.push(dialogue.bestStars === null ? 'nuevo' : `${dialogue.bestStars} de 3 estrellas`);
   if (dialogue.activeRunId) parts.push('partida en curso');
   return parts.join(', ');
@@ -169,14 +175,9 @@ function dialogueCardLabel(dialogue: DialogueSummaryDto) {
 
 function DialogueCard({ dialogue }: { dialogue: DialogueSummaryDto }) {
   const { character, recommended, bestStars, completions, activeRunId } = dialogue;
-  return (
-    <Link
-      to={`/dialogues/${dialogue.slug}`}
-      aria-label={dialogueCardLabel(dialogue)}
-      className={`relative flex min-w-0 flex-1 flex-col gap-3 overflow-hidden rounded-3xl border-2 bg-surface p-4 pt-5 shadow-[0_4px_0_0_var(--border)] transition hover:-translate-y-0.5 hover:border-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary active:translate-y-0.5 active:shadow-none motion-reduce:transition-none motion-reduce:hover:translate-y-0 sm:p-5 sm:pt-6 ${
-        recommended ? 'border-primary/60' : 'border-border'
-      }`}
-    >
+  const locked = dialogue.levelState === 'locked';
+  const content = (
+    <>
       {recommended && (
         <span aria-hidden="true" className="absolute inset-x-0 top-0 h-1.5 bg-brand-warm" />
       )}
@@ -198,6 +199,7 @@ function DialogueCard({ dialogue }: { dialogue: DialogueSummaryDto }) {
                 Recomendado
               </span>
             )}
+            <LevelStateBadge state={dialogue.levelState} level={dialogue.cefrLevel} />
           </div>
           <span className="text-lg leading-snug font-extrabold break-words">{dialogue.title}</span>
           <span className="text-sm font-semibold text-muted">
@@ -221,6 +223,32 @@ function DialogueCard({ dialogue }: { dialogue: DialogueSummaryDto }) {
         )}
         {activeRunId && <ContinueSlot />}
       </span>
+    </>
+  );
+  const shape = `relative flex min-w-0 flex-1 flex-col gap-3 overflow-hidden rounded-3xl border-2 bg-surface p-4 pt-5 sm:p-5 sm:pt-6 ${
+    recommended ? 'border-primary/60' : 'border-border'
+  }`;
+
+  if (locked) {
+    // Bloqueado por nivel de inglés: no es un enlace; la explicación va en la etiqueta y el badge.
+    return (
+      <div
+        role="group"
+        aria-disabled="true"
+        aria-label={dialogueCardLabel(dialogue)}
+        className={`${shape} border-dashed opacity-80`}
+      >
+        {content}
+      </div>
+    );
+  }
+  return (
+    <Link
+      to={`/dialogues/${dialogue.slug}`}
+      aria-label={dialogueCardLabel(dialogue)}
+      className={`${shape} shadow-[0_4px_0_0_var(--border)] transition hover:-translate-y-0.5 hover:border-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary active:translate-y-0.5 active:shadow-none motion-reduce:transition-none motion-reduce:hover:translate-y-0`}
+    >
+      {content}
     </Link>
   );
 }

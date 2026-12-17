@@ -42,7 +42,7 @@ describe('tarjeta "Historias" del panel', () => {
       stories: {
         endingsFound: 0,
         endingsTotal: 18,
-        next: { slug: 'first-day-at-work', title: 'Primer día de trabajo' },
+        next: { slug: 'first-day-at-work', title: 'Primer día de trabajo', isChallenge: false },
       },
     });
 

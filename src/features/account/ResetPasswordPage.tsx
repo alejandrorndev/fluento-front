@@ -3,7 +3,7 @@ import { Link, useLocation, useNavigate } from 'react-router';
 import { authLinkClasses } from '@/features/auth/auth-classes';
 import { AuthScreen } from '@/features/auth/AuthScreen';
 import { LOGIN_PATH } from '@/features/auth/routes';
-import type { ApiError } from '@/shared/api/api-error';
+import { type ApiError, validationDetails } from '@/shared/api/api-error';
 import { ButtonLink } from '@/shared/ui/ButtonLink';
 import { Button } from '@/shared/ui/Button';
 import { FORGOT_PASSWORD_PATH } from './account-paths';
@@ -37,7 +37,7 @@ function tokenFrom(search: string): string | null {
 /** Un 400 de validación del back sobre `newPassword` va al campo; el resto, al formulario. */
 function serverErrors(error: ApiError): { fields: NewPasswordErrors; form: string | null } {
   if (error.statusCode === 429) return { fields: {}, form: tooManyAttemptsMessage(error) };
-  const detail = error.details?.find((item) => item.field === 'newPassword');
+  const detail = validationDetails(error).find((item) => item.field === 'newPassword');
   if (error.code === LoginErrorCode.Validation && detail) {
     return { fields: { password: detail.messages.join(' ') }, form: null };
   }

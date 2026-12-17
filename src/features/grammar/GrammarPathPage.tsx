@@ -1,7 +1,9 @@
 import { Link } from 'react-router';
 import { levelColorClasses } from '@/features/vocabulary/labels';
 import type { CefrLevel } from '@/features/vocabulary/api';
+import { unlockLevelFor, unlockText } from '@/shared/level';
 import { Card } from '@/shared/ui/Card';
+import { LevelStateBadge } from '@/shared/ui/LevelStateBadge';
 import { ErrorState } from '@/shared/ui/ErrorState';
 import { Skeleton } from '@/shared/ui/Skeleton';
 import type { GrammarLessonSummaryDto } from './api';
@@ -59,6 +61,61 @@ function groupByLevel(lessons: GrammarLessonSummaryDto[]) {
 }
 
 function LessonPath({ lessons }: { lessons: GrammarLessonSummaryDto[] }) {
+  const review = [...lessons].filter((lesson) => lesson.review).sort((a, b) => a.order - b.order);
+  const path = lessons.filter((lesson) => !lesson.review);
+  return (
+    <div className="flex flex-col gap-8">
+      {review.length > 0 && <ReviewSection lessons={review} />}
+      <LevelPaths lessons={path} />
+    </div>
+  );
+}
+
+/** Lecciones de niveles inferiores al nivel de inglés del usuario: abiertas y opcionales. */
+function ReviewSection({ lessons }: { lessons: GrammarLessonSummaryDto[] }) {
+  return (
+    <section aria-labelledby="grammar-review" className="mx-auto flex w-full flex-col gap-3">
+      <div className="flex flex-col gap-1">
+        <h2 id="grammar-review" className="flex items-center gap-2 text-xl font-extrabold">
+          <span aria-hidden="true">🔁</span>
+          Repaso
+        </h2>
+        <p className="text-sm text-muted">
+          Temas de niveles anteriores a tu nivel de inglés, opcionales: practícalos cuando quieras.
+        </p>
+      </div>
+      <ul className="grid gap-3 sm:grid-cols-2 @4xl:grid-cols-3">
+        {lessons.map((lesson) => (
+          <li key={lesson.slug} className="flex">
+            <Link
+              to={`/grammar/${lesson.slug}`}
+              className="flex min-w-0 flex-1 flex-col gap-1 rounded-3xl border-2 border-border bg-surface p-4 shadow-[0_4px_0_0_var(--border)] transition hover:-translate-y-0.5 hover:border-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary active:translate-y-0.5 active:shadow-none motion-reduce:transition-none motion-reduce:hover:translate-y-0"
+            >
+              <span className="flex flex-wrap items-center gap-2 text-xs font-extrabold tracking-wide text-muted uppercase">
+                <span
+                  className={`rounded-xl px-2 py-0.5 text-on-primary normal-case ${levelColorClasses[lesson.cefrLevel].badge}`}
+                >
+                  <span className="sr-only">Nivel de inglés </span>
+                  {lesson.cefrLevel}
+                </span>
+                Repaso
+              </span>
+              <span className="leading-snug font-extrabold break-words">{lesson.title}</span>
+              <span className="text-sm text-muted">{lesson.summaryEs}</span>
+              {lesson.status === 'passed' && (
+                <span className="text-sm font-bold text-success-strong">
+                  <span aria-hidden="true">✅ </span>Aprobada
+                </span>
+              )}
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+function LevelPaths({ lessons }: { lessons: GrammarLessonSummaryDto[] }) {
   return (
     <div className="mx-auto grid w-full max-w-180 gap-8 @4xl:max-w-none @4xl:grid-cols-3 @4xl:gap-6">
       {groupByLevel(lessons).map(([level, group]) => (
@@ -113,7 +170,7 @@ const nodeIcons = {
 
 /** Paso del camino: nodo con el estado, línea hacia el siguiente y tarjeta de la lección. */
 function PathStep({ lesson, isLast }: { lesson: GrammarLessonSummaryDto; isLast: boolean }) {
-  const { status } = lesson;
+  const status = lesson.levelState === 'locked' ? 'locked' : lesson.status;
   return (
     <li className="relative flex gap-3 pb-4 last:pb-0 sm:gap-4">
       {!isLast && (
@@ -145,9 +202,29 @@ function LessonStepCard({ lesson }: { lesson: GrammarLessonSummaryDto }) {
       </span>
       <span className="text-lg leading-snug font-extrabold break-words">{lesson.title}</span>
       <span className="text-sm text-muted">{lesson.summaryEs}</span>
-      <StatusLine lesson={lesson} />
+      {lesson.levelState === 'challenge' && (
+        <LevelStateBadge state="challenge" level={lesson.cefrLevel} className="mt-1 self-start" />
+      )}
+      {lesson.levelState === 'locked' ? (
+        <LevelStateBadge state="locked" level={lesson.cefrLevel} className="mt-1 self-start" />
+      ) : (
+        <StatusLine lesson={lesson} />
+      )}
     </>
   );
+
+  if (lesson.levelState === 'locked') {
+    return (
+      <div
+        aria-label={`Lección ${lesson.order}: ${lesson.title}. ${unlockText(unlockLevelFor(lesson.cefrLevel))} en tu nivel de inglés.`}
+        aria-disabled="true"
+        role="group"
+        className="flex min-w-0 flex-1 flex-col gap-1 rounded-3xl border-2 border-dashed border-border bg-surface/60 p-4 opacity-80"
+      >
+        {body}
+      </div>
+    );
+  }
 
   if (lesson.status === 'locked') {
     return (

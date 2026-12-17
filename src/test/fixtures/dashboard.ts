@@ -1,6 +1,7 @@
 import { HttpResponse } from 'msw';
 import type {
   DashboardDto,
+  DashboardLevelUpDto,
   DashboardTodayDto,
   DashboardUserDto,
   DashboardVocabularyDto,
@@ -19,6 +20,8 @@ export const defaultToday: DashboardTodayDto = {
   openSessionId: null,
   nextReviewOn: null,
   unseenWords: 215,
+  pausedWords: 0,
+  levelExhausted: false,
 };
 
 export const defaultVocabulary: DashboardVocabularyDto = { total: 300, started: 85, mastered: 12 };
@@ -27,6 +30,7 @@ export const defaultUser: DashboardUserDto = {
   name: 'Estudiante',
   cefrLevel: 'B1',
   levelChosen: true,
+  levelSource: null,
 };
 
 /** Bloque `grammar` del panel por defecto en las pruebas. */
@@ -38,7 +42,12 @@ export const defaultDashboardGrammar: DashboardGrammarDto = {
 
 /** Bloque `dialogues` del panel por defecto (corte 10). */
 export const defaultDashboardDialogues: DashboardDialoguesDto = {
-  next: { slug: 'job-interview-intro', title: 'Entrevista: preséntate', cefrLevel: 'B1' },
+  next: {
+    slug: 'job-interview-intro',
+    title: 'Entrevista: preséntate',
+    cefrLevel: 'B1',
+    isChallenge: false,
+  },
   completed: 2,
   total: 12,
 };
@@ -50,7 +59,7 @@ export const defaultDashboardDialogues: DashboardDialoguesDto = {
 export const defaultDashboardStories: DashboardStoriesDto = {
   endingsFound: 1,
   endingsTotal: 18,
-  next: { slug: 'the-mountain-trip', title: 'La excursión a la montaña' },
+  next: { slug: 'the-mountain-trip', title: 'La excursión a la montaña', isChallenge: false },
 };
 
 /** Bloque `achievements` del panel por defecto (el de `fixtureAchievements`: 7 de 20). */
@@ -83,6 +92,8 @@ export type DashboardOverrides = {
   game?: Partial<UserGameState>;
   today?: Partial<DashboardTodayDto>;
   vocabulary?: Partial<DashboardVocabularyDto>;
+  /** Propuesta de subir de nivel de inglés (fase 7); por defecto `null`. */
+  levelUp?: DashboardLevelUpDto | null;
 };
 
 /** Panel con los valores por defecto (plan del corte 5, P1) y los cambios dados. */
@@ -98,6 +109,7 @@ export function toDashboard(overrides: DashboardOverrides = {}): DashboardDto {
     vocabulary: { ...defaultVocabulary, ...overrides.vocabulary },
     pronunciation: overrides.pronunciation ?? defaultDashboardPronunciation,
     listening: overrides.listening ?? defaultDashboardListening,
+    levelUp: overrides.levelUp ?? null,
   };
   return dashboard;
 }

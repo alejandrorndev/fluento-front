@@ -4,7 +4,7 @@ import { http, HttpResponse } from 'msw';
 import { routes } from '@/app/routes';
 import { achievement } from '@/test/fixtures/achievements';
 import { dashboardResolver } from '@/test/fixtures/dashboard';
-import { ATTEMPT_ID, createGrammarApi } from '@/test/fixtures/grammar';
+import { A1_LEVELS, A2_LEVELS, ATTEMPT_ID, createGrammarApi } from '@/test/fixtures/grammar';
 import { renderWithProviders } from '@/test/render';
 import { apiUrl, server } from '@/test/server';
 import {
@@ -505,6 +505,81 @@ describe('gramática', () => {
     expect(
       await screen.findByRole('heading', { name: 'No encontramos esta lección' }),
     ).toBeInTheDocument();
+  });
+
+  it('las lecciones de niveles anteriores salen en "Repaso", abiertas, antes del camino', async () => {
+    setupApi({ levels: A2_LEVELS });
+    renderAt('/grammar');
+
+    const review = await screen.findByRole('region', { name: /Repaso/ });
+    expect(review).toHaveTextContent('opcionales');
+    // Repaso abierta aunque por secuencia estaría bloqueada.
+    expect(within(review).getByRole('link', { name: /Presente simple/ })).toHaveAttribute(
+      'href',
+      '/grammar/present-simple',
+    );
+    expect(within(review).getAllByRole('link')).toHaveLength(4);
+    expect(screen.queryByRole('heading', { name: /A1/ })).not.toBeInTheDocument();
+    const a2 = screen.getByRole('region', { name: /A2/ });
+    expect(review.compareDocumentPosition(a2) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('una lección de reto lleva "🔥 Reto"', async () => {
+    setupApi({ levels: A2_LEVELS });
+    renderAt('/grammar');
+
+    const modals = await screen.findByRole('group', { name: /Lección 9: Can, should/ });
+    expect(modals).toHaveTextContent('Reto');
+  });
+
+  it('una lección bloqueada por nivel muestra el candado y no es un enlace', async () => {
+    // Usuario A1: la lección B1 se abre (como reto) al llegar a A2.
+    setupApi({ levels: A1_LEVELS });
+    renderAt('/grammar');
+
+    const locked = await screen.findByRole('group', {
+      name: 'Lección 10: Presente perfecto. Se desbloquea al llegar a A2 en tu nivel de inglés.',
+    });
+    expect(locked).toHaveAttribute('aria-disabled', 'true');
+    expect(locked).toHaveTextContent('Se desbloquea al llegar a A2');
+    expect(screen.queryByRole('link', { name: /Presente perfecto/ })).not.toBeInTheDocument();
+  });
+
+  it('el detalle de una lección bloqueada por nivel (200) muestra el candado y "Ver mi nivel"', async () => {
+    setupApi({ levels: A1_LEVELS });
+    renderAt('/grammar/present-perfect');
+
+    // El mismo nivel que en la lista.
+    expect(
+      await screen.findByRole('heading', { name: 'Se desbloquea al llegar a A2' }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Ver mi nivel' })).toHaveAttribute('href', '/settings');
+    expect(screen.queryByText('Esta lección está bloqueada')).not.toBeInTheDocument();
+  });
+
+  it('bloqueada por nivel con un intento abierto deja continuarlo', async () => {
+    const api = setupApi({
+      levels: { 'verb-to-be': { levelState: 'locked', review: false } },
+      openAttemptAnswers: [{ exerciseId: 'g1', optionId: 'g1-a' }],
+    });
+    const user = userEvent.setup();
+    renderAt('/grammar/verb-to-be');
+
+    await user.click(await screen.findByRole('button', { name: 'Continuar' }));
+    expect(screen.queryByText(/Se desbloquea al llegar/)).not.toBeInTheDocument();
+    await waitFor(() => expect(api.fetched).toEqual([ATTEMPT_ID]));
+  });
+
+  it('403 CONTENT_LEVEL_LOCKED al practicar muestra el candado y "Ver mi nivel"', async () => {
+    setupApi({ startLevelLocked: true });
+    const user = userEvent.setup();
+    renderAt('/grammar/verb-to-be');
+
+    await user.click(await screen.findByRole('button', { name: 'Practicar' }));
+    expect(
+      await screen.findByRole('heading', { name: 'Se desbloquea al llegar a B1' }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Ver mi nivel' })).toHaveAttribute('href', '/settings');
   });
 
   it('el panel muestra la tarjeta con la próxima lección y el progreso', async () => {

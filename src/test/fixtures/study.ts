@@ -2,9 +2,10 @@ import { http, HttpResponse } from 'msw';
 import type { AchievementDto } from '@/features/achievements/api';
 import type {
   AnswerResultDto,
-  CreateStudySessionBody,
   ExerciseDto,
+  NothingToStudyReason,
   SessionSummaryDto,
+  StartStudySessionBody,
   StudySessionDto,
 } from '@/features/study/api';
 import type { ProgressUpdateDto } from '@/shared/progress/api-types';
@@ -15,6 +16,8 @@ import { defaultGameState, levelForPoints, toStats, type UserGameState } from '.
 export const SESSION_ID = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 /** Id de la sesión extra (`mode: 'extra'`) que se crea tras completar la del día. */
 export const EXTRA_SESSION_ID = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
+/** Id de la sesión reto (`mode: 'challenge'`, fase 7). */
+export const CHALLENGE_SESSION_ID = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd';
 
 /** Datos que solo conoce el "servidor": la palabra completa de cada ejercicio. */
 type HiddenWord = {
@@ -153,6 +156,18 @@ const correctOptionIds: Record<string, string> = { 'ex-1': 'opt-1a', 'ex-2': 'op
 /** Un reintento (`ex-N-retry`) es de la misma palabra que su ejercicio original. */
 const wordOf = (exerciseId: string) => words[exerciseId.replace(/-retry$/, '')];
 
+/** `NOTHING_TO_STUDY` con su motivo (`details.reason`, fase 7). */
+const nothingToStudy = (reason: NothingToStudyReason) =>
+  HttpResponse.json(
+    {
+      statusCode: 409,
+      code: 'NOTHING_TO_STUDY',
+      message: 'No hay nada que estudiar por ahora.',
+      details: { reason },
+    },
+    { status: 409 },
+  );
+
 const errorBody = (statusCode: number, code: string, message: string) =>
   HttpResponse.json({ statusCode, code, message }, { status: statusCode });
 
@@ -179,6 +194,14 @@ type StudyApiOptions = {
   newAchievements?: AchievementDto[];
   /** Ejercicios cuya palabra acumula fallos: vienen con `needsHint: true`. */
   needsHintExerciseIds?: string[];
+  /** Ya vio todas las palabras de su nivel de inglés: la sesión extra responde `level-exhausted`. */
+  levelExhausted?: boolean;
+  /** Ya hizo la sesión extra de hoy: otra responde `extra-limit`. */
+  extraDone?: boolean;
+  /** Quedan palabras de reto (por defecto); si no, el reto responde `no-challenge`. */
+  challengeWords?: boolean;
+  /** Ya practicó hoy las 5 palabras reto: el reto responde `challenge-limit`. */
+  challengeDone?: boolean;
 };
 
 const newSession = (
@@ -214,11 +237,15 @@ export function createStudyApi(
     writeWithoutExample = false,
     newAchievements = [],
     needsHintExerciseIds = [],
+    levelExhausted = false,
+    extraDone = false,
+    challengeWords = true,
+    challengeDone = false,
   }: StudyApiOptions = {},
 ) {
   const user: UserGameState = { ...defaultGameState, ...game };
   /** Cuerpos recibidos en `POST /study-sessions`. */
-  const startRequests: CreateStudySessionBody[] = [];
+  const startRequests: StartStudySessionBody[] = [];
   let session: StudySessionDto = newSession(
     SESSION_ID,
     openSessionTopicId ?? null,
@@ -340,10 +367,27 @@ export function createStudyApi(
 
   const handlers = [
     http.post(apiUrl('/study-sessions'), async ({ request }) => {
-      const body = (await request.json()) as CreateStudySessionBody;
+      const body = (await request.json()) as StartStudySessionBody;
       startRequests.push(body);
       // Si ya había una abierta, se devuelve tal cual (el back ignora tema y modo).
       if (created && session.status === 'open') return HttpResponse.json(session, { status: 200 });
+      // Reto: 5 palabras del nivel siguiente, fuera del cupo (fase 7).
+      if (body.mode === 'challenge') {
+        if (challengeDone) return nothingToStudy('challenge-limit');
+        if (!challengeWords) return nothingToStudy('no-challenge');
+        created = true;
+        session = newSession(CHALLENGE_SESSION_ID, null, writeWithoutExample);
+        firstTryWrong = [];
+        correctCount = 0;
+        return HttpResponse.json(session, { status: 201 });
+      }
+      if (created && body.mode === 'extra' && body.topicId === undefined) {
+        if (extraDone) return nothingToStudy('extra-limit');
+        if (levelExhausted) return nothingToStudy('level-exhausted');
+      }
+      if (created && body.mode !== 'extra' && body.topicId === undefined && levelExhausted) {
+        return nothingToStudy('level-exhausted');
+      }
       if (created) {
         // La sesión del día ya se completó: el cupo está agotado y solo queda la extra.
         const nothingLeft =

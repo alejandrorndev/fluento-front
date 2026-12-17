@@ -61,9 +61,29 @@ export interface paths {
         head?: never;
         /**
          * Cambia el nombre o el nivel de inglés del usuario actual
-         * @description Guarda el nombre y/o el nivel; el nivel queda marcado como elegido. Una sesión abierta no cambia; el nivel aplica desde la siguiente.
+         * @description Guarda el nombre y/o el nivel; el nivel queda marcado como elegido (`levelSource: manual`). Al subir, las palabras que vuelven de la pausa y ya vencieron se reparten en varios días (como mucho 10 por día) y bajan una caja si llevan mucho retraso; al bajar, las de niveles superiores quedan en pausa. Una sesión abierta no cambia; el nivel aplica desde la siguiente.
          */
         patch: operations["MeController_update"];
+        trace?: never;
+    };
+    "/api/v1/me/level-up/dismiss": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * "Ahora no" a la sugerencia de subir de nivel
+         * @description Guarda cuándo el usuario descartó la sugerencia de subir de nivel de inglés; el panel no la vuelve a mostrar durante unos días. No cambia el nivel.
+         */
+        post: operations["MeController_dismissLevelUp"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/v1/auth/guest": {
@@ -390,7 +410,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Palabras con el progreso del usuario, con filtros por tema, nivel y caja */
+        /**
+         * Palabras con el progreso del usuario, con filtros por alcance, tema, nivel y caja
+         * @description Cada palabra trae `levelState` según el nivel del usuario. `scope` (por defecto `all`) acota a las disponibles (`mine`) o a las empezadas que quedaron dos o más niveles por encima del suyo (`paused`, igual que `today.pausedWords` del panel), y se combina con `cefrLevel` exacto.
+         */
         get: operations["WordsController_list"];
         put?: never;
         post?: never;
@@ -559,7 +582,7 @@ export interface paths {
         };
         /**
          * Camino de lecciones de gramática, con su estado
-         * @description Lecciones ordenadas por `order`. La primera está abierta; cada una se abre al aprobar la anterior (70 % de aciertos o más).
+         * @description Lecciones ordenadas por `order`, según el nivel del usuario. Las de niveles inferiores son repaso (`review: true`): siempre abiertas y opcionales. Las de su nivel y del siguiente (reto) forman el camino: la primera está abierta y cada una se abre al aprobar la anterior del camino (70 % de aciertos o más). Las de dos o más niveles por encima quedan `locked` (`levelState: locked`).
          */
         get: operations["GrammarController_list"];
         put?: never;
@@ -598,7 +621,7 @@ export interface paths {
         put?: never;
         /**
          * Empieza un intento de la lección, o devuelve el abierto
-         * @description Si hay un intento abierto de la lección, lo devuelve (200) con lo ya respondido en `results`, para continuarlo. Si no, crea uno (201): ejercicios sin respuestas, con las opciones de `choice` y las palabras de `order` barajadas y con ids opacos propios del intento.
+         * @description Si hay un intento abierto de la lección, lo devuelve (200) con lo ya respondido en `results`, para continuarlo, aunque la lección haya quedado bloqueada (p. ej. al bajar de nivel). Si no, crea uno (201): ejercicios sin respuestas, con las opciones de `choice` y las palabras de `order` barajadas y con ids opacos propios del intento.
          */
         post: operations["GrammarController_startAttempt"];
         delete?: never;
@@ -676,7 +699,7 @@ export interface paths {
         };
         /**
          * Catálogo de diálogos, con el progreso del usuario
-         * @description Diálogos ordenados por `order`. Todos se pueden jugar; `recommended` marca los del nivel del usuario.
+         * @description Diálogos ordenados por `order`, con `levelState` según el nivel del usuario (`locked` no se puede empezar); `recommended` marca los de su nivel.
          */
         get: operations["DialoguesController_list"];
         put?: never;
@@ -694,7 +717,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Un diálogo, con su objetivo */
+        /**
+         * Un diálogo, con su objetivo
+         * @description También responde 200 si el diálogo está `locked` (el cliente muestra el candado).
+         */
         get: operations["DialoguesController_detail"];
         put?: never;
         post?: never;
@@ -715,7 +741,7 @@ export interface paths {
         put?: never;
         /**
          * Empieza una partida del diálogo
-         * @description Crea una partida en el primer nodo, con las 3 opciones barajadas y con ids opacos, sin calidad ni feedback. Si había una partida activa de este diálogo, se abandona (sin puntos ni progreso).
+         * @description Crea una partida en el primer nodo, con las 3 opciones barajadas y con ids opacos, sin calidad ni feedback. Si había una partida activa de este diálogo, se abandona (sin puntos ni progreso). 403 si el diálogo está `locked`.
          */
         post: operations["DialoguesController_startRun"];
         delete?: never;
@@ -793,7 +819,7 @@ export interface paths {
         };
         /**
          * Catálogo de historias, con los finales descubiertos
-         * @description Historias ordenadas por `order`. Todas se pueden leer; `recommended` marca las del nivel del usuario.
+         * @description Historias ordenadas por `order`, con `levelState` según el nivel del usuario (`locked` no se puede empezar); `recommended` marca las de su nivel.
          */
         get: operations["StoriesController_list"];
         put?: never;
@@ -813,7 +839,7 @@ export interface paths {
         };
         /**
          * Una historia, con sus finales descubiertos
-         * @description Los finales que el usuario no ha descubierto solo se cuentan (`endingsTotal`), sin título.
+         * @description Los finales que el usuario no ha descubierto solo se cuentan (`endingsTotal`), sin título. También responde 200 si la historia está `locked` (el cliente muestra el candado).
          */
         get: operations["StoriesController_detail"];
         put?: never;
@@ -835,7 +861,7 @@ export interface paths {
         put?: never;
         /**
          * Empieza una lectura de la historia
-         * @description Crea una lectura en el primer nodo, con las opciones de la pregunta y de la decisión barajadas y con ids opacos, sin la respuesta ni los destinos. Si había una lectura activa de esta historia, se abandona (sin puntos ni progreso).
+         * @description Crea una lectura en el primer nodo, con las opciones de la pregunta y de la decisión barajadas y con ids opacos, sin la respuesta ni los destinos. Si había una lectura activa de esta historia, se abandona (sin puntos ni progreso). 403 si la historia está `locked`.
          */
         post: operations["StoriesController_startRun"];
         delete?: never;
@@ -1110,7 +1136,7 @@ export interface paths {
         };
         /**
          * Estado de Supervivencia: desbloqueo, récord y partida abierta
-         * @description El modo se desbloquea con 20 palabras empezadas.
+         * @description El modo se desbloquea con 20 palabras empezadas disponibles para el nivel del usuario; las pausadas (por encima de su nivel) no cuentan ni salen en la partida.
          */
         get: operations["SurvivalController_status"];
         put?: never;
@@ -1169,7 +1195,7 @@ export interface paths {
         put?: never;
         /**
          * Responde el ejercicio vigente de la partida
-         * @description Mismo cuerpo que en la sesión de estudio: en `choice`, `answer` es el `id` de la opción; en `write`, el texto. Un fallo quita una vida; con 0 vidas la partida termina (`lost`), y si ya salieron todas las palabras empezadas termina como `cleared`. Cada acierto acredita sus puntos al instante (`progress`) y toda respuesta cuenta como actividad del día (racha y bono diario); al terminar se actualiza el récord.
+         * @description Mismo cuerpo que en la sesión de estudio: en `choice`, `answer` es el `id` de la opción; en `write`, el texto. Un fallo quita una vida; con 0 vidas la partida termina (`lost`), y si ya salieron todas las palabras empezadas disponibles para su nivel (las pausadas no salen) termina como `cleared`. Cada acierto acredita sus puntos al instante (`progress`) y toda respuesta cuenta como actividad del día (racha y bono diario); al terminar se actualiza el récord.
          */
         post: operations["SurvivalRunsController_answer"];
         delete?: never;
@@ -1189,6 +1215,126 @@ export interface paths {
         put?: never;
         /** Termina la partida (`abandoned`); los puntos de los aciertos ya están acreditados */
         post: operations["SurvivalRunsController_abandon"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/placement/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Estado del examen de nivel del usuario
+         * @description Intento abierto (para "Continuar el examen"), último resultado y `canStartAt`: null si puede empezar ya; si no, 7 días después del último intento terminado. Un intento abierto más de 24 horas se marca abandonado al consultarlo.
+         */
+        get: operations["PlacementController_status"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/placement/attempts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Empieza un examen de nivel, o devuelve el abierto
+         * @description Si hay un intento abierto lo devuelve (200) para retomarlo. Si no, crea uno (201) con la forma contraria a la del último iniciado y devuelve las preguntas de la etapa 1, de la más fácil a la más difícil, sin respuestas y con las opciones barajadas. Sin puntos ni logros.
+         */
+        post: operations["PlacementController_start"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/placement/attempts/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Un intento, para retomarlo
+         * @description Etapa en curso, sus preguntas (sin respuestas) y cuáles ya se respondieron, sin decir si se acertó. Un intento terminado trae `result`. Uno abierto más de 24 horas pasa a `abandoned`.
+         */
+        get: operations["PlacementController_getAttempt"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/placement/attempts/{id}/answers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Responde una pregunta de la etapa en curso
+         * @description Guarda la respuesta sin decir si se acertó. `optionId: null` es "No lo sé" (cuenta como fallo). El tiempo de respuesta lo mide el servidor. Responde 204 sin cuerpo, salvo al responder la última pregunta de la etapa 1: el servidor calcula la ruta y responde 200 con `stage: 2` y las preguntas de la etapa 2 en `items`. Tras la última de la etapa 2 (204) falta llamar a `finish`.
+         */
+        post: operations["PlacementController_answer"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/placement/attempts/{id}/finish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Termina el examen y calcula el nivel estimado
+         * @description Exige todas las respuestas. Devuelve el nivel estimado, el desglose por nivel y por habilidad y la sugerencia respecto al nivel actual. Sobre un intento ya terminado devuelve el mismo resultado; sobre uno abandonado, el mismo 404 que `answers`.
+         */
+        post: operations["PlacementController_finish"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/placement/attempts/{id}/apply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Acepta o rechaza el resultado
+         * @description Con `accept: true` el nivel del usuario pasa a ser el del resultado, con `levelSource: placement` y como elegido, también si es igual al actual. Al bajar, las palabras de niveles superiores quedan en pausa (el front pide confirmarlo antes). Con `false` conserva su nivel. Una sola vez por intento.
+         */
+        post: operations["PlacementController_apply"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1229,6 +1375,11 @@ export interface components {
             pong: true;
         };
         /**
+         * @description De dónde salió el nivel: `default` (lo puso la app), `manual` (lo eligió el usuario) o `placement` (examen de nivel).
+         * @enum {string}
+         */
+        LevelSource: "default" | "manual" | "placement";
+        /**
          * @description Invitado (sin cuenta) o registrado.
          * @enum {string}
          */
@@ -1246,6 +1397,17 @@ export interface components {
              * @example true
              */
             levelChosen: boolean;
+            /**
+             * @description De dónde salió el nivel: `default` (lo puso la app), `manual` (lo eligió el usuario) o `placement` (examen de nivel).
+             * @example default
+             */
+            levelSource: components["schemas"]["LevelSource"] | null;
+            /**
+             * Format: date-time
+             * @description Cuándo eligió el usuario su nivel por última vez (ISO 8601); null si nunca lo eligió.
+             * @example null
+             */
+            levelChosenAt: string | null;
             /**
              * @description Invitado (sin cuenta) o registrado.
              * @example guest
@@ -1291,8 +1453,10 @@ export interface components {
              * @example Los datos enviados no son válidos.
              */
             message: string;
-            /** @description Errores por campo en VALIDATION_ERROR. Algunos errores de negocio envían en su lugar un objeto con datos (p. ej. CONTENT_LEVEL_LOCKED → { requiredLevel }). */
-            details?: components["schemas"]["ErrorDetailDto"][];
+            /** @description Errores por campo en VALIDATION_ERROR (array). Algunos errores de negocio envían en su lugar un objeto con datos: CONTENT_LEVEL_LOCKED → { requiredLevel }, NOTHING_TO_STUDY → { reason: 'up-to-date' | 'level-exhausted' | 'extra-limit' | 'no-challenge' | 'challenge-limit' }. */
+            details?: components["schemas"]["ErrorDetailDto"][] | {
+                [key: string]: unknown;
+            };
         };
         UpdateMeDto: {
             /**
@@ -1564,6 +1728,12 @@ export interface components {
              * @enum {string}
              */
             cefrLevel: "A1" | "A2" | "B1" | "B2" | "C1" | "C2";
+            /**
+             * @description Estado según el nivel del usuario: `available` (su nivel o inferior, o palabra propia), `challenge` (un nivel por encima) o `locked` (dos o más por encima).
+             * @example available
+             * @enum {string}
+             */
+            levelState: "available" | "challenge" | "locked";
             topic: components["schemas"]["WordTopicDto"];
             /**
              * @description Palabra propia del usuario actual (tema `my-words`); se puede editar y borrar en `/my-words`.
@@ -1645,6 +1815,12 @@ export interface components {
              * @enum {string}
              */
             cefrLevel: "A1" | "A2" | "B1" | "B2" | "C1" | "C2";
+            /**
+             * @description Estado según el nivel del usuario: `available` (su nivel o inferior, o palabra propia), `challenge` (un nivel por encima) o `locked` (dos o más por encima).
+             * @example available
+             * @enum {string}
+             */
+            levelState: "available" | "challenge" | "locked";
             topic: components["schemas"]["WordTopicDto"];
             /**
              * @description Palabra propia del usuario actual (tema `my-words`); se puede editar y borrar en `/my-words`.
@@ -1726,11 +1902,11 @@ export interface components {
              */
             topicId?: string;
             /**
-             * @description `daily`: repasos pendientes y palabras nuevas hasta completar el cupo diario restante. `extra`: repasos pendientes y hasta 10 palabras nuevas aunque el cupo diario ya esté agotado. En ambos, como máximo 15 ejercicios. Si ya hay una sesión abierta, se ignora.
+             * @description `daily`: repasos pendientes y palabras nuevas hasta completar el cupo diario restante. `extra`: repasos pendientes y hasta 10 palabras nuevas aunque el cupo diario ya esté agotado; en un día, como mucho tantas nuevas extra como el cupo diario. `challenge`: solo 5 palabras nuevas del nivel siguiente al del usuario (reto), fuera del cupo y sin repasos. Las nuevas de `daily` y `extra` salen solo de las palabras disponibles (su nivel e inferiores, y las propias). Como máximo 15 ejercicios. Si ya hay una sesión abierta, se ignora.
              * @default daily
              * @enum {string}
              */
-            mode?: "daily" | "extra";
+            mode?: "daily" | "extra" | "challenge";
         };
         ChoiceExerciseWordDto: {
             /** Format: uuid */
@@ -2171,6 +2347,11 @@ export interface components {
              * @example true
              */
             levelChosen: boolean;
+            /**
+             * @description De dónde salió el nivel: `default` (lo puso la app), `manual` (lo eligió el usuario) o `placement` (examen de nivel). Lo mismo que `GET /me`.
+             * @example default
+             */
+            levelSource: components["schemas"]["LevelSource"] | null;
         };
         DashboardTodayDto: {
             /**
@@ -2179,15 +2360,25 @@ export interface components {
              */
             dueReviews: number;
             /**
-             * @description Palabras nuevas que se pueden estudiar hoy: el menor entre el cupo diario restante y las palabras nunca vistas.
+             * @description Palabras nuevas que se pueden estudiar hoy: el menor entre el cupo diario restante y `unseenWords` (solo palabras disponibles para su nivel).
              * @example 10
              */
             newWordsAvailable: number;
             /**
-             * @description Palabras que el usuario nunca vio (las del seed y sus palabras propias), sin filtro de tema y sin mirar el cupo diario. Si es mayor que 0 se puede pedir una sesión `extra` para aprender más.
+             * @description Palabras disponibles que el usuario nunca vio: las del seed de su nivel o inferiores y sus palabras propias (de cualquier nivel), sin filtro de tema y sin mirar el cupo diario. Si es mayor que 0 se puede pedir una sesión `extra` para aprender más.
              * @example 335
              */
             unseenWords: number;
+            /**
+             * @description Palabras empezadas que están en pausa: del seed dos o más niveles por encima del usuario (p. ej. tras bajar de nivel). Las del nivel reto (uno por encima) no están en pausa: siguen en el repaso. Las pausadas no salen en repasos ni cuentan en `dueReviews`; vuelven al subir de nivel.
+             * @example 0
+             */
+            pausedWords: number;
+            /**
+             * @description Ya vio todas las palabras disponibles para su nivel (`unseenWords = 0`): toca repasar para consolidar, probar un reto o subir de nivel. No implica `levelUp`.
+             * @example false
+             */
+            levelExhausted: boolean;
             /**
              * Format: uuid
              * @description Id de la sesión abierta; null si no hay.
@@ -2218,6 +2409,20 @@ export interface components {
              */
             mastered: number;
         };
+        DashboardLevelUpDto: {
+            /**
+             * @description Nivel al que se sugiere subir: el siguiente seleccionable.
+             * @example A2
+             * @enum {string}
+             */
+            nextLevel: "A1" | "A2" | "B1" | "B2";
+            /**
+             * @description `mastery`: al menos el 80 % de las palabras del seed de su nivel en caja >= 3 y toda la gramática de su nivel aprobada (o el nivel no tiene gramática).
+             * @example mastery
+             * @enum {string}
+             */
+            reason: "mastery";
+        };
         DashboardGrammarNextLessonDto: {
             /** @example articles */
             slug: string;
@@ -2232,7 +2437,7 @@ export interface components {
             order: number;
         };
         DashboardGrammarDto: {
-            /** @description La primera lección disponible sin aprobar (por `order`); null si las aprobó todas o si no hay lecciones. */
+            /** @description La primera lección disponible sin aprobar de su camino (su nivel y el reto, por `order`), sin contar el repaso; null si no queda ninguna. */
             nextLesson: components["schemas"]["DashboardGrammarNextLessonDto"] | null;
             /**
              * @description Lecciones aprobadas.
@@ -2255,9 +2460,14 @@ export interface components {
              * @enum {string}
              */
             cefrLevel: "A1" | "A2" | "B1" | "B2" | "C1" | "C2";
+            /**
+             * @description Es un reto: un nivel por encima del usuario (`levelState = challenge`).
+             * @example false
+             */
+            isChallenge: boolean;
         };
         DashboardDialoguesDto: {
-            /** @description El primer diálogo recomendado (del nivel del usuario) sin completar, por `order`; si no hay, el primero sin completar. null si los completó todos o si no hay diálogos. */
+            /** @description El primer diálogo recomendado (del nivel del usuario) sin completar, por `order`; si no hay, el primero `available` sin completar; si no, el primer `challenge` sin completar (con `isChallenge`). Nunca uno `locked`. null si no queda ninguno. */
             next: components["schemas"]["DashboardDialogueNextDto"] | null;
             /**
              * @description Diálogos completados al menos una vez.
@@ -2275,6 +2485,11 @@ export interface components {
             slug: string;
             /** @example El portátil perdido */
             title: string;
+            /**
+             * @description Es un reto: un nivel por encima del usuario (`levelState = challenge`).
+             * @example false
+             */
+            isChallenge: boolean;
         };
         DashboardStoriesDto: {
             /**
@@ -2287,7 +2502,7 @@ export interface components {
              * @example 24
              */
             endingsTotal: number;
-            /** @description La primera historia recomendada (del nivel del usuario) sin ningún final, por `order`; si no hay, la que tenga menos finales descubiertos entre las que aún tienen finales por descubrir. null si los descubrió todos o si no hay historias. */
+            /** @description Entre las que aún tienen finales por descubrir y no están `locked`: la primera recomendada (del nivel del usuario) sin ningún final, por `order`; si no hay, la `available` con menos finales descubiertos; si no, la `challenge` con menos finales (con `isChallenge`). null si no queda ninguna. */
             next: components["schemas"]["DashboardStoryNextDto"] | null;
         };
         DashboardListeningDto: {
@@ -2336,6 +2551,8 @@ export interface components {
             stats: components["schemas"]["MeStatsDto"];
             today: components["schemas"]["DashboardTodayDto"];
             vocabulary: components["schemas"]["DashboardVocabularyDto"];
+            /** @description Sugerencia de subir de nivel. null si no se cumple la condición, si ya está en B2 (no hay nivel seleccionable por encima) o si pulsó "Ahora no" (`POST /me/level-up/dismiss`) hace menos de 7 días. */
+            levelUp: components["schemas"]["DashboardLevelUpDto"] | null;
             /** @description Gramática: próxima lección para practicar y avance. */
             grammar: components["schemas"]["DashboardGrammarDto"];
             /** @description Diálogos: el siguiente para jugar y el avance. */
@@ -2353,7 +2570,7 @@ export interface components {
             /** @example verb-to-be */
             slug: string;
             /**
-             * @description Posición en el camino (1..N). La N se abre al aprobar la N−1.
+             * @description Posición global (1..N). Dentro del camino (su nivel y el reto), cada una se abre al aprobar la anterior del camino.
              * @example 1
              */
             order: number;
@@ -2367,11 +2584,22 @@ export interface components {
             /** @example Úsalo para decir quién eres, cómo estás y dónde estás. */
             summaryEs: string;
             /**
-             * @description `passed`: el usuario ya la aprobó. `available`: es la primera o la anterior está aprobada. `locked`: aún no se aprobó la anterior.
+             * @description `passed`: el usuario ya la aprobó. `available`: se puede abrir (repaso, o primera de su camino o con la anterior del camino aprobada). `locked`: falta aprobar la anterior del camino (`levelState` `available`/`challenge`) o está por encima de su nivel (`levelState: locked`).
              * @example available
              * @enum {string}
              */
             status: "locked" | "available" | "passed";
+            /**
+             * @description Ventana de nivel de la lección: `available` (su nivel o inferior), `challenge` (el siguiente, reto) o `locked` (dos o más por encima; abrirla da 403 `CONTENT_LEVEL_LOCKED`).
+             * @example available
+             * @enum {string}
+             */
+            levelState: "available" | "challenge" | "locked";
+            /**
+             * @description Lección de un nivel inferior al del usuario: repaso opcional, siempre abierta y fuera del camino secuencial. El camino (su nivel y el reto) va en orden; `false` en las demás.
+             * @example false
+             */
+            review: boolean;
             /**
              * @description Mejor puntaje (aciertos) de los intentos enviados; null si nunca envió uno.
              * @example null
@@ -2420,7 +2648,7 @@ export interface components {
             /** @example verb-to-be */
             slug: string;
             /**
-             * @description Posición en el camino (1..N). La N se abre al aprobar la N−1.
+             * @description Posición global (1..N). Dentro del camino (su nivel y el reto), cada una se abre al aprobar la anterior del camino.
              * @example 1
              */
             order: number;
@@ -2434,11 +2662,22 @@ export interface components {
             /** @example Úsalo para decir quién eres, cómo estás y dónde estás. */
             summaryEs: string;
             /**
-             * @description `passed`: el usuario ya la aprobó. `available`: es la primera o la anterior está aprobada. `locked`: aún no se aprobó la anterior.
+             * @description `passed`: el usuario ya la aprobó. `available`: se puede abrir (repaso, o primera de su camino o con la anterior del camino aprobada). `locked`: falta aprobar la anterior del camino (`levelState` `available`/`challenge`) o está por encima de su nivel (`levelState: locked`).
              * @example available
              * @enum {string}
              */
             status: "locked" | "available" | "passed";
+            /**
+             * @description Ventana de nivel de la lección: `available` (su nivel o inferior), `challenge` (el siguiente, reto) o `locked` (dos o más por encima; abrirla da 403 `CONTENT_LEVEL_LOCKED`).
+             * @example available
+             * @enum {string}
+             */
+            levelState: "available" | "challenge" | "locked";
+            /**
+             * @description Lección de un nivel inferior al del usuario: repaso opcional, siempre abierta y fuera del camino secuencial. El camino (su nivel y el reto) va en orden; `false` en las demás.
+             * @example false
+             */
+            review: boolean;
             /**
              * @description Mejor puntaje (aciertos) de los intentos enviados; null si nunca envió uno.
              * @example null
@@ -2635,7 +2874,7 @@ export interface components {
              * @example 8
              */
             bestScore: number;
-            /** @description Lección siguiente, que se abrió con esta aprobación. null si no se aprobó por primera vez o si era la última. */
+            /** @description Lección siguiente de su camino (su nivel y el reto), que se abrió con esta aprobación. null si no se aprobó por primera vez, si era la última del camino, si la siguiente ya estaba aprobada o si la aprobada era de repaso. */
             unlockedLesson: components["schemas"]["GrammarUnlockedLessonDto"] | null;
             /** @description Un resultado por ejercicio, en el orden del intento. */
             results: components["schemas"]["GrammarExerciseResultDto"][];
@@ -2682,10 +2921,16 @@ export interface components {
             summaryEs: string;
             character: components["schemas"]["DialogueCharacterDto"];
             /**
-             * @description Es del nivel del usuario (`cefrLevel` de `/me`). Todos los diálogos se pueden jugar; esto solo los destaca.
+             * @description Es del nivel del usuario (`cefrLevel` de `/me`); solo lo destaca. Si se puede jugar lo dice `levelState`.
              * @example true
              */
             recommended: boolean;
+            /**
+             * @description Estado según el nivel del usuario: `available` (su nivel o inferior), `challenge` (un nivel por encima: reto opcional) o `locked` (dos o más por encima: se ve con candado y la partida no se puede empezar; 403 `CONTENT_LEVEL_LOCKED`). Una partida ya activa se puede terminar aunque el diálogo haya quedado `locked`.
+             * @example available
+             * @enum {string}
+             */
+            levelState: "available" | "challenge" | "locked";
             /**
              * @description Mejores estrellas en una partida completada; null si nunca lo completó.
              * @example null
@@ -2728,10 +2973,16 @@ export interface components {
             summaryEs: string;
             character: components["schemas"]["DialogueCharacterDto"];
             /**
-             * @description Es del nivel del usuario (`cefrLevel` de `/me`). Todos los diálogos se pueden jugar; esto solo los destaca.
+             * @description Es del nivel del usuario (`cefrLevel` de `/me`); solo lo destaca. Si se puede jugar lo dice `levelState`.
              * @example true
              */
             recommended: boolean;
+            /**
+             * @description Estado según el nivel del usuario: `available` (su nivel o inferior), `challenge` (un nivel por encima: reto opcional) o `locked` (dos o más por encima: se ve con candado y la partida no se puede empezar; 403 `CONTENT_LEVEL_LOCKED`). Una partida ya activa se puede terminar aunque el diálogo haya quedado `locked`.
+             * @example available
+             * @enum {string}
+             */
+            levelState: "available" | "challenge" | "locked";
             /**
              * @description Mejores estrellas en una partida completada; null si nunca lo completó.
              * @example null
@@ -2914,10 +3165,16 @@ export interface components {
              */
             cover: string;
             /**
-             * @description Es del nivel del usuario (`cefrLevel` de `/me`). Todas las historias se pueden leer; esto solo las destaca.
+             * @description Es del nivel del usuario (`cefrLevel` de `/me`); solo la destaca. Si se puede leer lo dice `levelState`.
              * @example true
              */
             recommended: boolean;
+            /**
+             * @description Estado según el nivel del usuario: `available` (su nivel o inferior), `challenge` (un nivel por encima: reto opcional) o `locked` (dos o más por encima: se ve con candado y la lectura no se puede empezar; 403 `CONTENT_LEVEL_LOCKED`). Una partida ya activa se puede terminar aunque la historia haya quedado `locked`.
+             * @example available
+             * @enum {string}
+             */
+            levelState: "available" | "challenge" | "locked";
             /**
              * @description Finales que el usuario ya descubrió.
              * @example 1
@@ -2973,10 +3230,16 @@ export interface components {
              */
             cover: string;
             /**
-             * @description Es del nivel del usuario (`cefrLevel` de `/me`). Todas las historias se pueden leer; esto solo las destaca.
+             * @description Es del nivel del usuario (`cefrLevel` de `/me`); solo la destaca. Si se puede leer lo dice `levelState`.
              * @example true
              */
             recommended: boolean;
+            /**
+             * @description Estado según el nivel del usuario: `available` (su nivel o inferior), `challenge` (un nivel por encima: reto opcional) o `locked` (dos o más por encima: se ve con candado y la lectura no se puede empezar; 403 `CONTENT_LEVEL_LOCKED`). Una partida ya activa se puede terminar aunque la historia haya quedado `locked`.
+             * @example available
+             * @enum {string}
+             */
+            levelState: "available" | "challenge" | "locked";
             /**
              * @description Finales que el usuario ya descubrió.
              * @example 1
@@ -3569,12 +3832,12 @@ export interface components {
         };
         SurvivalStatusDto: {
             /**
-             * @description El usuario ya empezó al menos 20 palabras.
+             * @description El usuario tiene al menos 20 palabras empezadas disponibles para su nivel.
              * @example false
              */
             unlocked: boolean;
             /**
-             * @description Palabras empezadas (con al menos una respuesta).
+             * @description Palabras empezadas (con al menos una respuesta) disponibles para el nivel del usuario; las pausadas no cuentan.
              * @example 12
              */
             startedWords: number;
@@ -3604,7 +3867,7 @@ export interface components {
              */
             status: "open" | "finished";
             /**
-             * @description `lost`: se quedó sin vidas. `cleared`: respondió todas sus palabras empezadas. `abandoned`: la terminó el usuario. null mientras está abierta.
+             * @description `lost`: se quedó sin vidas. `cleared`: respondió todas sus palabras empezadas disponibles. `abandoned`: la terminó el usuario. null mientras está abierta.
              * @example null
              * @enum {string|null}
              */
@@ -3665,7 +3928,7 @@ export interface components {
             /** @description La partida terminó con esta respuesta. */
             finished: boolean;
             /**
-             * @description `lost`: se quedó sin vidas. `cleared`: respondió todas sus palabras empezadas. `abandoned`: la terminó el usuario. null mientras está abierta.
+             * @description `lost`: se quedó sin vidas. `cleared`: respondió todas sus palabras empezadas disponibles. `abandoned`: la terminó el usuario. null mientras está abierta.
              * @example null
              * @enum {string|null}
              */
@@ -3696,7 +3959,7 @@ export interface components {
              */
             status: "open" | "finished";
             /**
-             * @description `lost`: se quedó sin vidas. `cleared`: respondió todas sus palabras empezadas. `abandoned`: la terminó el usuario. null mientras está abierta.
+             * @description `lost`: se quedó sin vidas. `cleared`: respondió todas sus palabras empezadas disponibles. `abandoned`: la terminó el usuario. null mientras está abierta.
              * @example null
              * @enum {string|null}
              */
@@ -3732,6 +3995,237 @@ export interface components {
             newAchievements: components["schemas"]["AchievementDto"][];
             /** @description Progreso al abandonar: los puntos ya se acreditaron en cada acierto, así que `pointsAwarded` es 0; no cuenta como actividad. Sirve para los logros. */
             progress: components["schemas"]["ProgressUpdateDto"];
+        };
+        PlacementLevelScoreDto: {
+            /**
+             * @example A2
+             * @enum {string}
+             */
+            level: "A1" | "A2" | "B1" | "B2";
+            /** @example 7 */
+            correct: number;
+            /**
+             * @description Preguntas de ese nivel (0 si no se preguntó).
+             * @example 9
+             */
+            asked: number;
+        };
+        PlacementSkillScoreDto: {
+            /**
+             * @example grammar
+             * @enum {string}
+             */
+            skill: "grammar" | "vocabulary" | "reading" | "listening";
+            /** @example 5 */
+            correct: number;
+            /** @example 8 */
+            asked: number;
+        };
+        PlacementResultDto: {
+            /**
+             * @description Nivel estimado. Ningún nivel aprobado → `A1`.
+             * @example A2
+             * @enum {string}
+             */
+            level: "A1" | "A2" | "B1" | "B2";
+            /**
+             * @description "B2 o superior" si `capped`; si no, el nivel.
+             * @example A2
+             */
+            label: string;
+            /**
+             * @description Aprobó el nivel más alto del bloque alto (B2): el examen no mide más arriba.
+             * @example false
+             */
+            capped: boolean;
+            /** @description Los cuatro niveles, de A1 a B2. */
+            perLevel: components["schemas"]["PlacementLevelScoreDto"][];
+            /** @description Solo las habilidades preguntadas (sin escucha no aparece `listening`). */
+            perSkill: components["schemas"]["PlacementSkillScoreDto"][];
+            /**
+             * @description `false` si el examen se hizo sin voz: la escucha se cambió por lectura.
+             * @example true
+             */
+            listeningIncluded: boolean;
+            /**
+             * @description Nivel del usuario al terminar el examen.
+             * @example A1
+             * @enum {string}
+             */
+            currentLevel: "A1" | "A2" | "B1" | "B2" | "C1" | "C2";
+            /**
+             * @description `raise`: el resultado es mayor que `currentLevel`; `lower`: menor (bajar pide confirmar que las palabras de niveles superiores quedarán en pausa); `same`: igual.
+             * @example raise
+             * @enum {string}
+             */
+            suggestion: "raise" | "lower" | "same";
+        };
+        PlacementLastResultDto: {
+            /** Format: uuid */
+            attemptId: string;
+            /** Format: date-time */
+            finishedAt: string;
+            /**
+             * @example null
+             * @enum {string|null}
+             */
+            applied: "accepted" | "declined" | null;
+            result: components["schemas"]["PlacementResultDto"];
+        };
+        PlacementStatusDto: {
+            /**
+             * Format: uuid
+             * @description Intento abierto para retomarlo ("Continuar el examen"); null si no hay.
+             * @example null
+             */
+            openAttemptId: string | null;
+            /** @description El último intento terminado; null si nunca terminó uno. */
+            lastResult: components["schemas"]["PlacementLastResultDto"] | null;
+            /**
+             * Format: date-time
+             * @description Null si puede empezar un examen ya; si no, desde cuándo (7 días después del último terminado).
+             * @example null
+             */
+            canStartAt: string | null;
+        };
+        StartPlacementAttemptDto: {
+            /**
+             * @description `true` si el navegador tiene voz en inglés. Con `false`, cada ítem de escucha se cambia por uno de lectura del mismo nivel y el resultado indica que no incluye comprensión auditiva. Solo cuenta al crear el intento.
+             * @example true
+             */
+            listening: boolean;
+            /**
+             * @description Autoevaluación "Puedo…" opcional (claves o textos de los descriptores marcados). Se guarda para análisis; no cambia el examen.
+             * @example [
+             *       "a1-introduce-myself",
+             *       "a2-describe-my-routine"
+             *     ]
+             */
+            selfAssessment?: string[];
+        };
+        PlacementOptionDto: {
+            /** Format: uuid */
+            optionId: string;
+            /** @example goes */
+            text: string;
+        };
+        PlacementItemDto: {
+            /** @example s1a-01 */
+            id: string;
+            /**
+             * @description `grammar` (hueco `___` en `prompt`), `vocabulary`, `reading` (con `passage`) o `listening` (con `audioText`, que se lee con la voz del navegador y no se muestra; 2 reproducciones como mucho).
+             * @example grammar
+             * @enum {string}
+             */
+            skill: "grammar" | "vocabulary" | "reading" | "listening";
+            /** @example She ___ to work every day. */
+            prompt: string;
+            /**
+             * @description Solo en `reading`: el texto que se lee.
+             * @example null
+             */
+            passage: string | null;
+            /**
+             * @description Solo en `listening`: lo que dice la voz. No se muestra en pantalla.
+             * @example null
+             */
+            audioText: string | null;
+            /** @description Las 4 opciones, barajadas. */
+            options: components["schemas"]["PlacementOptionDto"][];
+        };
+        PlacementAttemptDto: {
+            /** Format: uuid */
+            id: string;
+            /**
+             * @description `stage1`/`stage2`: abierto en esa etapa. `finished`: terminado (con `result`). `abandoned`: quedó abierto más de 24 horas sin terminar.
+             * @example stage1
+             * @enum {string}
+             */
+            status: "stage1" | "stage2" | "finished" | "abandoned";
+            /**
+             * @description Etapa en curso (1 o 2); null si no está abierto.
+             * @example 1
+             * @enum {integer|null}
+             */
+            stage: 1 | 2 | null;
+            /** @example true */
+            listeningIncluded: boolean;
+            /** @description Preguntas de la etapa en curso, de la más fácil a la más difícil ([] si no está abierto). */
+            items: components["schemas"]["PlacementItemDto"][];
+            /**
+             * @description Ids de las preguntas de `items` ya respondidas (sin decir si se acertó). La siguiente es la primera de `items` que no está aquí.
+             * @example []
+             */
+            answeredItemIds: string[];
+            /**
+             * @description Respuestas dadas en todo el intento (para "Pregunta N de M").
+             * @example 0
+             */
+            answeredCount: number;
+            /**
+             * @description Preguntas del examen completo (24 con el banco real).
+             * @example 24
+             */
+            totalItems: number;
+            /**
+             * @description Ya se respondieron todas las preguntas: falta `POST /placement/attempts/{id}/finish`.
+             * @example false
+             */
+            readyToFinish: boolean;
+            /** Format: date-time */
+            startedAt: string;
+            /**
+             * Format: date-time
+             * @example null
+             */
+            finishedAt: string | null;
+            /** @description Solo en `finished`. */
+            result: components["schemas"]["PlacementResultDto"] | null;
+            /**
+             * @description Qué hizo el usuario con el resultado: `accepted`, `declined` o null (aún no decide).
+             * @example null
+             * @enum {string|null}
+             */
+            applied: "accepted" | "declined" | null;
+        };
+        PlacementAnswerDto: {
+            /**
+             * @description El `id` de la pregunta (de `items` de la etapa actual).
+             * @example s1a-01
+             */
+            itemId: string;
+            /**
+             * Format: uuid
+             * @description El `optionId` elegido, o `null` para "No lo sé" (cuenta como fallo). Es obligatorio enviarlo: omitirlo da 400.
+             * @example null
+             */
+            optionId: string | null;
+        };
+        PlacementAnswerResultDto: {
+            /**
+             * @description Etapa en curso después de esta respuesta: pasa a 2 al responder la última pregunta de la etapa 1.
+             * @example 1
+             * @enum {integer}
+             */
+            stage: 1 | 2;
+            /** @description Solo cuando esta respuesta cerró la etapa 1: las preguntas de la etapa 2. Null en el resto. */
+            items: components["schemas"]["PlacementItemDto"][] | null;
+            /** @example 1 */
+            answeredCount: number;
+            /** @example 24 */
+            totalItems: number;
+            /**
+             * @description Ya se respondieron todas: falta `finish`.
+             * @example false
+             */
+            readyToFinish: boolean;
+        };
+        ApplyPlacementDto: {
+            /**
+             * @description `true`: el nivel del usuario pasa a ser el del resultado (`levelSource: placement`), también si es igual al actual (queda como elegido). `false`: lo rechaza y conserva su nivel.
+             * @example true
+             */
+            accept: boolean;
         };
     };
     responses: never;
@@ -3909,6 +4403,33 @@ export interface operations {
             };
             /** @description INTERNAL_ERROR: falta el usuario predeterminado (ejecuta `pnpm seed`). */
             500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    MeController_dismissLevelUp: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Sugerencia descartada. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description UNAUTHENTICATED: no hay una sesión vigente. */
+            401: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -4630,6 +5151,8 @@ export interface operations {
                 cefrLevel?: "A1" | "A2" | "B1" | "B2" | "C1" | "C2";
                 /** @description Solo palabras en esta caja (`1`–`5`) o `new`: las que el usuario nunca estudió. */
                 box?: "1" | "2" | "3" | "4" | "5" | "new";
+                /** @description Alcance según el nivel del usuario: `mine` (las de su nivel o inferior y sus propias), `paused` (las que empezó y quedaron dos o más niveles por encima del suyo; las del nivel reto siguen en el repaso; coincide con `today.pausedWords` del panel) o `all` (todas). Se combina con los demás filtros. */
+                scope?: "mine" | "all" | "paused";
                 /** @description Página, desde 1. */
                 page?: number;
                 /** @description Palabras por página. */
@@ -4923,7 +5446,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponseDto"];
                 };
             };
-            /** @description NOTHING_TO_STUDY: no hay repasos ni palabras nuevas. En `daily`, tampoco queda cupo diario; en `extra`, no quedan palabras nunca vistas (del tema, si se pidió uno). */
+            /** @description NOTHING_TO_STUDY: la sesión saldría vacía. `details.reason`: `up-to-date` (sin repasos y con el cupo diario cumplido), `level-exhausted` (quedaba cupo pero no hay palabras disponibles sin empezar de su nivel o inferiores, del tema si se pidió uno), `extra-limit` (en `extra`, ya se alcanzó el tope diario de nuevas extra), `no-challenge` (en `challenge`, no quedan palabras sin empezar del nivel siguiente) o `challenge-limit` (en `challenge`, ya se vieron hoy las palabras reto del día; vuelve a haber al día siguiente, en la zona horaria del usuario). */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -5149,7 +5672,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponseDto"];
                 };
             };
-            /** @description GRAMMAR_LESSON_LOCKED: la lección está bloqueada (aún no se aprobó la anterior). */
+            /** @description GRAMMAR_LESSON_LOCKED: la lección está bloqueada porque aún no se aprobó la anterior de su camino. Una lección bloqueada por nivel sí se puede ver (200 con `levelState = locked`). */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -5207,7 +5730,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponseDto"];
                 };
             };
-            /** @description GRAMMAR_LESSON_LOCKED: la lección está bloqueada (aún no se aprobó la anterior). */
+            /** @description GRAMMAR_LESSON_LOCKED: la lección está bloqueada porque aún no se aprobó la anterior de su camino. CONTENT_LEVEL_LOCKED: la lección está dos o más niveles por encima del usuario (`details.requiredLevel`: nivel del usuario con el que deja de estar bloqueada, el anterior al de la lección). */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -5456,6 +5979,15 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponseDto"];
                 };
             };
+            /** @description CONTENT_LEVEL_LOCKED: está dos o más niveles por encima del usuario (`levelState = locked`); `details.requiredLevel` es el nivel del usuario con el que deja de estar bloqueado (pasa a reto): el anterior al suyo. Una partida ya activa se puede terminar. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
             /** @description DIALOGUE_NOT_FOUND: el diálogo no existe. */
             404: {
                 headers: {
@@ -5685,6 +6217,15 @@ export interface operations {
             };
             /** @description VALIDATION_ERROR: `slug` inválido. */
             400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description CONTENT_LEVEL_LOCKED: está dos o más niveles por encima del usuario (`levelState = locked`); `details.requiredLevel` es el nivel del usuario con el que deja de estar bloqueado (pasa a reto): el anterior al suyo. Una lectura ya activa se puede terminar. */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -6324,7 +6865,7 @@ export interface operations {
                     "application/json": components["schemas"]["SurvivalRunDto"];
                 };
             };
-            /** @description SURVIVAL_LOCKED: el usuario aún no empieza 20 palabras. */
+            /** @description SURVIVAL_LOCKED: el usuario aún no tiene 20 palabras empezadas disponibles para su nivel (las pausadas, por encima de su nivel, no cuentan). */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -6464,6 +7005,294 @@ export interface operations {
                 };
             };
             /** @description SURVIVAL_RUN_FINISHED: la partida ya terminó. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    PlacementController_status: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlacementStatusDto"];
+                };
+            };
+        };
+    };
+    PlacementController_start: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StartPlacementAttemptDto"];
+            };
+        };
+        responses: {
+            /** @description Ya había un intento abierto; se devuelve ese. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlacementAttemptDto"];
+                };
+            };
+            /** @description Intento nuevo. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlacementAttemptDto"];
+                };
+            };
+            /** @description VALIDATION_ERROR: cuerpo inválido. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description PLACEMENT_COOLDOWN: terminó un examen hace menos de 7 días; `details.canStartAt` (ISO 8601) dice desde cuándo puede repetirlo. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description PLACEMENT_UNAVAILABLE: al banco activo le falta una pregunta o un sustituto para armar la etapa. No se guarda nada; se puede reintentar más tarde. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    PlacementController_getAttempt: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlacementAttemptDto"];
+                };
+            };
+            /** @description VALIDATION_ERROR: `id` no es un uuid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description PLACEMENT_ATTEMPT_NOT_FOUND: el intento no existe o es de otro usuario. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    PlacementController_answer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlacementAnswerDto"];
+            };
+        };
+        responses: {
+            /** @description Se cerró la etapa 1: preguntas de la etapa 2. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlacementAnswerResultDto"];
+                };
+            };
+            /** @description Respuesta guardada. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description VALIDATION_ERROR: `id` no es un uuid, cuerpo inválido o `optionId` que no es opción de la pregunta. PLACEMENT_ITEM_NOT_IN_STAGE: la pregunta no es de la etapa en curso. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description PLACEMENT_ATTEMPT_NOT_FOUND: el intento no existe, es de otro usuario o ya no está abierto: abandonado (también si vence ahora, tras más de 24 horas abierto) o, al responder, terminado. Para ese caso el mensaje dice "ya no está abierto". */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description PLACEMENT_ALREADY_ANSWERED: la pregunta ya se respondió (no se puede cambiar). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description PLACEMENT_UNAVAILABLE: al banco activo le falta una pregunta o un sustituto para armar la etapa. No se guarda nada; se puede reintentar más tarde. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    PlacementController_finish: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlacementResultDto"];
+                };
+            };
+            /** @description VALIDATION_ERROR: `id` no es un uuid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description PLACEMENT_ATTEMPT_NOT_FOUND: el intento no existe, es de otro usuario o ya no está abierto: abandonado (también si vence ahora, tras más de 24 horas abierto) o, al responder, terminado. Para ese caso el mensaje dice "ya no está abierto". */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description PLACEMENT_INCOMPLETE: faltan respuestas (`details.answered` y `details.total`). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    PlacementController_apply: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApplyPlacementDto"];
+            };
+        };
+        responses: {
+            /** @description El perfil del usuario después de decidir (con su nivel). */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MeDto"];
+                };
+            };
+            /** @description VALIDATION_ERROR: `id` no es un uuid o cuerpo inválido. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description PLACEMENT_ATTEMPT_NOT_FOUND: el intento no existe o es de otro usuario. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description PLACEMENT_INCOMPLETE: el intento no está terminado. PLACEMENT_ALREADY_APPLIED: ya se aceptó o rechazó. */
             409: {
                 headers: {
                     [name: string]: unknown;

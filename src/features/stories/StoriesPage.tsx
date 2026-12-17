@@ -5,6 +5,8 @@ import { levelColorClasses } from '@/features/vocabulary/labels';
 import type { CefrLevel } from '@/features/vocabulary/api';
 import { Card } from '@/shared/ui/Card';
 import { ErrorState } from '@/shared/ui/ErrorState';
+import { unlockLevelFor, unlockText } from '@/shared/level';
+import { LevelStateBadge } from '@/shared/ui/LevelStateBadge';
 import { Skeleton } from '@/shared/ui/Skeleton';
 import type { StorySummaryDto } from './api';
 import { useStories } from './queries';
@@ -124,6 +126,10 @@ const allEndingsFound = (story: StorySummaryDto) =>
 function storyCardLabel(story: StorySummaryDto) {
   const parts = [story.title, story.cefrLevel];
   if (story.recommended) parts.push('recomendada');
+  if (story.levelState === 'challenge') parts.push('reto');
+  if (story.levelState === 'locked') {
+    parts.push(unlockText(unlockLevelFor(story.cefrLevel), { lowercase: true }));
+  }
   parts.push(`${story.endingsFound} de ${story.endingsTotal} finales`);
   if (allEndingsFound(story)) parts.push('todos descubiertos');
   if (story.activeRunId) parts.push('lectura en curso');
@@ -133,14 +139,11 @@ function storyCardLabel(story: StorySummaryDto) {
 function StoryCard({ story }: { story: StorySummaryDto }) {
   const { recommended, endingsFound, endingsTotal } = story;
   const complete = allEndingsFound(story);
-  return (
-    <Link
-      to={`/stories/${story.slug}`}
-      aria-label={storyCardLabel(story)}
-      className={`relative flex min-w-0 flex-1 flex-col gap-3 overflow-hidden rounded-3xl border-2 bg-surface p-4 pt-5 shadow-[0_4px_0_0_var(--border)] transition hover:-translate-y-0.5 hover:border-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary active:translate-y-0.5 active:shadow-none motion-reduce:transition-none motion-reduce:hover:translate-y-0 sm:p-5 sm:pt-6 ${
-        complete ? 'border-gold-fill/80' : recommended ? 'border-primary/60' : 'border-border'
-      }`}
-    >
+  const shape = `relative flex min-w-0 flex-1 flex-col gap-3 overflow-hidden rounded-3xl border-2 bg-surface p-4 pt-5 sm:p-5 sm:pt-6 ${
+    complete ? 'border-gold-fill/80' : recommended ? 'border-primary/60' : 'border-border'
+  }`;
+  const content = (
+    <>
       {(recommended || complete) && (
         <span
           aria-hidden="true"
@@ -166,6 +169,7 @@ function StoryCard({ story }: { story: StorySummaryDto }) {
                 Recomendada
               </span>
             )}
+            <LevelStateBadge state={story.levelState} level={story.cefrLevel} />
           </div>
           <span className="text-lg leading-snug font-extrabold break-words">{story.title}</span>
         </div>
@@ -190,6 +194,29 @@ function StoryCard({ story }: { story: StorySummaryDto }) {
         )}
         {story.activeRunId && <ContinueSlot />}
       </span>
+    </>
+  );
+
+  if (story.levelState === 'locked') {
+    // Bloqueada por nivel de inglés: no es un enlace; la explicación va en la etiqueta y el badge.
+    return (
+      <div
+        role="group"
+        aria-disabled="true"
+        aria-label={storyCardLabel(story)}
+        className={`${shape} border-dashed opacity-80`}
+      >
+        {content}
+      </div>
+    );
+  }
+  return (
+    <Link
+      to={`/stories/${story.slug}`}
+      aria-label={storyCardLabel(story)}
+      className={`${shape} shadow-[0_4px_0_0_var(--border)] transition hover:-translate-y-0.5 hover:border-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary active:translate-y-0.5 active:shadow-none motion-reduce:transition-none motion-reduce:hover:translate-y-0`}
+    >
+      {content}
     </Link>
   );
 }

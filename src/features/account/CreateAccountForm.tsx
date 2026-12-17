@@ -1,6 +1,6 @@
 import { useId, useState, type FormEvent } from 'react';
 import type { SessionUserDto } from '@/features/auth/api-types';
-import type { ApiError } from '@/shared/api/api-error';
+import { type ApiError, validationDetails } from '@/shared/api/api-error';
 import { Button } from '@/shared/ui/Button';
 import { LoginErrorCode } from './api-types';
 import {
@@ -33,9 +33,10 @@ function serverErrors(error: ApiError): { fields: CreateAccountErrors; form: str
   if (error.code === LoginErrorCode.AlreadyRegistered) {
     return { fields: {}, form: 'Ya tienes una cuenta: tu progreso ya está guardado.' };
   }
-  if (error.code === LoginErrorCode.Validation && error.details?.length) {
+  const details = validationDetails(error);
+  if (error.code === LoginErrorCode.Validation && details.length) {
     const fields: CreateAccountErrors = {};
-    for (const detail of error.details) {
+    for (const detail of details) {
       const field = FIELDS.find((known) => known === detail.field);
       if (field) fields[field] = detail.messages.join(' ');
     }

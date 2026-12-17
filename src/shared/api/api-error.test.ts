@@ -1,4 +1,12 @@
-import { ApiError, apiErrorFromException, apiErrorFromResponse, NETWORK_ERROR } from './api-error';
+import {
+  ApiError,
+  apiErrorFromException,
+  apiErrorFromResponse,
+  errorDetail,
+  isString,
+  NETWORK_ERROR,
+  validationDetails,
+} from './api-error';
 import { request } from './client';
 
 describe('apiErrorFromResponse', () => {
@@ -81,5 +89,31 @@ describe('request', () => {
     await expect(
       request(() => Promise.reject(new TypeError('Failed to fetch'))),
     ).rejects.toMatchObject({ code: NETWORK_ERROR });
+  });
+});
+
+describe('details del error', () => {
+  const validation = new ApiError(400, 'VALIDATION_ERROR', 'No válido.', [
+    { field: 'name', messages: ['name is required'] },
+  ]);
+  const cooldown = new ApiError(409, 'PLACEMENT_COOLDOWN', 'Espera.', {
+    canStartAt: '2026-12-23T00:00:00.000Z',
+    count: 3,
+  });
+
+  it('validationDetails devuelve los errores por campo solo si details es un arreglo', () => {
+    expect(validationDetails(validation)).toEqual([
+      { field: 'name', messages: ['name is required'] },
+    ]);
+    expect(validationDetails(cooldown)).toEqual([]);
+    expect(validationDetails(new Error('x'))).toEqual([]);
+  });
+
+  it('errorDetail lee una clave de details como objeto si pasa la guarda', () => {
+    expect(errorDetail(cooldown, 'canStartAt', isString)).toBe('2026-12-23T00:00:00.000Z');
+    expect(errorDetail(cooldown, 'count', isString)).toBeNull();
+    expect(errorDetail(cooldown, 'missing', isString)).toBeNull();
+    expect(errorDetail(validation, 'field', isString)).toBeNull();
+    expect(errorDetail({ details: { canStartAt: 'x' } }, 'canStartAt', isString)).toBeNull();
   });
 });

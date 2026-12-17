@@ -11,6 +11,7 @@ const story = (endings: StoryEndingDto[], endingsTotal = 3): StoryDetailDto => (
   order: 3,
   title: 'El portátil perdido',
   cefrLevel: 'A2',
+  levelState: 'available',
   summaryEs: 'Pierdes el portátil.',
   cover: '💻',
   recommended: true,

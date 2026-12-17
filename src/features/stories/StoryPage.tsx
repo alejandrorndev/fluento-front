@@ -3,11 +3,13 @@ import { Link, useParams, useSearchParams } from 'react-router';
 import { dialogueLevelNames } from '@/features/dialogues/labels';
 import { AnswerErrorAlert } from '@/features/study/parts';
 import { levelColorClasses } from '@/features/vocabulary/labels';
+import { contentLockedLevel, isContentLevelLocked, unlockLevelFor } from '@/shared/level';
 import type { ApiError } from '@/shared/api/api-error';
 import { Button } from '@/shared/ui/Button';
 import { ButtonLink } from '@/shared/ui/ButtonLink';
 import { Card } from '@/shared/ui/Card';
 import { ErrorState } from '@/shared/ui/ErrorState';
+import { LevelLockedCard, LevelStateBadge } from '@/shared/ui/LevelStateBadge';
 import { Skeleton } from '@/shared/ui/Skeleton';
 import { StoryErrorCode, type StoryDetailDto, type StoryRunDto } from './api';
 import { EndingsFound } from './EndingsFound';
@@ -82,16 +84,31 @@ function StoryScreen({ slug }: { slug: string }) {
       (runNotFoundCodes.includes(run.error.code) || run.error.statusCode === 404)) ||
       (run.data !== undefined && run.data.storySlug !== slug));
 
+  const continueTo =
+    data.activeRunId && data.activeRunId !== runId ? `?run=${data.activeRunId}` : null;
+  const startLocked = isContentLevelLocked(start.error);
+
   let body;
-  if (runId === null || runIsMissing) {
+  if (
+    (runId === null || runIsMissing) &&
+    (startLocked || (data.levelState === 'locked' && !continueTo))
+  ) {
+    // Por encima del nivel de inglés: sin lectura que continuar, no se puede empezar.
+    body = (
+      <LevelLockedCard
+        level={contentLockedLevel(start.error) ?? unlockLevelFor(data.cefrLevel)}
+        backTo="/stories"
+        backLabel="Más historias"
+      />
+    );
+  } else if (runId === null || runIsMissing) {
     body = (
       <StoryIntro
         story={data}
         starting={start.isPending}
         onStart={begin}
-        continueTo={
-          data.activeRunId && data.activeRunId !== runId ? `?run=${data.activeRunId}` : null
-        }
+        continueTo={continueTo}
+        canRestart={data.levelState !== 'locked'}
         notice={runIsMissing ? 'No encontramos esa lectura. Empieza una nueva.' : null}
       />
     );
@@ -119,7 +136,7 @@ function StoryScreen({ slug }: { slug: string }) {
   return (
     <section className="flex flex-col gap-6">
       <StoryHeader story={data} />
-      {start.error && <AnswerErrorAlert error={start.error} onRetry={begin} />}
+      {start.error && !startLocked && <AnswerErrorAlert error={start.error} onRetry={begin} />}
       {syncNotice && runId !== null && !runFinished && (
         <p
           role="alert"
@@ -184,6 +201,7 @@ function StoryHeader({ story }: { story: StoryDetailDto }) {
                 Recomendada
               </span>
             )}
+            <LevelStateBadge state={story.levelState} level={story.cefrLevel} />
           </p>
           <h1 className="text-3xl leading-tight font-extrabold break-words text-primary">
             {story.title}
@@ -200,10 +218,12 @@ type StoryIntroProps = {
   onStart: () => void;
   /** Lectura en curso (`?run=<id>`) para "Continuar"; con ella, empezar pasa a "Empezar de nuevo". */
   continueTo: string | null;
+  /** `false` si está bloqueada por nivel de inglés: solo se puede continuar la lectura en curso. */
+  canRestart: boolean;
   notice: string | null;
 };
 
-function StoryIntro({ story, starting, onStart, continueTo, notice }: StoryIntroProps) {
+function StoryIntro({ story, starting, onStart, continueTo, canRestart, notice }: StoryIntroProps) {
   return (
     <>
       {notice && (
@@ -243,9 +263,11 @@ function StoryIntro({ story, starting, onStart, continueTo, notice }: StoryIntro
                 <ButtonLink to={continueTo} className="text-lg">
                   Continuar <span aria-hidden="true">→</span>
                 </ButtonLink>
-                <Button variant="secondary" onClick={onStart} disabled={starting}>
-                  {starting ? 'Preparando…' : 'Empezar de nuevo'}
-                </Button>
+                {canRestart && (
+                  <Button variant="secondary" onClick={onStart} disabled={starting}>
+                    {starting ? 'Preparando…' : 'Empezar de nuevo'}
+                  </Button>
+                )}
               </div>
             </>
           ) : (

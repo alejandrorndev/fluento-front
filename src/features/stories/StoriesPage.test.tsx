@@ -59,7 +59,7 @@ describe('lista de historias', () => {
     renderList();
 
     const dublin = await screen.findByRole('link', {
-      name: 'Un piso en Dublín, B1, 3 de 3 finales, todos descubiertos',
+      name: 'Un piso en Dublín, B1, reto, 3 de 3 finales, todos descubiertos',
     });
     expect(dublin).toHaveTextContent('Finales 3/3');
     expect(dublin).toHaveTextContent('¡Todos!');
@@ -150,5 +150,72 @@ describe('lista de historias', () => {
 
     expect(await screen.findByRole('link', { name: /^El portátil perdido,/ })).toBeInTheDocument();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+});
+
+describe('historias: nivel de inglés (fase 7)', () => {
+  const lockedRun = { ...midStoryRun, slug: 'a-flat-in-dublin' };
+
+  it('marca el nivel siguiente como reto y las bloqueadas no son enlace', async () => {
+    setupApi({ lockedSlugs: ['a-flat-in-dublin'] });
+    renderList();
+
+    const challenge = await screen.findByRole('link', {
+      name: /^El lanzamiento del viernes, B1, reto/,
+    });
+    expect(challenge).toHaveTextContent('Reto');
+
+    const locked = screen.getByRole('group', {
+      // Contenido B1: se abre (como reto) al llegar a A2, el mismo nivel que manda el 403.
+      name: /^Un piso en Dublín, B1, se desbloquea al llegar a A2/,
+    });
+    expect(locked).toHaveAttribute('aria-disabled', 'true');
+    expect(locked).toHaveTextContent('Se desbloquea al llegar a A2');
+    expect(screen.queryByRole('link', { name: /Un piso en Dublín/ })).not.toBeInTheDocument();
+  });
+
+  it('una lectura en curso de una historia bloqueada sigue teniendo "Continuar"', async () => {
+    setupApi({ lockedSlugs: ['a-flat-in-dublin'], runs: [lockedRun] });
+    renderList();
+
+    const resume = await screen.findByRole('link', { name: 'Continuar: Un piso en Dublín' });
+    expect(resume).toHaveAttribute('href', `/stories/a-flat-in-dublin?run=${STORY_RUN_ID}`);
+  });
+
+  it('el detalle de una historia bloqueada muestra el candado con "Ver mi nivel"', async () => {
+    setupApi({ lockedSlugs: ['a-flat-in-dublin'] });
+    renderWithProviders(null, { route: '/stories/a-flat-in-dublin', routes });
+
+    // El mismo texto que en la lista.
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('Se desbloquea al llegar a A2');
+    expect(within(alert).getByRole('link', { name: 'Ver mi nivel' })).toHaveAttribute(
+      'href',
+      '/settings',
+    );
+    expect(screen.queryByRole('button', { name: /Empezar/ })).not.toBeInTheDocument();
+  });
+
+  it('bloqueada con una lectura en curso: deja continuar pero no empezar de nuevo', async () => {
+    setupApi({ lockedSlugs: ['a-flat-in-dublin'], runs: [lockedRun] });
+    renderWithProviders(null, { route: '/stories/a-flat-in-dublin', routes });
+
+    expect(await screen.findByRole('link', { name: /Continuar/ })).toHaveAttribute(
+      'href',
+      `/stories/a-flat-in-dublin?run=${STORY_RUN_ID}`,
+    );
+    expect(screen.queryByRole('button', { name: 'Empezar de nuevo' })).not.toBeInTheDocument();
+  });
+
+  it('un 403 CONTENT_LEVEL_LOCKED al empezar muestra el candado', async () => {
+    const user = userEvent.setup();
+    setupApi({ lockOnStart: true });
+    renderWithProviders(null, { route: '/stories/first-day-at-work', routes });
+
+    await user.click(await screen.findByRole('button', { name: 'Empezar a leer' }));
+
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('Se desbloquea al llegar a A1');
+    expect(within(alert).getByRole('link', { name: 'Ver mi nivel' })).toBeInTheDocument();
   });
 });

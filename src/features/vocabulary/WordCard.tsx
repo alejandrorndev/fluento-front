@@ -1,6 +1,7 @@
 import { formatCalendarDate, todayCalendarDate } from '@/shared/lib/dates';
 import { SpeakButton } from '@/shared/speech/SpeakButton';
 import { Button } from '@/shared/ui/Button';
+import { LevelStateBadge } from '@/shared/ui/LevelStateBadge';
 import type { PartOfSpeech, WordDto, WordProgressDto } from './api';
 import { highlightTerm } from './highlight';
 import { levelColorClasses, MASTERED_BOX, partOfSpeechLabels } from './labels';
@@ -63,6 +64,7 @@ export function WordCard({ word, onEdit, onDelete }: WordCardProps) {
           <span aria-hidden="true" className={`size-2 rounded-full ${pos.dot}`} />
           {partOfSpeechLabel(word.partOfSpeech)}
         </span>
+        {word.levelState && <LevelStateBadge state={word.levelState} level={word.cefrLevel} />}
         {word.isMine && (
           <span className="inline-flex items-center gap-1 rounded-full border-2 border-streak bg-streak/15 px-2.5 py-0.5 text-xs font-extrabold text-foreground">
             <span aria-hidden="true">✍️</span>

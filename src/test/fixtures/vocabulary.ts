@@ -1,11 +1,13 @@
 import { HttpResponse } from 'msw';
 import type {
   BoxFilter,
+  CefrLevel,
   TopicDto,
   WordDto,
   WordProgressDto,
   WordsPageDto,
 } from '@/features/vocabulary/api';
+import type { LevelState } from '@/shared/level';
 
 const topic = (id: string, slug: string, name: string, category: TopicDto['category']) => ({
   id,
@@ -42,6 +44,7 @@ const handWords: WordDto[] = [
     cefrLevel: 'B1',
     topic: ref(meetings),
     exampleEs: null,
+    levelState: 'available',
     isMine: false,
     progress: progress(2, '2026-12-12'),
   },
@@ -54,6 +57,7 @@ const handWords: WordDto[] = [
     cefrLevel: 'A2',
     topic: ref(meetings),
     exampleEs: null,
+    levelState: 'available',
     isMine: false,
     progress: progress(5, '2027-01-09'),
   },
@@ -66,6 +70,7 @@ const handWords: WordDto[] = [
     cefrLevel: 'B2',
     topic: ref(meetings),
     exampleEs: null,
+    levelState: 'available',
     isMine: false,
     progress: null,
   },
@@ -78,6 +83,7 @@ const handWords: WordDto[] = [
     cefrLevel: 'A2',
     topic: ref(dailyRoutine),
     exampleEs: null,
+    levelState: 'available',
     isMine: false,
     progress: progress(1, '2026-12-15'),
   },
@@ -90,6 +96,7 @@ const handWords: WordDto[] = [
     cefrLevel: 'B1',
     topic: ref(travel),
     exampleEs: null,
+    levelState: 'available',
     isMine: false,
     progress: progress(2, '2026-12-10'),
   },
@@ -102,6 +109,7 @@ const handWords: WordDto[] = [
     cefrLevel: 'B1',
     topic: ref(dailyRoutine),
     exampleEs: null,
+    levelState: 'available',
     isMine: false,
     progress: null,
   },
@@ -119,6 +127,7 @@ const fillerWords: WordDto[] = Array.from({ length: 20 }, (_, index) => {
     cefrLevel: 'B1',
     topic: ref(dailyRoutine),
     exampleEs: null,
+    levelState: 'available',
     isMine: false,
     progress: null,
   };
@@ -138,24 +147,49 @@ export const fixtureTopics: TopicDto[] = [dailyRoutine, travel, meetings].map((t
   startedWords: fixtureWords.filter((word) => word.topic.id === t.id && word.progress).length,
 }));
 
+const LEVEL_ORDER: CefrLevel[] = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'];
+
+/** Estado de una palabra frente al nivel de inglés del usuario; las propias siempre están disponibles. */
+export function wordLevelState(word: WordDto, userLevel: CefrLevel): LevelState {
+  if (word.isMine) return 'available';
+  const gap = LEVEL_ORDER.indexOf(word.cefrLevel) - LEVEL_ORDER.indexOf(userLevel);
+  return gap <= 0 ? 'available' : gap === 1 ? 'challenge' : 'locked';
+}
+
+const matchesScope = (word: WordDto, scope: string | null, userLevel: CefrLevel) => {
+  const state = wordLevelState(word, userLevel);
+  if (scope === 'mine') return state === 'available';
+  // En pausa: empezadas 2 o más niveles por encima (las del nivel siguiente siguen en repaso); las
+  // propias nunca se pausan.
+  if (scope === 'paused') return state === 'locked' && word.progress !== null;
+  return true;
+};
+
 const BOX_FILTERS: BoxFilter[] = ['new', '1', '2', '3', '4', '5'];
 
 const matchesBox = (word: WordDto, box: string | null) =>
   !box || (box === 'new' ? word.progress === null : word.progress?.box === Number(box));
 
 /**
- * Imitación de `GET /words` sobre las palabras y temas dados: filtra por `topicId`, `cefrLevel`,
- * y `box` (`1`–`5` o `new`), y pagina. También sirve para `GET /my-words` (sin tema).
+ * Imitación de `GET /words` sobre las palabras y temas dados: filtra por `scope` (`mine`, `all` o
+ * `paused`; sin él, todas, como el back), `topicId`, `cefrLevel` y `box` (`1`–`5` o `new`), añade
+ * `levelState` según `userLevel` y pagina. También sirve para `GET /my-words` (sin tema).
+ *
+ * `userLevel` es B2 por defecto: todas las palabras de prueba (A2–B2) quedan "hasta mi nivel".
+ * Con A2, las B1 son reto (postpone y luggage, empezadas, siguen en repaso) y las B2 están
+ * bloqueadas. Con A1, las B1 empezadas quedan en pausa.
  */
 export function createWordsResolver(
   getWords: () => WordDto[] = () => fixtureWords,
   getTopics: () => TopicDto[] = () => fixtureTopics,
+  { userLevel = 'B2' }: { userLevel?: CefrLevel } = {},
 ) {
   return ({ request }: { request: Request }) => {
     const params = new URL(request.url).searchParams;
     const topicId = params.get('topicId');
     const cefrLevel = params.get('cefrLevel');
     const box = params.get('box');
+    const scope = params.get('scope');
     const page = Number(params.get('page') ?? 1);
     const pageSize = Number(params.get('pageSize') ?? 20);
 
@@ -180,10 +214,13 @@ export function createWordsResolver(
       (word) =>
         (!topicId || word.topic.id === topicId) &&
         (!cefrLevel || word.cefrLevel === cefrLevel) &&
-        matchesBox(word, box),
+        matchesBox(word, box) &&
+        matchesScope(word, scope, userLevel),
     );
     const body: WordsPageDto = {
-      items: filtered.slice((page - 1) * pageSize, page * pageSize),
+      items: filtered
+        .slice((page - 1) * pageSize, page * pageSize)
+        .map((word) => ({ ...word, levelState: wordLevelState(word, userLevel) })),
       total: filtered.length,
       page,
       pageSize,

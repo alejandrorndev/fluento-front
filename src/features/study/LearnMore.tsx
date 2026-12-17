@@ -1,6 +1,7 @@
 import { useId } from 'react';
 import { ButtonLink } from '@/shared/ui/ButtonLink';
-import { StudyErrorCode } from './api';
+import { nothingToStudyReason } from './api';
+import { ExtraLimitNotice, LevelExhaustedNotice } from './NothingToStudyNotices';
 import { useStartSession } from './queries';
 import { StudyLauncher } from './StudyLauncher';
 
@@ -43,19 +44,23 @@ export function AllWordsLearned({ showVocabularyLink = false }: AllWordsLearnedP
 type LearnMoreProps = {
   /** Del panel; sin dato (cargando o con error) se ofrece igual y decide el back. */
   unseenWords?: number;
+  /** Nivel de inglés actual: si se agotó, se ofrece la sesión reto del siguiente. */
+  currentLevel?: string;
 };
 
 /**
- * Estado "al día": invita a una sesión extra con el selector de tema. Si no quedan palabras
- * nunca vistas (lo dice el panel o el back con `NOTHING_TO_STUDY` sin tema), lo celebra.
+ * Estado "al día": invita a una sesión extra con el selector de tema. Si el back la rechaza sin
+ * tema (`NOTHING_TO_STUDY`), lo dice según el motivo: extra de hoy ya hecha, nivel agotado o, si
+ * no quedan palabras nunca vistas (también lo puede decir el panel), lo celebra.
  */
-export function LearnMore({ unseenWords }: LearnMoreProps) {
+export function LearnMore({ unseenWords, currentLevel }: LearnMoreProps) {
   const start = useStartSession();
   const headingId = useId();
-  const nothingLeft =
-    start.error?.code === StudyErrorCode.NothingToStudy && start.variables?.topicId === undefined;
+  const reason = start.variables?.topicId === undefined ? nothingToStudyReason(start.error) : null;
 
-  if (unseenWords === 0 || nothingLeft) return <AllWordsLearned />;
+  if (reason === 'extra-limit') return <ExtraLimitNotice />;
+  if (reason === 'level-exhausted') return <LevelExhaustedNotice currentLevel={currentLevel} />;
+  if (unseenWords === 0 || reason !== null) return <AllWordsLearned />;
   return (
     <section
       aria-labelledby={headingId}

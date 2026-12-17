@@ -1,6 +1,8 @@
 import type { ReactNode } from 'react';
+import { Link } from 'react-router';
 import { LEVEL_WELCOME_ID } from '@/features/profile/levels';
 import { LearnMore } from '@/features/study/LearnMore';
+import { LevelExhaustedNotice } from '@/features/study/NothingToStudyNotices';
 import { useStartSession } from '@/features/study/queries';
 import { StudyLauncher } from '@/features/study/StudyLauncher';
 import { formatCalendarDate } from '@/shared/lib/dates';
@@ -12,16 +14,25 @@ import type { DashboardTodayDto } from './api';
 type TodayCardProps = {
   today: DashboardTodayDto;
   studiedToday: boolean;
-  /** Sin nivel elegido no se puede estudiar: la bienvenida de arriba lo pide primero. */
+  /**
+   * Sin nivel elegido se avisa y se enlaza a la bienvenida de arriba, pero no se bloquea: se
+   * estudia con el nivel actual (A1 por defecto).
+   */
   levelChosen: boolean;
+  /** Nivel de inglés actual: la sesión reto es del siguiente. */
+  cefrLevel?: string;
 };
 
 /**
  * Lo que toca hoy: retomar, estudiar (con selector de tema) o, al día, la fecha del próximo repaso
- * y la invitación a una sesión extra.
+ * y la invitación a una sesión extra. Si ya vio todas las palabras de su nivel de inglés, lo avisa
+ * (con la sesión reto); si tiene palabras en pausa, enlaza a ellas. Sin nivel elegido, además,
+ * invita a elegirlo sin impedir estudiar.
  */
-export function TodayCard({ today, studiedToday, levelChosen }: TodayCardProps) {
+export function TodayCard({ today, studiedToday, levelChosen, cefrLevel }: TodayCardProps) {
   const pending = today.dueReviews + today.newWordsAvailable;
+  const levelExhausted = !today.openSessionId && today.levelExhausted === true;
+  const pausedWords = today.pausedWords ?? 0;
 
   return (
     <Card className="@container relative flex flex-col gap-4 overflow-hidden border-primary/40 pt-7 sm:pt-8">
@@ -34,29 +45,36 @@ export function TodayCard({ today, studiedToday, levelChosen }: TodayCardProps) 
           </p>
         )}
       </div>
-      {!levelChosen ? (
-        <ChooseLevelFirst />
-      ) : today.openSessionId ? (
+      {!levelChosen && <ChooseLevelNotice cefrLevel={cefrLevel ?? 'A1'} />}
+      {today.openSessionId ? (
         <OpenSession sessionId={today.openSessionId} />
       ) : pending > 0 ? (
         <ReadyToStudy dueReviews={today.dueReviews} newWords={today.newWordsAvailable} />
       ) : (
-        <UpToDate nextReviewOn={today.nextReviewOn} unseenWords={today.unseenWords} />
+        <UpToDate
+          nextReviewOn={today.nextReviewOn}
+          unseenWords={today.unseenWords}
+          cefrLevel={cefrLevel}
+          levelExhausted={levelExhausted}
+        />
       )}
+      {levelExhausted && pending > 0 && <LevelExhaustedNotice currentLevel={cefrLevel} />}
+      {pausedWords > 0 && <PausedWordsLink count={pausedWords} />}
     </Card>
   );
 }
 
-function ChooseLevelFirst() {
+/** Aviso sin bloqueo: aún no eligió su nivel de inglés; enlaza a la bienvenida de arriba. */
+function ChooseLevelNotice({ cefrLevel }: { cefrLevel: string }) {
   return (
-    <div className="flex flex-col items-center gap-3 text-center @lg:flex-row @lg:text-left">
-      <span aria-hidden="true" className="text-5xl">
-        🔒
+    <div className="flex flex-col items-center gap-3 rounded-2xl bg-primary/10 px-4 py-3 text-center @lg:flex-row @lg:text-left">
+      <span aria-hidden="true" className="text-3xl">
+        🧭
       </span>
       <div className="flex flex-1 flex-col gap-1">
-        <p className="text-xl font-bold">Primero elige tu nivel</p>
-        <p className="text-muted">
-          Así te mostramos las palabras que te tocan. Elígelo arriba y empieza a estudiar.
+        <p className="font-bold">Aún no elegiste tu nivel de inglés</p>
+        <p className="text-sm text-muted">
+          {`Mientras tanto estudias en ${cefrLevel}. Elígelo arriba para ver las palabras que te tocan.`}
         </p>
       </div>
       <a href={`#${LEVEL_WELCOME_ID}`} className={buttonClasses('secondary', 'w-full @lg:w-auto')}>
@@ -124,12 +142,30 @@ function ReadyToStudy({ dueReviews, newWords }: { dueReviews: number; newWords: 
   );
 }
 
+/** "3 palabras en pausa": enlace a Mi vocabulario filtrado por las palabras en pausa. */
+function PausedWordsLink({ count }: { count: number }) {
+  return (
+    <Link
+      to="/vocabulary?scope=paused"
+      className="self-center rounded-xl px-2 py-1 text-sm font-bold text-muted underline-offset-4 hover:text-foreground hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+    >
+      <span aria-hidden="true">⏸️ </span>
+      {count} {count === 1 ? 'palabra en pausa' : 'palabras en pausa'}
+    </Link>
+  );
+}
+
 function UpToDate({
   nextReviewOn,
   unseenWords,
+  cefrLevel,
+  levelExhausted,
 }: {
   nextReviewOn: string | null;
   unseenWords: number;
+  cefrLevel?: string;
+  /** Sin palabras nuevas de su nivel: en lugar de la sesión extra, el aviso con la sesión reto. */
+  levelExhausted: boolean;
 }) {
   return (
     <div className="flex flex-col items-center gap-3 text-center">
@@ -152,7 +188,11 @@ function UpToDate({
           'Por hoy no te quedan palabras nuevas. Vuelve mañana: te esperan otras.'
         )}
       </p>
-      <LearnMore unseenWords={unseenWords} />
+      {levelExhausted ? (
+        <LevelExhaustedNotice currentLevel={cefrLevel} />
+      ) : (
+        <LearnMore unseenWords={unseenWords} currentLevel={cefrLevel} />
+      )}
       <ButtonLink to="/vocabulary" variant="secondary">
         Mi vocabulario
       </ButtonLink>

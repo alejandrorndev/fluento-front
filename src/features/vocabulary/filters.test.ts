@@ -1,12 +1,20 @@
 import { filtersToParams, parseFilters } from './filters';
 
 const parse = (search: string) => parseFilters(new URLSearchParams(search));
-const defaults = { topic: null, level: null, box: null, mine: false, page: 1 };
+const defaults = {
+  topic: null,
+  scope: 'mine' as const,
+  level: null,
+  box: null,
+  mine: false,
+  page: 1,
+};
 
 describe('filtros de "Mi vocabulario"', () => {
   it('lee tema, nivel, estado, "Mis palabras" y página de la URL', () => {
     expect(parse('?topic=meetings&level=B1&box=2&page=3')).toEqual({
       topic: 'meetings',
+      scope: 'mine',
       level: 'B1',
       box: '2',
       mine: false,
@@ -37,7 +45,34 @@ describe('filtros de "Mi vocabulario"', () => {
   it('escribe solo los valores distintos de los por defecto', () => {
     expect(filtersToParams(defaults).toString()).toBe('');
     expect(
-      filtersToParams({ topic: 'travel', level: 'A2', box: '5', mine: true, page: 2 }).toString(),
-    ).toBe('topic=travel&level=A2&box=5&mine=true&page=2');
+      filtersToParams({
+        topic: 'travel',
+        scope: 'all',
+        level: 'A2',
+        box: '5',
+        mine: true,
+        page: 2,
+      }).toString(),
+    ).toBe('topic=travel&scope=all&level=A2&box=5&mine=true&page=2');
+  });
+
+  it('el alcance es "hasta mi nivel" por defecto y lee "todos" y "en pausa"', () => {
+    expect(parse('').scope).toBe('mine');
+    expect(parse('?scope=all')).toEqual({ ...defaults, scope: 'all' });
+    expect(parse('?scope=paused&level=B2')).toEqual({ ...defaults, scope: 'paused', level: 'B2' });
+    expect(parse('?scope=mine').scope).toBe('mine');
+  });
+
+  it('un alcance inválido vuelve a "hasta mi nivel"', () => {
+    expect(parse('?scope=ALL')).toEqual(defaults);
+    expect(parse('?scope=otro')).toEqual(defaults);
+    expect(parse('?scope=')).toEqual(defaults);
+  });
+
+  it('no escribe el alcance en la URL cuando es "hasta mi nivel"', () => {
+    expect(filtersToParams({ ...defaults, scope: 'mine', level: 'B1' }).toString()).toBe(
+      'level=B1',
+    );
+    expect(filtersToParams({ ...defaults, scope: 'paused' }).toString()).toBe('scope=paused');
   });
 });

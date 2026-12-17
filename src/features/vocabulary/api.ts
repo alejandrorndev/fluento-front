@@ -7,12 +7,15 @@ type Schemas = components['schemas'];
 
 export type TopicDto = Schemas['TopicDto'];
 export type TopicCategory = TopicDto['category'];
+/** Palabra con su estado frente al nivel de inglés del usuario (`levelState`). */
 export type WordDto = Schemas['WordDto'];
 export type WordProgressDto = Schemas['WordProgressDto'];
-export type CefrLevel = WordDto['cefrLevel'];
+export type CefrLevel = Schemas['WordDto']['cefrLevel'];
 export type PartOfSpeech = WordDto['partOfSpeech'];
 export type WordsPageDto = Schemas['WordPageDto'];
 export type WordsQuery = NonNullable<paths['/api/v1/words']['get']['parameters']['query']>;
+/** Alcance de `GET /words`: hasta mi nivel de inglés, todas o las empezadas que quedaron en pausa. */
+export type WordScope = NonNullable<WordsQuery['scope']>;
 /** `GET /my-words`: los mismos filtros que `/words`, salvo el tema. */
 export type MyWordsQuery = NonNullable<paths['/api/v1/my-words']['get']['parameters']['query']>;
 /** Filtro por caja: `1`–`5`, o `new` para las palabras sin empezar. */

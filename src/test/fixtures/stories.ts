@@ -1,4 +1,5 @@
 import { http, HttpResponse } from 'msw';
+import { unlockLevelFor } from '@/shared/level';
 import type { AchievementDto } from '@/features/achievements/api';
 import type {
   StoryAnswerResultDto,
@@ -197,6 +198,10 @@ type StoriesApiOptions = {
   newAchievements?: AchievementDto[];
   /** Racha que avanza con la primera respuesta (corte 5.1): `progress.streakExtended` y el bono diario. */
   streakOnFirstAnswer?: { currentStreak: number; dailyBonus: number };
+  /** Historias por encima del nivel de inglés (`locked`): empezarlas da 403 `CONTENT_LEVEL_LOCKED`. */
+  lockedSlugs?: string[];
+  /** Responder 403 `CONTENT_LEVEL_LOCKED` al empezar aunque el detalle diga otra cosa. */
+  lockOnStart?: boolean;
 };
 
 export const STORY_RUN_ID = 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee';
@@ -221,6 +226,8 @@ export function createStoriesApi({
   answeredElsewhere = false,
   newAchievements = [],
   streakOnFirstAnswer,
+  lockedSlugs = [],
+  lockOnStart = false,
 }: StoriesApiOptions = {}) {
   const serverRuns = new Map(runs.map((run) => [run.id, { ...run }]));
   const foundEndings = new Map(Object.entries(found).map(([slug, ids]) => [slug, [...ids]]));
@@ -240,6 +247,11 @@ export function createStoriesApi({
       summaryEs: `Resumen de ${title}.`,
       cover,
       recommended: cefrLevel === 'A2',
+      levelState: lockedSlugs.includes(slug)
+        ? 'locked'
+        : cefrLevel === 'B1'
+          ? 'challenge'
+          : 'available',
       endingsFound: foundEndings.get(slug)?.length ?? 0,
       endingsTotal,
       activeRunId:
@@ -291,6 +303,19 @@ export function createStoriesApi({
       const slug = String(params.slug);
       if (!catalog.some(([item]) => item === slug)) {
         return error(404, 'STORY_NOT_FOUND', 'No existe la historia.');
+      }
+      const target = summaries().find((item) => item.slug === slug);
+      if (lockOnStart || target?.levelState === 'locked') {
+        return HttpResponse.json(
+          {
+            statusCode: 403,
+            code: 'CONTENT_LEVEL_LOCKED',
+            message: 'Este contenido está por encima de tu nivel de inglés.',
+            // Como el back: el nivel del usuario con el que se abre como reto (el anterior).
+            details: { requiredLevel: unlockLevelFor(target?.cefrLevel ?? 'B2') ?? 'A1' },
+          },
+          { status: 403 },
+        );
       }
       created += 1;
       for (const run of serverRuns.values()) {
