@@ -2,6 +2,11 @@ import type { components } from './schema';
 
 type ErrorResponse = components['schemas']['ErrorResponseDto'];
 export type ApiErrorDetail = components['schemas']['ErrorDetailDto'];
+/**
+ * `details` de un error del back: arreglo de errores por campo (validación) u objeto con datos del
+ * error (p. ej. `{ requiredLevel }`, `{ reason }`, `{ canStartAt }`).
+ */
+export type ApiErrorDetails = NonNullable<ErrorResponse['details']>;
 
 /** Código para los fallos en los que no hubo respuesta del servidor. */
 export const NETWORK_ERROR = 'NETWORK_ERROR';
@@ -10,11 +15,11 @@ export const NETWORK_ERROR = 'NETWORK_ERROR';
 export class ApiError extends Error {
   readonly statusCode: number;
   readonly code: string;
-  readonly details?: ApiErrorDetail[];
+  readonly details?: ApiErrorDetails;
   /** Con un 429: segundos que pide esperar el header `Retry-After`, si vino. */
   retryAfterSeconds?: number | null;
 
-  constructor(statusCode: number, code: string, message: string, details?: ApiErrorDetail[]) {
+  constructor(statusCode: number, code: string, message: string, details?: ApiErrorDetails) {
     super(message);
     this.name = 'ApiError';
     this.statusCode = statusCode;
@@ -25,6 +30,33 @@ export class ApiError extends Error {
   get isNetworkError(): boolean {
     return this.code === NETWORK_ERROR;
   }
+}
+
+/** Errores por campo de un error de validación (`details` como arreglo); `[]` si no los trae. */
+export function validationDetails(error: unknown): ApiErrorDetail[] {
+  if (!(error instanceof ApiError)) return [];
+  return Array.isArray(error.details) ? error.details : [];
+}
+
+/**
+ * Valor `key` de los `details` de un error cuando vienen como objeto, si pasa `guard`; si no
+ * (otro error, sin detalles, detalles de validación o valor de otro tipo), `null`.
+ */
+export function errorDetail<T>(
+  error: unknown,
+  key: string,
+  guard: (value: unknown) => value is T,
+): T | null {
+  if (!(error instanceof ApiError)) return null;
+  const { details } = error;
+  if (typeof details !== 'object' || details === null || Array.isArray(details)) return null;
+  const value = details[key];
+  return guard(value) ? value : null;
+}
+
+/** Guarda para `errorDetail`: el valor es una cadena. */
+export function isString(value: unknown): value is string {
+  return typeof value === 'string';
 }
 
 /** Respuestas de un servidor que no está disponible todavía (arrancando, o la pasarela lo cortó). */

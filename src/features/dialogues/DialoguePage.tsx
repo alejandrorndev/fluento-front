@@ -1,11 +1,13 @@
 import { useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router';
 import { AnswerErrorAlert } from '@/features/study/parts';
+import { contentLockedLevel, isContentLevelLocked, unlockLevelFor } from '@/shared/level';
 import { levelColorClasses } from '@/features/vocabulary/labels';
 import { Button } from '@/shared/ui/Button';
 import { ButtonLink } from '@/shared/ui/ButtonLink';
 import { Card } from '@/shared/ui/Card';
 import { ErrorState } from '@/shared/ui/ErrorState';
+import { LevelLockedCard, LevelStateBadge } from '@/shared/ui/LevelStateBadge';
 import { Skeleton } from '@/shared/ui/Skeleton';
 import { DialogueErrorCode, type DialogueDetailDto, type DialogueRunDto } from './api';
 import { CharacterAvatar } from './ChatBubbles';
@@ -71,16 +73,31 @@ function DialogueScreen({ slug }: { slug: string }) {
     ((run.error !== null && runNotFoundCodes.includes(run.error.code)) ||
       (run.data !== undefined && run.data.dialogueSlug !== slug));
 
+  const continueTo =
+    data.activeRunId && data.activeRunId !== runId ? `?run=${data.activeRunId}` : null;
+  const startLocked = isContentLevelLocked(start.error);
+
   let body;
-  if (runId === null || runIsMissing) {
+  if (
+    (runId === null || runIsMissing) &&
+    (startLocked || (data.levelState === 'locked' && !continueTo))
+  ) {
+    // Por encima del nivel de inglés: sin partida que continuar, no se puede empezar.
+    body = (
+      <LevelLockedCard
+        level={contentLockedLevel(start.error) ?? unlockLevelFor(data.cefrLevel)}
+        backTo="/dialogues"
+        backLabel="Más diálogos"
+      />
+    );
+  } else if (runId === null || runIsMissing) {
     body = (
       <DialogueIntro
         dialogue={data}
         starting={start.isPending}
         onStart={begin}
-        continueTo={
-          data.activeRunId && data.activeRunId !== runId ? `?run=${data.activeRunId}` : null
-        }
+        continueTo={continueTo}
+        canRestart={data.levelState !== 'locked'}
         notice={runIsMissing ? 'No encontramos esa partida. Empieza una nueva.' : null}
       />
     );
@@ -107,7 +124,7 @@ function DialogueScreen({ slug }: { slug: string }) {
   return (
     <section className="flex flex-col gap-6">
       <DialogueHeader dialogue={data} />
-      {start.error && <AnswerErrorAlert error={start.error} onRetry={begin} />}
+      {start.error && !startLocked && <AnswerErrorAlert error={start.error} onRetry={begin} />}
       {body}
     </section>
   );
@@ -157,6 +174,11 @@ function DialogueHeader({ dialogue }: { dialogue: DialogueDetailDto }) {
             Recomendado
           </span>
         )}
+        <LevelStateBadge
+          state={dialogue.levelState}
+          level={dialogue.cefrLevel}
+          className="tracking-normal normal-case"
+        />
       </p>
       <h1 className="text-3xl font-extrabold break-words text-primary">{dialogue.title}</h1>
     </header>
@@ -169,10 +191,19 @@ type DialogueIntroProps = {
   onStart: () => void;
   /** Partida en curso (`?run=<id>`) para "Continuar"; con ella, "Empezar" pasa a "Empezar de nuevo". */
   continueTo: string | null;
+  /** `false` si está bloqueado por nivel de inglés: solo se puede continuar la partida en curso. */
+  canRestart: boolean;
   notice: string | null;
 };
 
-function DialogueIntro({ dialogue, starting, onStart, continueTo, notice }: DialogueIntroProps) {
+function DialogueIntro({
+  dialogue,
+  starting,
+  onStart,
+  continueTo,
+  canRestart,
+  notice,
+}: DialogueIntroProps) {
   const { character } = dialogue;
   return (
     <>
@@ -231,9 +262,11 @@ function DialogueIntro({ dialogue, starting, onStart, continueTo, notice }: Dial
               <ButtonLink to={continueTo} className="text-lg">
                 Continuar <span aria-hidden="true">→</span>
               </ButtonLink>
-              <Button variant="secondary" onClick={onStart} disabled={starting}>
-                {starting ? 'Preparando…' : 'Empezar de nuevo'}
-              </Button>
+              {canRestart && (
+                <Button variant="secondary" onClick={onStart} disabled={starting}>
+                  {starting ? 'Preparando…' : 'Empezar de nuevo'}
+                </Button>
+              )}
             </div>
           ) : (
             <Button onClick={onStart} disabled={starting} className="w-full text-lg sm:w-auto">

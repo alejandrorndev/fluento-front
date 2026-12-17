@@ -1,3 +1,4 @@
+import { ApiError, errorDetail } from '@/shared/api/api-error';
 import { apiClient, request } from '@/shared/api/client';
 import type { components } from '@/shared/api/schema';
 
@@ -24,8 +25,41 @@ export type ExerciseResultDto = Schemas['ExerciseResultDto'];
 export type AnswerResultDto = Schemas['AnswerResultDto'];
 export type CompleteSessionDto = Schemas['CompleteSessionResponseDto'];
 export type CreateStudySessionBody = Schemas['CreateStudySessionDto'];
-/** `daily` (por defecto): la sesión del día. `extra`: hasta 10 palabras nuevas más, sin mirar el cupo diario. */
+/**
+ * `daily` (por defecto): la sesión del día. `extra`: hasta 10 palabras nuevas más, sin mirar el cupo
+ * diario. `challenge`: sesión reto con 5 palabras del nivel de inglés siguiente, fuera del cupo.
+ */
 export type StudySessionMode = NonNullable<CreateStudySessionBody['mode']>;
+/** Cuerpo de `POST /study-sessions`. */
+export type StartStudySessionBody = CreateStudySessionBody;
+
+/**
+ * Motivo de un `NOTHING_TO_STUDY` (`details.reason`). `challenge-limit`: ya practicó hoy las 5
+ * palabras reto del día.
+ */
+export type NothingToStudyReason =
+  'up-to-date' | 'level-exhausted' | 'extra-limit' | 'no-challenge' | 'challenge-limit';
+
+const NOTHING_TO_STUDY_REASONS: readonly NothingToStudyReason[] = [
+  'up-to-date',
+  'level-exhausted',
+  'extra-limit',
+  'no-challenge',
+  'challenge-limit',
+];
+
+/**
+ * Motivo de un error `NOTHING_TO_STUDY` (`details.reason`), o `null` si el error es otro.
+ * Un back sin motivo (o con uno desconocido) cuenta como `up-to-date`, el caso de siempre.
+ */
+export function nothingToStudyReason(error: unknown): NothingToStudyReason | null {
+  if (!(error instanceof ApiError) || error.code !== 'NOTHING_TO_STUDY') return null;
+  return errorDetail(error, 'reason', isNothingToStudyReason) ?? 'up-to-date';
+}
+
+function isNothingToStudyReason(value: unknown): value is NothingToStudyReason {
+  return NOTHING_TO_STUDY_REASONS.some((known) => known === value);
+}
 
 /** Códigos de error de la sesión de estudio que la interfaz trata aparte (spec 5.3). */
 export const StudyErrorCode = {
@@ -44,10 +78,10 @@ export const StudyErrorCode = {
 export function startStudySession({
   topicId,
   mode,
-}: CreateStudySessionBody = {}): Promise<StudySessionDto> {
-  const body: CreateStudySessionBody = {};
+}: StartStudySessionBody = {}): Promise<StudySessionDto> {
+  const body: StartStudySessionBody = {};
   if (topicId) body.topicId = topicId;
-  if (mode === 'extra') body.mode = mode;
+  if (mode === 'extra' || mode === 'challenge') body.mode = mode;
   return request(() => apiClient.POST('/api/v1/study-sessions', { body }));
 }
 

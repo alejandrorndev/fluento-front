@@ -1,4 +1,4 @@
-import type { ApiError } from '@/shared/api/api-error';
+import { type ApiError, validationDetails } from '@/shared/api/api-error';
 import {
   MyWordsErrorCode,
   type CefrLevel,
@@ -152,9 +152,10 @@ export function errorsFromApi(error: ApiError): {
   if (error.code === MyWordsErrorCode.AlreadyExists) {
     return { fieldErrors: { term: 'Ya tienes esta palabra en tu lista.' }, formError: null };
   }
-  if (error.code === MyWordsErrorCode.ValidationError && error.details?.length) {
+  const details = validationDetails(error);
+  if (error.code === MyWordsErrorCode.ValidationError && details.length) {
     const fieldErrors: MyWordFieldErrors = {};
-    for (const { field } of error.details) {
+    for (const { field } of details) {
       if (isField(field)) fieldErrors[field] = serverFieldMessages[field];
     }
     if (hasErrors(fieldErrors)) return { fieldErrors, formError: null };

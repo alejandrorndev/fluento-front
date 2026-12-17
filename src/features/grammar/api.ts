@@ -1,14 +1,20 @@
 import { apiClient, request } from '@/shared/api/client';
 import type { components } from '@/shared/api/schema';
+import { CONTENT_LEVEL_LOCKED } from '@/shared/level';
 
 /* Único punto de acceso a `/grammar`. */
 
 type Schemas = components['schemas'];
 
+/**
+ * `levelState`: estado frente al nivel de inglés del usuario. `review`: lección de un nivel
+ * inferior (repaso opcional, siempre abierta).
+ */
 export type GrammarLessonSummaryDto = Schemas['GrammarLessonSummaryDto'];
 export type GrammarLessonStatus = GrammarLessonSummaryDto['status'];
 export type GrammarTableDto = Schemas['GrammarTableDto'];
 export type GrammarExampleDto = Schemas['GrammarExampleDto'];
+/** Una lección bloqueada por nivel se puede ver: 200 con `levelState: 'locked'`. */
 export type GrammarLessonDto = Schemas['GrammarLessonDto'];
 export type GrammarTokenDto = Schemas['GrammarTokenDto'];
 export type GrammarChoiceExerciseDto = Schemas['GrammarChoiceExerciseDto'];
@@ -24,6 +30,8 @@ export type DashboardGrammarDto = Schemas['DashboardGrammarDto'];
 /** Códigos de error de Gramática que la interfaz trata aparte. */
 export const GrammarErrorCode = {
   LessonLocked: 'GRAMMAR_LESSON_LOCKED',
+  /** 403 por nivel de inglés: trae `details.requiredLevel`. */
+  ContentLevelLocked: CONTENT_LEVEL_LOCKED,
   LessonNotFound: 'GRAMMAR_LESSON_NOT_FOUND',
   AttemptSubmitted: 'GRAMMAR_ATTEMPT_SUBMITTED',
   AttemptNotFound: 'GRAMMAR_ATTEMPT_NOT_FOUND',

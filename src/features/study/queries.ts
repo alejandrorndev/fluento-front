@@ -13,7 +13,7 @@ import {
   submitAnswer,
   type AnswerResultDto,
   type CompleteSessionDto,
-  type CreateStudySessionBody,
+  type StartStudySessionBody,
   type StudySessionDto,
 } from './api';
 import { applyAnswerResult, applySummary } from './session-state';
@@ -45,8 +45,11 @@ export function useStudySession(id: string) {
 /** Estado de navegación hacia la sesión: se pidió un tema, pero se retomó una sesión abierta de otro. */
 export type StudySessionLocationState = { resumedOtherTopic?: boolean } | null;
 
-/** Tema de las palabras nuevas y modo (`extra` para seguir aprendiendo tras la meta del día). */
-export type StartSessionVariables = CreateStudySessionBody;
+/**
+ * Tema de las palabras nuevas y modo (`extra` para seguir aprendiendo tras la meta del día,
+ * `challenge` para la sesión reto del nivel siguiente).
+ */
+export type StartSessionVariables = StartStudySessionBody;
 
 /**
  * Empieza (o retoma) una sesión y navega a ella. Si había una abierta, el back la devuelve e

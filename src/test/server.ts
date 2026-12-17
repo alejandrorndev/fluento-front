@@ -28,6 +28,10 @@ export const handlers = [
   http.get(apiUrl('/dashboard'), dashboardResolver()),
   http.get(apiUrl('/survival'), survivalStatusResolver()),
   http.get(apiUrl('/achievements'), achievementsResolver()),
+  // Sin examen de nivel a medias ni resultado previo (el Inicio y Ajustes lo consultan).
+  http.get(apiUrl('/placement/status'), () =>
+    HttpResponse.json({ openAttemptId: null, lastResult: null, canStartAt: null }),
+  ),
   http.post(apiUrl('/auth/password-reset/verify'), passwordResetVerifyResolver),
 ];
 

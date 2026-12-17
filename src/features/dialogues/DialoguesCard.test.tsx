@@ -38,7 +38,7 @@ describe('tarjeta "Diálogos" del panel', () => {
   it('sin completar ninguno invita a empezar', async () => {
     renderDashboard({
       dialogues: {
-        next: { slug: 'coffee-order', title: 'Pide un café', cefrLevel: 'A1' },
+        next: { slug: 'coffee-order', title: 'Pide un café', cefrLevel: 'A1', isChallenge: false },
         completed: 0,
         total: 12,
       },

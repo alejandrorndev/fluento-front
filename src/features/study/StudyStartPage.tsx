@@ -1,16 +1,17 @@
 import { useDashboard } from '@/features/dashboard/queries';
-import { LevelWelcome } from '@/features/profile/LevelWelcome';
 import { Card } from '@/shared/ui/Card';
 import { Skeleton } from '@/shared/ui/Skeleton';
-import { StudyErrorCode } from './api';
+import { nothingToStudyReason } from './api';
+import { ChallengeLauncher } from './ChallengeLauncher';
 import { useStartSession } from './queries';
 import { StudyLauncher } from './StudyLauncher';
 import { UpToDate } from './UpToDate';
 
 /**
  * `/study`: elige tema y empieza una sesión nueva, o retoma la que estaba abierta.
- * Sin nivel elegido pide primero el nivel (como el panel). Si el panel no carga, deja estudiar:
- * el nivel es una preferencia y el back no lo exige para empezar.
+ * Sin nivel elegido no bloquea: la bienvenida la abre `LevelGate` en un diálogo una vez por sesión
+ * del navegador y, mientras tanto, se estudia en el nivel actual (A1 por defecto). Si el panel no
+ * carga, deja estudiar igual: el back no exige el nivel para empezar.
  */
 export function StudyStartPage() {
   const dashboard = useDashboard();
@@ -23,22 +24,30 @@ export function StudyStartPage() {
           <span className="sr-only">Cargando…</span>
           <Skeleton className="h-64 w-full" />
         </div>
-      ) : dashboard.data?.user.levelChosen === false ? (
-        <LevelWelcome />
       ) : (
-        <StartStudy unseenWords={dashboard.data?.today.unseenWords} />
+        <StartStudy
+          unseenWords={dashboard.data?.today.unseenWords}
+          currentLevel={dashboard.data?.user.cefrLevel}
+        />
       )}
     </section>
   );
 }
 
-function StartStudy({ unseenWords }: { unseenWords?: number }) {
+function StartStudy({
+  unseenWords,
+  currentLevel,
+}: {
+  unseenWords?: number;
+  currentLevel?: string;
+}) {
   const start = useStartSession();
-  // Sin tema y sin nada que estudiar: al día. Con tema, el aviso va junto al selector.
-  const upToDate =
-    start.error?.code === StudyErrorCode.NothingToStudy && start.variables?.topicId === undefined;
+  // Sin tema y sin nada que estudiar: al día (según el motivo). Con tema, el aviso va junto al selector.
+  const reason = start.variables?.topicId === undefined ? nothingToStudyReason(start.error) : null;
 
-  if (upToDate) return <UpToDate unseenWords={unseenWords} />;
+  if (reason !== null) {
+    return <UpToDate unseenWords={unseenWords} reason={reason} currentLevel={currentLevel} />;
+  }
   return (
     <Card className="flex flex-col items-center gap-4 text-center">
       <span aria-hidden="true" className="text-6xl motion-safe:animate-pop">
@@ -50,6 +59,7 @@ function StartStudy({ unseenWords }: { unseenWords?: number }) {
         medias, la retomas donde ibas.
       </p>
       <StudyLauncher start={start} startLabel="Empezar sesión" />
+      <ChallengeLauncher currentLevel={currentLevel} className="border-t-2 border-border pt-4" />
     </Card>
   );
 }

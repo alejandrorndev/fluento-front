@@ -3,6 +3,7 @@ import { AchievementsCard } from '@/features/achievements/AchievementsCard';
 import { DialoguesCard } from '@/features/dialogues/DialoguesCard';
 import { GrammarCard } from '@/features/grammar/GrammarCard';
 import { LevelBadge } from '@/features/profile/LevelBadge';
+import { ContinuePlacementCard } from '@/features/placement';
 import { LevelWelcome } from '@/features/profile/LevelWelcome';
 import { PronunciationCard } from '@/features/pronunciation/PronunciationCard';
 import { SurvivalCard } from '@/features/survival/SurvivalCard';
@@ -12,6 +13,7 @@ import { Skeleton } from '@/shared/ui/Skeleton';
 import type { DashboardUserDto } from './api';
 import { GameCards } from './GameCards';
 import { GuestBanner } from './GuestBanner';
+import { EnglishLevelUpCard } from './EnglishLevelUpCard';
 import { ListeningCard } from './ListeningCard';
 import { useDashboard } from './queries';
 import { StoriesCard } from './StoriesCard';
@@ -44,7 +46,7 @@ export function DashboardPage() {
   const { user, stats, today, vocabulary, grammar } = dashboard.data;
   const { achievements } = dashboard.data;
   const { dialogues } = dashboard.data;
-  const { stories } = dashboard.data;
+  const { stories, levelUp } = dashboard.data;
   return (
     <section className="@container flex flex-col gap-6">
       <Greeting user={user} />
@@ -53,10 +55,15 @@ export function DashboardPage() {
         main={
           <>
             <GuestBanner />
+            <ContinuePlacementCard />
+            {user.levelChosen && levelUp && (
+              <EnglishLevelUpCard levelUp={levelUp} currentLevel={user.cefrLevel} />
+            )}
             <TodayCard
               today={today}
               studiedToday={stats.studiedToday}
               levelChosen={user.levelChosen}
+              cefrLevel={user.cefrLevel}
             />
             <GrammarCard grammar={grammar} />
             <DialoguesCard dialogues={dialogues} />

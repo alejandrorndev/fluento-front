@@ -1,4 +1,4 @@
-import type { ApiError } from '@/shared/api/api-error';
+import { type ApiError, validationDetails } from '@/shared/api/api-error';
 import { AccountErrorCode } from './profile-api-types';
 
 export const WRONG_PASSWORD_MESSAGE = 'La contraseña actual no es correcta.';
@@ -40,7 +40,7 @@ export function accountFormErrors<F extends string>(
       return { fieldErrors, formError: NOT_REGISTERED_MESSAGE };
     case AccountErrorCode.Validation: {
       const loose: string[] = [];
-      for (const detail of error.details ?? []) {
+      for (const detail of validationDetails(error)) {
         const field = fields.known.find((known) => known === detail.field);
         const message = detail.messages.join(' ');
         if (field) fieldErrors[field] = message;

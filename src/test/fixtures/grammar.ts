@@ -1,4 +1,5 @@
 import { http, HttpResponse } from 'msw';
+import { unlockLevelFor } from '@/shared/level';
 import type { AchievementDto } from '@/features/achievements/api';
 import type {
   GrammarAnswerDto,
@@ -82,8 +83,11 @@ const wordText = (id: string) =>
     .flatMap((exercise) => (exercise.type === 'choice' ? exercise.options : exercise.words))
     .find((token) => token.id === id)?.text ?? '';
 
-const errorBody = (statusCode: number, code: string, message: string) =>
-  HttpResponse.json({ statusCode, code, message }, { status: statusCode });
+const errorBody = (statusCode: number, code: string, message: string, details?: object) =>
+  HttpResponse.json({ statusCode, code, message, details }, { status: statusCode });
+
+const levelLocked = (requiredLevel: string) =>
+  errorBody(403, 'CONTENT_LEVEL_LOCKED', 'Aún no llegas a ese nivel de inglés.', { requiredLevel });
 
 /** Traducción de la frase de `g1` (`translationEs` del resultado). */
 const G1_TRANSLATION = 'Soy probador de software.';
@@ -116,7 +120,40 @@ function grade(
   };
 }
 
+type LessonLevel = Pick<GrammarLessonSummaryDto, 'levelState' | 'review'>;
+
+/** Usuario de nivel de inglés A2: las A1 son repaso, las A2 suyas y las B1 reto. */
+export const A2_LEVELS: Record<string, LessonLevel> = {
+  'verb-to-be': { levelState: 'available', review: true },
+  articles: { levelState: 'available', review: true },
+  'present-simple': { levelState: 'available', review: true },
+  'prepositions-time-place': { levelState: 'available', review: true },
+  modals: { levelState: 'challenge', review: false },
+  'present-perfect': { levelState: 'challenge', review: false },
+  'conditionals-0-1': { levelState: 'challenge', review: false },
+  'passive-voice': { levelState: 'challenge', review: false },
+};
+
+/**
+ * Usuario de nivel de inglés A1: las A2 son reto y las B1 quedan bloqueadas por nivel; se
+ * desbloquean (como reto) al llegar a A2, que es el `requiredLevel` del 403.
+ */
+export const A1_LEVELS: Record<string, LessonLevel> = {
+  'present-continuous': { levelState: 'challenge', review: false },
+  'past-simple': { levelState: 'challenge', review: false },
+  'comparatives-superlatives': { levelState: 'challenge', review: false },
+  'future-will-going-to': { levelState: 'challenge', review: false },
+  modals: { levelState: 'locked', review: false },
+  'present-perfect': { levelState: 'locked', review: false },
+  'conditionals-0-1': { levelState: 'locked', review: false },
+  'passive-voice': { levelState: 'locked', review: false },
+};
+
 type GrammarApiOptions = {
+  /** Estado por nivel de inglés de cada lección (por defecto todas `available`, sin repaso). */
+  levels?: Record<string, LessonLevel>;
+  /** `POST .../attempts` responde 403 `CONTENT_LEVEL_LOCKED` (el nivel bajó tras abrir la lección). */
+  startLevelLocked?: boolean;
   /** Lecciones ya aprobadas al empezar. */
   passed?: number;
   /** El cierre responde 409 `GRAMMAR_ATTEMPT_SUBMITTED` (el intento ya se terminó en otra pestaña). */
@@ -142,6 +179,8 @@ export function createGrammarApi({
   studiedToday = true,
   translation = G1_TRANSLATION,
   extraChoices = 0,
+  levels = {},
+  startLevelLocked = false,
 }: GrammarApiOptions = {}) {
   const exercises = [...baseExercises, ...extraPool.slice(0, extraChoices)];
   const gradeAnswer = (answer: GrammarAnswerDto) => grade(answer, translation);
@@ -210,6 +249,8 @@ export function createGrammarApi({
       bestScore: best.get(slug) ?? (index < passedCount ? 10 : null),
       total: index === 0 ? 2 : 10,
       openAttemptId: index === 0 ? openAttemptId() : null,
+      levelState: levels[slug]?.levelState ?? 'available',
+      review: levels[slug]?.review ?? false,
     }));
 
   const detail = (summary: GrammarLessonSummaryDto): GrammarLessonDto => ({
@@ -232,10 +273,20 @@ export function createGrammarApi({
     http.get(apiUrl('/grammar/lessons/:slug'), ({ params }) => {
       const summary = summaries().find((lesson) => lesson.slug === params.slug);
       if (!summary) return errorBody(404, 'GRAMMAR_LESSON_NOT_FOUND', 'No existe.');
-      if (summary.status === 'locked') return errorBody(403, 'GRAMMAR_LESSON_LOCKED', 'Bloqueada.');
+      // Como el back: bloqueada por nivel se puede ver (200 con `levelState: 'locked'`); el 403
+      // `CONTENT_LEVEL_LOCKED` solo llega al crear un intento.
+      if (summary.levelState !== 'locked' && summary.status === 'locked') {
+        return errorBody(403, 'GRAMMAR_LESSON_LOCKED', 'Bloqueada.');
+      }
       return HttpResponse.json(detail(summary));
     }),
-    http.post(apiUrl('/grammar/lessons/:slug/attempts'), () => {
+    http.post(apiUrl('/grammar/lessons/:slug/attempts'), ({ params }) => {
+      if (startLevelLocked) return levelLocked('B1');
+      const target = summaries().find((lesson) => lesson.slug === params.slug);
+      // Como el back: el nivel del usuario con el que se abre como reto (el anterior).
+      if (target?.levelState === 'locked') {
+        return levelLocked(unlockLevelFor(target.cefrLevel) ?? 'A1');
+      }
       // Con uno abierto, el back devuelve ese (200) con lo ya respondido.
       if (attempt?.status === 'open') return HttpResponse.json(toDto(attempt), { status: 200 });
       started += 1;

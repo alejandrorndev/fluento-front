@@ -5,12 +5,17 @@ import { ErrorState } from '@/shared/ui/ErrorState';
 import { Skeleton } from '@/shared/ui/Skeleton';
 import type { WordDto, WordsQuery } from './api';
 import { DeleteMyWordDialog } from './DeleteMyWordDialog';
-import { PAGE_SIZE, useVocabularyFilters } from './filters';
+import { DEFAULT_SCOPE, PAGE_SIZE, useVocabularyFilters } from './filters';
 import { MyWordDialog } from './MyWordDialog';
 import { Pagination } from './Pagination';
 import { useTopics, useWords } from './queries';
 import { TopicPicker } from './TopicPicker';
-import { BoxFilterChips, LevelFilter, MineFilterChips } from './VocabularyFilters';
+import {
+  BoxFilterChips,
+  LevelFilter,
+  MineFilterChips,
+  ScopeFilterChips,
+} from './VocabularyFilters';
 import { WordCard } from './WordCard';
 
 /**
@@ -24,7 +29,7 @@ function wordCount(total: number): string {
 }
 
 export function VocabularyPage() {
-  const { filters, setTopic, setLevel, setBox, setMine, setPage, clearFilters } =
+  const { filters, setTopic, setScope, setLevel, setBox, setMine, setPage, clearFilters } =
     useVocabularyFilters();
   const topics = useTopics();
   const headingRef = useRef<HTMLHeadingElement>(null);
@@ -39,6 +44,7 @@ export function VocabularyPage() {
 
   const query: WordsQuery = {
     topicId: selectedTopic?.id,
+    scope: filters.scope,
     cefrLevel: filters.level ?? undefined,
     box: filters.box ?? undefined,
     page: filters.page,
@@ -56,9 +62,13 @@ export function VocabularyPage() {
   const retry = () => void (error === topics.error ? topics.refetch() : words.refetch());
 
   const total = unknownTopic ? 0 : words.data?.total;
-  const activeFilters = [filters.topic, filters.level, filters.box, filters.mine].filter(
-    Boolean,
-  ).length;
+  const activeFilters = [
+    filters.topic,
+    filters.scope !== DEFAULT_SCOPE,
+    filters.level,
+    filters.box,
+    filters.mine,
+  ].filter(Boolean).length;
   const filtered = activeFilters > 0;
   // Solo "Mis palabras" y sin ninguna: se invita a agregar la primera.
   const noWordsOfMine = filters.mine && !filters.level && !filters.box && total === 0;
@@ -111,6 +121,7 @@ export function VocabularyPage() {
         />
         <div className="flex flex-wrap gap-x-8 gap-y-4 border-t-2 border-border pt-4">
           <MineFilterChips mine={filters.mine} onChange={setMine} />
+          <ScopeFilterChips selected={filters.scope} onSelect={setScope} />
           <LevelFilter selected={filters.level} onSelect={setLevel} />
           <BoxFilterChips selected={filters.box} onSelect={setBox} />
         </div>
@@ -270,7 +281,7 @@ function EmptyState({ onClear }: { onClear: () => void }) {
         🔍
       </span>
       <p className="text-lg font-bold">No hay palabras con estos filtros</p>
-      <p className="text-muted">Prueba con otro tema, nivel, estado u origen.</p>
+      <p className="text-muted">Prueba con otro tema, alcance, nivel, estado u origen.</p>
       <Button onClick={onClear}>Limpiar filtros</Button>
     </Card>
   );

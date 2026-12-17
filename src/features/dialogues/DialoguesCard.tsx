@@ -5,6 +5,8 @@ import type { DashboardDialoguesDto } from './api';
 /** Tarjeta del panel: el siguiente diálogo recomendado y cuántos van completados. */
 export function DialoguesCard({ dialogues }: { dialogues: DashboardDialoguesDto }) {
   const { next, completed, total } = dialogues;
+  /** Diálogo del nivel de inglés siguiente. */
+  const isChallenge = next?.isChallenge === true;
   const percent = total > 0 ? Math.round((completed / total) * 100) : 0;
 
   return (
@@ -38,6 +40,14 @@ export function DialoguesCard({ dialogues }: { dialogues: DashboardDialoguesDto 
             <div className="flex min-w-0 flex-1 flex-col gap-0.5">
               <p className="text-sm font-extrabold tracking-wide text-muted uppercase">
                 {completed === 0 ? 'Empieza por' : 'Siguiente'} · {next.cefrLevel}
+                {isChallenge && (
+                  <>
+                    {' · '}
+                    <span className="text-foreground">
+                      <span aria-hidden="true">🔥 </span>Reto
+                    </span>
+                  </>
+                )}
               </p>
               <p className="text-xl font-bold break-words">{next.title}</p>
             </div>

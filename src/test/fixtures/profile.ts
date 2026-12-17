@@ -28,6 +28,8 @@ export function createProfileApi(
         name: 'Estudiante',
         cefrLevel,
         levelChosen: true,
+        levelSource: 'manual',
+        levelChosenAt: new Date().toISOString(),
         kind: 'registered',
         email: 'estudiante@example.com',
         hasRecoveryCode: false,
@@ -37,4 +39,14 @@ export function createProfileApi(
   ];
 
   return { handlers, requests };
+}
+
+/** `POST /me/level-up/dismiss` (204); `calls` cuenta las veces que se llamó. */
+export function createDismissLevelUpApi() {
+  const state = { calls: 0 };
+  const handler = http.post(apiUrl('/me/level-up/dismiss'), () => {
+    state.calls += 1;
+    return new HttpResponse(null, { status: 204 });
+  });
+  return { handler, state };
 }

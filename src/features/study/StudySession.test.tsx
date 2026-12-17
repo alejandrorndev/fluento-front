@@ -3,7 +3,13 @@ import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { dashboardQueryKey } from '@/features/dashboard/queries';
 import { statsQueryKey } from '@/features/gamification/queries';
-import { createStudyApi, EXTRA_SESSION_ID, SESSION_ID } from '@/test/fixtures/study';
+import { dashboardResolver } from '@/test/fixtures/dashboard';
+import {
+  CHALLENGE_SESSION_ID,
+  createStudyApi,
+  EXTRA_SESSION_ID,
+  SESSION_ID,
+} from '@/test/fixtures/study';
 import { fixtureTopics } from '@/test/fixtures/vocabulary';
 import { renderWithProviders } from '@/test/render';
 import { apiUrl, server } from '@/test/server';
@@ -739,5 +745,143 @@ describe('pista tras varios fallos', () => {
       expect(texts).toHaveLength(2);
       expect(texts).not.toContain(correctText[exercise.exerciseId]);
     }
+  });
+});
+
+describe('fase 7: sesión reto y motivos de NOTHING_TO_STUDY', () => {
+  const challengeButton = () =>
+    screen.findByRole('button', { name: 'Sesión reto (5 palabras de B2)' });
+
+  /** Sesión del día ya completada en el "servidor": el siguiente inicio no tiene nada. */
+  function setupDone(options: Parameters<typeof createStudyApi>[1] = {}) {
+    const api = createStudyApi({}, { openSessionTopicId: null, ...options });
+    server.use(...api.handlers);
+    api.answerInOrder([true, true, true]);
+    api.complete();
+    return api;
+  }
+
+  it('en /study ofrece la sesión reto del nivel siguiente y la pide con mode: "challenge"', async () => {
+    const { api } = setupApi();
+    const user = userEvent.setup();
+    const { router } = renderAt('/study');
+
+    expect(
+      await screen.findByText(
+        'Palabras del siguiente nivel de inglés (B2). No cuentan en tu cupo de hoy.',
+      ),
+    ).toBeInTheDocument();
+    await user.click(await challengeButton());
+
+    expect(await screen.findByRole('region', { name: 'Palabra nueva' })).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe(`/study/${CHALLENGE_SESSION_ID}`);
+    expect(api.startRequests).toEqual([{ mode: 'challenge' }]);
+  });
+
+  it('sin palabras de reto (no-challenge) lo dice con un mensaje amable', async () => {
+    setupApi({ challengeWords: false });
+    const user = userEvent.setup();
+    renderAt('/study');
+
+    await user.click(await challengeButton());
+
+    expect(await screen.findByRole('status')).toHaveTextContent(
+      'No hay más palabras de reto por ahora.',
+    );
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('challenge-limit: ya practicó las palabras reto de hoy y lo invita a volver mañana', async () => {
+    setupApi({ challengeDone: true });
+    const user = userEvent.setup();
+    renderAt('/study');
+
+    await user.click(await challengeButton());
+
+    expect(await screen.findByRole('status')).toHaveTextContent(
+      'Ya practicaste las palabras reto de hoy. Vuelve mañana.',
+    );
+    expect(screen.queryByRole('button', { name: /Sesión reto/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('en B2 no hay nivel siguiente: no ofrece la sesión reto', async () => {
+    setupApi();
+    server.use(http.get(apiUrl('/dashboard'), dashboardResolver({ user: { cefrLevel: 'B2' } })));
+    renderAt('/study');
+
+    expect(await screen.findByRole('button', { name: 'Empezar sesión' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Sesión reto/ })).not.toBeInTheDocument();
+  });
+
+  it('up-to-date: "¡Estás al día!" con la sesión extra y la sesión reto', async () => {
+    setupDone();
+    const user = userEvent.setup();
+    renderAt('/study');
+
+    await user.click(await screen.findByRole('button', { name: 'Empezar sesión' }));
+
+    expect(await screen.findByRole('heading', { name: '¡Estás al día!' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Aprender 10 palabras más' })).toBeInTheDocument();
+    expect(await challengeButton()).toBeInTheDocument();
+  });
+
+  it('level-exhausted: avisa que vio todas las palabras de su nivel y ofrece el reto', async () => {
+    const api = setupDone({ levelExhausted: true });
+    const user = userEvent.setup();
+    renderAt('/study');
+
+    await user.click(await screen.findByRole('button', { name: 'Empezar sesión' }));
+
+    expect(
+      await screen.findByText(
+        'Ya viste todas las palabras de tu nivel de inglés: repasa para consolidar, prueba una sesión reto o sube de nivel.',
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Aprender 10 palabras más' }),
+    ).not.toBeInTheDocument();
+    await user.click(await challengeButton());
+    expect(await screen.findByRole('region', { name: 'Palabra nueva' })).toBeInTheDocument();
+    expect(api.startRequests).toEqual([{}, { mode: 'challenge' }]);
+  });
+
+  it('extra-limit: "Ya hiciste tu extra de hoy; vuelve mañana"', async () => {
+    setupDone({ extraDone: true });
+    const user = userEvent.setup();
+    renderAt('/study');
+
+    await user.click(await screen.findByRole('button', { name: 'Empezar sesión' }));
+    const region = await screen.findByRole('region', {
+      name: '¿Quieres seguir? Aprende 10 palabras más',
+    });
+    await user.click(within(region).getByRole('button', { name: 'Aprender 10 palabras más' }));
+
+    expect(
+      await screen.findByText('Ya hiciste tu extra de hoy; vuelve mañana.'),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Aprender 10 palabras más' }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('un NOTHING_TO_STUDY sin motivo (back anterior) cuenta como up-to-date', async () => {
+    server.use(
+      http.post(apiUrl('/study-sessions'), () =>
+        HttpResponse.json(
+          { statusCode: 409, code: 'NOTHING_TO_STUDY', message: 'Ya estás al día.' },
+          { status: 409 },
+        ),
+      ),
+    );
+    const user = userEvent.setup();
+    renderAt('/study');
+
+    await user.click(await screen.findByRole('button', { name: 'Empezar sesión' }));
+
+    expect(await screen.findByRole('heading', { name: '¡Estás al día!' })).toBeInTheDocument();
+    expect(
+      screen.getByText('No tienes repasos pendientes ni palabras nuevas por hoy.'),
+    ).toBeInTheDocument();
   });
 });

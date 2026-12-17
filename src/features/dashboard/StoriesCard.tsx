@@ -5,6 +5,8 @@ import type { DashboardStoriesDto } from '@/features/stories/api';
 /** Tarjeta del panel: finales descubiertos entre todas las historias y la siguiente para leer. */
 export function StoriesCard({ stories }: { stories: DashboardStoriesDto }) {
   const { next, endingsFound, endingsTotal } = stories;
+  /** Historia del nivel de inglés siguiente. */
+  const isChallenge = next?.isChallenge === true;
   const percent = endingsTotal > 0 ? Math.round((endingsFound / endingsTotal) * 100) : 0;
 
   return (
@@ -38,6 +40,14 @@ export function StoriesCard({ stories }: { stories: DashboardStoriesDto }) {
             <div className="flex min-w-0 flex-1 flex-col gap-0.5">
               <p className="text-sm font-extrabold tracking-wide text-muted uppercase">
                 {endingsFound === 0 ? 'Empieza por' : 'Siguiente'}
+                {isChallenge && (
+                  <>
+                    {' · '}
+                    <span className="text-foreground">
+                      <span aria-hidden="true">🔥 </span>Reto
+                    </span>
+                  </>
+                )}
               </p>
               <p className="text-xl font-bold break-words">{next.title}</p>
             </div>

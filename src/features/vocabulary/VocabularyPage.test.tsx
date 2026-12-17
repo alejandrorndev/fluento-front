@@ -1,7 +1,12 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
-import { fixtureTopics, wordsResolver } from '@/test/fixtures/vocabulary';
+import {
+  createWordsResolver,
+  fixtureTopics,
+  fixtureWords,
+  wordsResolver,
+} from '@/test/fixtures/vocabulary';
 import { renderWithProviders } from '@/test/render';
 import { apiUrl, server } from '@/test/server';
 import { freezeToday } from '@/test/today';
@@ -18,12 +23,12 @@ const renderPage = (route = '/vocabulary') =>
   });
 
 /** Registra los parámetros de cada petición a `/words` y responde con los datos de prueba. */
-function spyOnWords() {
+function spyOnWords(resolver = wordsResolver) {
   const requests: Record<string, string>[] = [];
   server.use(
     http.get(wordsUrl, (info) => {
       requests.push(Object.fromEntries(new URL(info.request.url).searchParams));
-      return wordsResolver(info);
+      return resolver(info);
     }),
   );
   return requests;
@@ -89,18 +94,24 @@ describe('VocabularyPage', () => {
     const { router } = renderPage();
 
     await screen.findByRole('article', { name: 'postpone' });
-    expect(requests.at(-1)).toEqual({ page: '1', pageSize: '20' });
+    expect(requests.at(-1)).toEqual({ scope: 'mine', page: '1', pageSize: '20' });
 
     await user.click(within(topicGroup()).getByRole('button', { name: /^Reuniones/ }));
     expect(router.state.location.search).toBe('?topic=meetings');
     expect(await screen.findByText('3 palabras')).toBeInTheDocument();
-    expect(requests.at(-1)).toEqual({ topicId: meetingsId, page: '1', pageSize: '20' });
+    expect(requests.at(-1)).toEqual({
+      topicId: meetingsId,
+      scope: 'mine',
+      page: '1',
+      pageSize: '20',
+    });
 
     await user.click(within(levelGroup()).getByRole('button', { name: 'B1' }));
     expect(router.state.location.search).toBe('?topic=meetings&level=B1');
     expect(await screen.findByText('1 palabra')).toBeInTheDocument();
     expect(requests.at(-1)).toEqual({
       topicId: meetingsId,
+      scope: 'mine',
       cefrLevel: 'B1',
       page: '1',
       pageSize: '20',
@@ -114,7 +125,7 @@ describe('VocabularyPage', () => {
     await user.click(within(topicGroup()).getByRole('button', { name: /^Todos/ }));
     expect(router.state.location.search).toBe('?level=B1');
     expect(await screen.findByText('23 palabras')).toBeInTheDocument();
-    expect(requests.at(-1)).toEqual({ cefrLevel: 'B1', page: '1', pageSize: '20' });
+    expect(requests.at(-1)).toEqual({ scope: 'mine', cefrLevel: 'B1', page: '1', pageSize: '20' });
   });
 
   it('el filtro de nivel ofrece A1, A2, B1 y B2, y A1 filtra por cefrLevel=A1', async () => {
@@ -133,7 +144,12 @@ describe('VocabularyPage', () => {
       'true',
     );
     await waitFor(() =>
-      expect(requests.at(-1)).toEqual({ cefrLevel: 'A1', page: '1', pageSize: '20' }),
+      expect(requests.at(-1)).toEqual({
+        scope: 'mine',
+        cefrLevel: 'A1',
+        page: '1',
+        pageSize: '20',
+      }),
     );
   });
 
@@ -143,7 +159,9 @@ describe('VocabularyPage', () => {
 
     expect(await screen.findByRole('article', { name: 'postpone' })).toBeInTheDocument();
     expect(screen.getAllByRole('article')).toHaveLength(1);
-    expect(requests).toEqual([{ topicId: meetingsId, cefrLevel: 'B1', page: '1', pageSize: '20' }]);
+    expect(requests).toEqual([
+      { topicId: meetingsId, scope: 'mine', cefrLevel: 'B1', page: '1', pageSize: '20' },
+    ]);
     expect(within(topicGroup()).getByRole('button', { name: /^Reuniones/ })).toHaveAttribute(
       'aria-pressed',
       'true',
@@ -187,7 +205,7 @@ describe('VocabularyPage', () => {
 
     expect(router.state.location.search).toBe('?page=2');
     expect(await within(pagination).findByText('Página 2 de 2')).toBeInTheDocument();
-    expect(requests.at(-1)).toEqual({ page: '2', pageSize: '20' });
+    expect(requests.at(-1)).toEqual({ scope: 'mine', page: '2', pageSize: '20' });
     expect(screen.getAllByRole('article')).toHaveLength(6);
     expect(within(pagination).getByRole('button', { name: 'Siguiente' })).toBeDisabled();
     expect(within(pagination).getByRole('button', { name: 'Anterior' })).toBeEnabled();
@@ -269,7 +287,7 @@ describe('VocabularyPage', () => {
     await user.click(within(boxGroup).getByRole('button', { name: 'Caja 2' }));
     expect(router.state.location.search).toBe('?box=2');
     expect(await screen.findByText('2 palabras')).toBeInTheDocument();
-    expect(requests.at(-1)).toEqual({ box: '2', page: '1', pageSize: '20' });
+    expect(requests.at(-1)).toEqual({ scope: 'mine', box: '2', page: '1', pageSize: '20' });
     expect(screen.getAllByRole('article').map((a) => a.getAttribute('aria-labelledby'))).toEqual([
       'word-w-luggage',
       'word-w-postpone',
@@ -292,7 +310,9 @@ describe('VocabularyPage', () => {
 
     expect(await screen.findByRole('article', { name: 'briefly' })).toBeInTheDocument();
     expect(screen.getAllByRole('article')).toHaveLength(1);
-    expect(requests).toEqual([{ topicId: meetingsId, box: 'new', page: '1', pageSize: '20' }]);
+    expect(requests).toEqual([
+      { topicId: meetingsId, scope: 'mine', box: 'new', page: '1', pageSize: '20' },
+    ]);
     expect(
       within(screen.getByRole('group', { name: 'Estado' })).getByRole('button', {
         name: 'Nuevas',
@@ -335,6 +355,111 @@ describe('VocabularyPage', () => {
       expect(within(luggage).getByText(/^Caja 2/)).toBeInTheDocument();
       expect(within(luggage).getByText(/Toca repasarla hoy/)).toBeInTheDocument();
       expect(within(luggage).queryByText(/Próximo repaso/)).not.toBeInTheDocument();
+    });
+  });
+
+  describe('alcance según el nivel de inglés', () => {
+    // Usuario A2: las B1 son reto (postpone y luggage, empezadas, siguen en repaso) y las B2,
+    // bloqueadas. Usuario A1: las B1 empezadas están 2 niveles por encima y quedan en pausa.
+    const a2Resolver = createWordsResolver(undefined, undefined, { userLevel: 'A2' });
+    const a1Resolver = createWordsResolver(undefined, undefined, { userLevel: 'A1' });
+    const scopeGroup = () => screen.getByRole('group', { name: 'Alcance' });
+
+    it('por defecto pide "hasta mi nivel" sin escribirlo en la URL', async () => {
+      const requests = spyOnWords(a2Resolver);
+      const { router } = renderPage();
+
+      expect(await screen.findByText('2 palabras')).toBeInTheDocument();
+      expect(router.state.location.search).toBe('');
+      expect(requests).toEqual([{ scope: 'mine', page: '1', pageSize: '20' }]);
+      expect(within(scopeGroup()).getByRole('button', { name: 'Hasta mi nivel' })).toHaveAttribute(
+        'aria-pressed',
+        'true',
+      );
+      expect(screen.getAllByRole('article').map((a) => a.getAttribute('aria-labelledby'))).toEqual([
+        'word-w-agenda',
+        'word-w-wake-up',
+      ]);
+    });
+
+    it('"Todos" pide scope=all y se combina con el nivel exacto', async () => {
+      const requests = spyOnWords(a2Resolver);
+      const user = userEvent.setup();
+      const { router } = renderPage();
+      await screen.findByText('2 palabras');
+
+      await user.click(within(scopeGroup()).getByRole('button', { name: 'Todos' }));
+      expect(router.state.location.search).toBe('?scope=all');
+      expect(await screen.findByText('26 palabras')).toBeInTheDocument();
+      expect(requests.at(-1)).toEqual({ scope: 'all', page: '1', pageSize: '20' });
+
+      await user.click(within(levelGroup()).getByRole('button', { name: 'B2' }));
+      expect(router.state.location.search).toBe('?scope=all&level=B2');
+      expect(await screen.findByText('1 palabra')).toBeInTheDocument();
+      expect(requests.at(-1)).toEqual({
+        scope: 'all',
+        cefrLevel: 'B2',
+        page: '1',
+        pageSize: '20',
+      });
+    });
+
+    it('"En pausa" pide scope=paused y explica qué son', async () => {
+      const requests = spyOnWords(a1Resolver);
+      const user = userEvent.setup();
+      const { router } = renderPage();
+      await waitFor(() => expect(requests).toHaveLength(1));
+      expect(screen.queryByText(/Palabras empezadas de 2 o más niveles/)).not.toBeInTheDocument();
+
+      await user.click(within(scopeGroup()).getByRole('button', { name: 'En pausa' }));
+      expect(router.state.location.search).toBe('?scope=paused');
+      expect(
+        screen.getByText(
+          'Palabras empezadas de 2 o más niveles por encima de tu nivel de inglés: vuelven al subir de nivel.',
+        ),
+      ).toBeInTheDocument();
+      expect(scopeGroup()).toHaveAccessibleDescription(
+        'Palabras empezadas de 2 o más niveles por encima de tu nivel de inglés: vuelven al subir de nivel.',
+      );
+      expect(await screen.findByRole('article', { name: 'postpone' })).toBeInTheDocument();
+      expect(requests.at(-1)).toEqual({ scope: 'paused', page: '1', pageSize: '20' });
+      expect(screen.getAllByRole('article')).toHaveLength(2);
+      expect(wordCard('luggage')).toBeInTheDocument();
+    });
+
+    it('un alcance inválido en la URL usa "hasta mi nivel"', async () => {
+      const requests = spyOnWords(a2Resolver);
+      renderPage('/vocabulary?scope=otro');
+
+      expect(await screen.findByText('2 palabras')).toBeInTheDocument();
+      expect(requests).toEqual([{ scope: 'mine', page: '1', pageSize: '20' }]);
+    });
+
+    it('la tarjeta muestra "Reto" en el nivel siguiente y el candado más arriba', async () => {
+      spyOnWords(a2Resolver);
+      renderPage('/vocabulary?scope=all&topic=meetings');
+      await screen.findByRole('article', { name: 'postpone' });
+
+      expect(within(wordCard('postpone')).getByText('Reto')).toBeInTheDocument();
+      // Palabra B2: se abre (como reto) al llegar a B1.
+      expect(
+        within(wordCard('briefly')).getByText('Se desbloquea al llegar a B1'),
+      ).toBeInTheDocument();
+      const agenda = within(wordCard('agenda'));
+      expect(agenda.queryByText('Reto')).not.toBeInTheDocument();
+      expect(agenda.queryByText(/Se desbloquea/)).not.toBeInTheDocument();
+    });
+
+    it('las palabras de prueba sin estado no muestran insignia', async () => {
+      server.use(
+        http.get(wordsUrl, () =>
+          HttpResponse.json({ items: [fixtureWords[0]], total: 1, page: 1, pageSize: 20 }),
+        ),
+      );
+      renderPage();
+      const card = await screen.findByRole('article');
+      expect(within(card).queryByText('Reto')).not.toBeInTheDocument();
+      expect(within(card).queryByText(/Se desbloquea/)).not.toBeInTheDocument();
     });
   });
 });

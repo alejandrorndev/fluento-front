@@ -2,10 +2,12 @@ import { useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { AnswerErrorAlert } from '@/features/study/parts';
 import { levelColorClasses } from '@/features/vocabulary/labels';
+import { contentLockedLevel, isContentLevelLocked, unlockLevelFor } from '@/shared/level';
 import { Button } from '@/shared/ui/Button';
 import { ButtonLink } from '@/shared/ui/ButtonLink';
 import { Card } from '@/shared/ui/Card';
 import { ErrorState } from '@/shared/ui/ErrorState';
+import { LevelLockedCard } from '@/shared/ui/LevelStateBadge';
 import { useSound } from '@/shared/sound';
 import { Skeleton } from '@/shared/ui/Skeleton';
 import {
@@ -61,6 +63,9 @@ function GrammarLesson({ slug }: { slug: string }) {
   if (mode.kind === 'lesson') {
     if (lesson.isPending || isRetrying) return <LessonSkeleton />;
     if (lesson.error) {
+      if (isContentLevelLocked(lesson.error)) {
+        return <LevelLocked level={contentLockedLevel(lesson.error)} />;
+      }
       if (lesson.error.code === GrammarErrorCode.LessonLocked) return <LessonLocked />;
       if (
         lesson.error.code === GrammarErrorCode.LessonNotFound ||
@@ -121,6 +126,19 @@ function GrammarLesson({ slug }: { slug: string }) {
   };
 
   const data = lesson.data;
+  // 403 por nivel de inglés al empezar: la lección quedó por encima del nivel (p. ej. lo bajó).
+  if (mode.kind === 'lesson' && isContentLevelLocked(start.error)) {
+    return (
+      <LevelLocked
+        level={contentLockedLevel(start.error) ?? (data ? unlockLevelFor(data.cefrLevel) : null)}
+      />
+    );
+  }
+  // Bloqueada por nivel de inglés: el detalle llega (200) con `levelState: 'locked'`. Sin intento
+  // abierto, candado; con uno abierto, se deja continuar (el 403 solo llega al crear uno nuevo).
+  if (mode.kind === 'lesson' && data?.levelState === 'locked' && !data.openAttemptId) {
+    return <LevelLocked level={unlockLevelFor(data.cefrLevel)} />;
+  }
   const startError = start.error?.code === GrammarErrorCode.LessonLocked ? null : start.error;
   const resumeError =
     resume.error?.code === GrammarErrorCode.AttemptNotFound ? null : (resume.error ?? null);
@@ -246,6 +264,14 @@ function LessonLocked() {
       <ButtonLink to="/grammar">Ver lecciones</ButtonLink>
     </Card>
   );
+}
+
+/**
+ * Lección de un nivel de inglés por encima del usuario (`levelState: 'locked'` en el detalle o 403
+ * `CONTENT_LEVEL_LOCKED` al empezar).
+ */
+function LevelLocked({ level }: { level: string | null }) {
+  return <LevelLockedCard level={level} backTo="/grammar" backLabel="Ver lecciones" titleAs="h1" />;
 }
 
 function LessonNotFound() {

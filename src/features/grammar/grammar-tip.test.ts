@@ -8,6 +8,8 @@ const lesson = (overrides: Partial<GrammarLessonDto>): GrammarLessonDto => ({
   cefrLevel: 'A1',
   summaryEs: 'Resumen.',
   status: 'available',
+  levelState: 'available',
+  review: false,
   bestScore: null,
   total: 10,
   openAttemptId: null,

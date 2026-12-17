@@ -1,6 +1,6 @@
 import { Chip, ChipGroupLabel, ChipRow } from '@/shared/ui/Chip';
-import type { BoxFilter } from './api';
-import { BOX_OPTIONS, LEVEL_OPTIONS, type LevelOption } from './filters';
+import type { BoxFilter, WordScope } from './api';
+import { BOX_OPTIONS, LEVEL_OPTIONS, SCOPE_OPTIONS, type LevelOption } from './filters';
 import { boxFilterLabel } from './labels';
 
 type LevelFilterProps = {
@@ -80,6 +80,48 @@ export function MineFilterChips({ mine, onChange }: MineFilterProps) {
           <span aria-hidden="true">✍️</span> Mis palabras
         </Chip>
       </ChipRow>
+    </div>
+  );
+}
+
+const scopeLabels: Record<WordScope, string> = {
+  mine: 'Hasta mi nivel',
+  all: 'Todos',
+  paused: 'En pausa',
+};
+
+type ScopeFilterProps = {
+  selected: WordScope;
+  onSelect: (scope: WordScope) => void;
+};
+
+/**
+ * "Alcance" según el nivel de inglés: hasta mi nivel (por defecto), todos o en pausa. Se combina
+ * con el filtro de nivel exacto.
+ */
+export function ScopeFilterChips({ selected, onSelect }: ScopeFilterProps) {
+  return (
+    <div
+      role="group"
+      aria-labelledby="scope-filter-label"
+      aria-describedby={selected === 'paused' ? 'scope-filter-paused-help' : undefined}
+      className="flex max-w-full min-w-0 flex-col gap-2"
+    >
+      <ChipGroupLabel id="scope-filter-label">Alcance</ChipGroupLabel>
+      <ChipRow>
+        {SCOPE_OPTIONS.map((scope) => (
+          <Chip key={scope} active={selected === scope} onClick={() => onSelect(scope)}>
+            {scope === 'paused' && <span aria-hidden="true">⏸️ </span>}
+            {scopeLabels[scope]}
+          </Chip>
+        ))}
+      </ChipRow>
+      {selected === 'paused' && (
+        <p id="scope-filter-paused-help" className="max-w-prose text-sm font-semibold text-muted">
+          Palabras empezadas de 2 o más niveles por encima de tu nivel de inglés: vuelven al subir
+          de nivel.
+        </p>
+      )}
     </div>
   );
 }
