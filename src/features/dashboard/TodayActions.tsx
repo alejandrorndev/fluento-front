@@ -6,7 +6,6 @@ import { LevelExhaustedNotice } from '@/features/study/NothingToStudyNotices';
 import { useStartSession } from '@/features/study/queries';
 import { StudyLauncher } from '@/features/study/StudyLauncher';
 import { formatCalendarDate } from '@/shared/lib/dates';
-import { buttonClasses } from '@/shared/ui/button-classes';
 import { ButtonLink } from '@/shared/ui/ButtonLink';
 import type { DashboardTodayDto } from './api';
 import { getTodayState, primaryLabel, quickSummary } from './today-plan';
@@ -70,19 +69,24 @@ export function TodayActions({
 /** Aviso sin bloqueo: aún no eligió su nivel de inglés; enlaza a la bienvenida de arriba. */
 function ChooseLevelNotice({ cefrLevel }: { cefrLevel: string }) {
   return (
-    <div className="flex flex-col items-center gap-3 rounded-2xl bg-primary/10 px-4 py-3 text-center @lg:flex-row @lg:text-left">
-      <span aria-hidden="true" className="text-3xl">
+    <div className="flex items-start gap-3 rounded-2xl bg-primary/10 px-4 py-2.5">
+      <span aria-hidden="true" className="pt-1 text-2xl leading-none">
         🧭
       </span>
-      <div className="flex flex-1 flex-col gap-1">
-        <p className="font-bold">Aún no elegiste tu nivel de inglés</p>
+      <div className="flex min-w-0 flex-1 flex-col">
+        <div className="flex flex-wrap items-center justify-between gap-x-3">
+          <p className="font-bold">Aún no elegiste tu nivel de inglés</p>
+          <a
+            href={`#${LEVEL_WELCOME_ID}`}
+            className="-mx-2 inline-flex min-h-11 items-center rounded-xl px-2 text-sm font-extrabold text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+          >
+            Elegir nivel
+          </a>
+        </div>
         <p className="text-sm text-muted">
-          {`Mientras tanto estudias en ${cefrLevel}. Elígelo arriba para ver las palabras que te tocan.`}
+          {`Mientras tanto estudias en ${cefrLevel}. Elígelo arriba.`}
         </p>
       </div>
-      <a href={`#${LEVEL_WELCOME_ID}`} className={buttonClasses('secondary', 'w-full @lg:w-auto')}>
-        Elegir nivel
-      </a>
     </div>
   );
 }

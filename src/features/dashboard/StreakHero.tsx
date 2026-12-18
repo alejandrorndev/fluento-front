@@ -62,8 +62,8 @@ export function StreakHero({
       aria-labelledby="streak-hero-title"
       className={cellClasses(
         'hero',
-        // Si la fila del bento es más alta que el contenido, el espacio se reparte entre los bloques.
-        `@container flex flex-col gap-5 @4xl/inicio:justify-between short:gap-3 short:p-4 ${className}`,
+        // Alto natural en cualquier estado: el bento no la estira.
+        `@container flex flex-col gap-5 short:gap-3 short:p-4 ${className}`,
       )}
     >
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
@@ -234,14 +234,17 @@ const GOAL_LOOKS: Record<DailyGoalId, GoalLook> = {
   },
 };
 
-/** "Metas de hoy · 1 de 3": una fila por meta con su ícono y una barra gruesa. Sin "+N". */
+/**
+ * "Metas de hoy · 1 de 3": una fila compacta por meta (ícono, título, cuenta y una barra fina), sin
+ * "+N". El mismo formato en todos los estados para que la celda no cambie de alto.
+ */
 function DailyGoals({ goals }: { goals: DashboardDailyGoalsDto }) {
   return (
     <section aria-labelledby="daily-goals-title" className="flex flex-col gap-2.5">
-      <h3 id="daily-goals-title" className="text-lg font-extrabold">
+      <h3 id="daily-goals-title" className="font-extrabold">
         Metas de hoy · {goals.completedCount} de {goals.total}
       </h3>
-      <ul className="flex flex-col gap-2.5">
+      <ul className="flex flex-col gap-3">
         {goals.items.map((goal) => (
           <GoalRow key={goal.id} goal={goal} />
         ))}
@@ -284,29 +287,25 @@ function GoalRow({ goal }: { goal: DashboardDailyGoalDto }) {
   // `completed` manda: la sesión puede traer todo respondido (done = target) sin estar terminada.
   const unfinished = !goal.completed && goal.done >= goal.target && goal.target > 0;
   return (
-    <li
-      className={`flex items-center gap-3.5 rounded-2xl border-2 px-3.5 py-3 ${goal.completed ? 'border-success/50 bg-success/10' : 'border-border'}`}
-    >
+    <li className="flex items-center gap-3">
       <span
         aria-hidden="true"
-        className={`flex size-10 flex-none @sm:size-11 items-center justify-center rounded-xl ${look.tile}`}
+        className={`flex size-9 flex-none items-center justify-center rounded-xl ${look.tile}`}
       >
-        <Icon width={22} height={22} />
+        <Icon width={20} height={20} />
       </span>
-      <div className="flex min-w-0 flex-1 flex-col gap-2">
+      <div className="flex min-w-0 flex-1 flex-col gap-1.5">
         <div className="flex items-baseline justify-between gap-2.5">
-          <p className="min-w-0 font-extrabold">
+          <p className="min-w-0 text-sm font-bold">
             <span className="@sm:hidden">{look.short(goal.target)}</span>
             <span className="hidden @sm:inline">{title}</span>
             {goal.completed && <span className="sr-only"> (cumplida)</span>}
           </p>
           <p
             aria-hidden="true"
-            className="inline-flex items-center gap-1 text-sm font-bold whitespace-nowrap text-muted"
+            className={`inline-flex items-center gap-1 text-sm font-bold whitespace-nowrap ${goal.completed ? 'text-success-strong' : 'text-muted'}`}
           >
-            {goal.completed && (
-              <CheckIcon width={16} height={16} strokeWidth={3} className="text-success-strong" />
-            )}
+            {goal.completed && <CheckIcon width={16} height={16} strokeWidth={3} />}
             {unfinished ? 'Falta terminarla' : `${goal.done} / ${goal.target}`}
           </p>
         </div>
@@ -316,7 +315,8 @@ function GoalRow({ goal }: { goal: DashboardDailyGoalDto }) {
           max={goal.target}
           valueText={`${goal.done} de ${goal.target}${unfinished ? ', falta terminarla' : ''}`}
           trackClass={look.track}
-          fillClass={look.fill}
+          fillClass={goal.completed ? 'bg-success' : look.fill}
+          className="h-2"
         />
       </div>
     </li>

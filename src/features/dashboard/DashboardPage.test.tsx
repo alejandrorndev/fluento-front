@@ -307,6 +307,10 @@ describe('panel', () => {
     expect(screen.queryByRole('region', { name: /Metas de hoy/ })).not.toBeInTheDocument();
     expect(screen.queryByRole('region', { name: 'Bonus de racha' })).not.toBeInTheDocument();
     expect(within(todayCard()).getByRole('button', { name: KEEP })).toBeInTheDocument();
+    // Sin metas ni bonus, la siguiente lección acompaña a la racha a la izquierda.
+    expect(screen.getByTestId('bento-left')).toContainElement(
+      screen.getByRole('link', { name: /· Gramática/ }),
+    );
   });
 
   it('celular primero: en el celular el botón va antes que las metas y la semana cabe en 320 px', async () => {
@@ -592,16 +596,30 @@ describe('reparto del Inicio según el día', () => {
   };
   const upToDate = { dueReviews: 0, newWordsAvailable: 0, nextReviewOn: '2026-12-12' };
   const practice = () => screen.getByRole('navigation', { name: 'Practicar' });
+  const nextLesson = () => screen.getByRole('link', { name: /· Gramática/ });
+  const bonusCard = () => screen.getByRole('region', { name: 'Bonus de racha' });
+  const left = () => screen.getByTestId('bento-left');
+  const right = () => screen.getByTestId('bento-right');
 
-  it('estado normal: barras de metas y Practicar a lo ancho debajo del bento', async () => {
+  it('estado normal: barras de metas; a la izquierda la racha y la siguiente lección', async () => {
     renderAt();
 
     await greeting();
     const card = todayCard();
     expect(within(card).getAllByRole('progressbar')).toHaveLength(3);
     expect(within(card).getByRole('button', { name: KEEP })).toBeInTheDocument();
-    expect(card).toHaveClass('@4xl/inicio:row-span-3');
-    expect(practice()).toHaveClass('@4xl/inicio:col-span-4');
+    // Escritorio: dos columnas con su alto natural (nada se estira entre filas).
+    expect(left()).toContainElement(card);
+    expect(left()).toContainElement(nextLesson());
+    expect(right()).toContainElement(bonusCard());
+    expect(right()).toContainElement(practice());
+    expect(card.className).not.toMatch(/row-span|justify-between/);
+    // Celular y tablet: las columnas no generan caja y el orden lo dan las celdas.
+    expect(left()).toHaveClass('contents', '@4xl/inicio:flex');
+    expect(card).toHaveClass('order-1', '@4xl/inicio:order-none');
+    expect(bonusCard()).toHaveClass('order-2');
+    expect(nextLesson()).toHaveClass('order-5');
+    expect(practice()).toHaveClass('order-6');
   });
 
   it('al día con metas pendientes: barras y Practicar en la columna derecha', async () => {
@@ -625,9 +643,8 @@ describe('reparto del Inicio según el día', () => {
     expect(within(card).getByRole('region', { name: 'Metas de hoy · 2 de 3' })).toBeInTheDocument();
     expect(within(card).getAllByRole('progressbar')).toHaveLength(3);
     expect(within(card).getByText(/Meta de hoy cumplida/)).toBeInTheDocument();
-    expect(card).toHaveClass('@4xl/inicio:row-span-4');
-    expect(practice()).toHaveClass('@2xl/inicio:col-span-2');
-    expect(practice()).not.toHaveClass('@4xl/inicio:col-span-4');
+    expect(left()).toContainElement(nextLesson());
+    expect(right()).toContainElement(practice());
   });
 
   it('día cumplido con bonus: una línea de celebración y la celda compacta', async () => {
@@ -660,9 +677,13 @@ describe('reparto del Inicio según el día', () => {
     expect(topics).toHaveAttribute('aria-expanded', 'false');
     await user.click(topics);
     expect(await within(card).findByRole('group', { name: 'Elige un tema' })).toBeInTheDocument();
-    // Escritorio: la celda ocupa dos filas; la siguiente lección y Practicar van a lo ancho.
-    expect(card).toHaveClass('@4xl/inicio:row-span-2');
-    expect(practice()).toHaveClass('@4xl/inicio:col-span-4');
+    // Escritorio: la racha es corta; el bonus pasa a la izquierda y la siguiente lección y
+    // Practicar, a la derecha.
+    expect(left()).toContainElement(bonusCard());
+    expect(right()).toContainElement(nextLesson());
+    expect(right()).toContainElement(practice());
+    // En el celular y en tablet el bonus sigue justo después de la racha.
+    expect(bonusCard()).toHaveClass('order-2');
   });
 
   it('día cumplido sin bonus otorgado: la línea de metas sin "conseguido"', async () => {
@@ -679,10 +700,10 @@ describe('reparto del Inicio según el día', () => {
     const goals = within(card).getByRole('region', { name: 'Metas de hoy · 3 de 3' });
     expect(goals).not.toHaveTextContent('conseguido');
     expect(within(card).queryByRole('progressbar')).not.toBeInTheDocument();
-    expect(card).toHaveClass('@4xl/inicio:row-span-2');
+    expect(left()).toContainElement(bonusCard());
   });
 
-  it('metas cumplidas con repasos pendientes: línea de metas, botón principal y reparto normal', async () => {
+  it('metas cumplidas con repasos pendientes: línea de metas, botón principal y el reparto del día cumplido', async () => {
     withDashboard({
       game: { studiedToday: true },
       today: { dueReviews: 4, newWordsAvailable: 0 },
@@ -697,7 +718,8 @@ describe('reparto del Inicio según el día', () => {
       '+30',
     );
     expect(within(card).getByRole('button', { name: 'Estudiar ahora' })).toBeInTheDocument();
-    expect(card).toHaveClass('@4xl/inicio:row-span-3');
+    expect(left()).toContainElement(bonusCard());
+    expect(right()).toContainElement(nextLesson());
   });
 
   it('en B2 el día cumplido ofrece solo "Aprender más palabras"', async () => {
