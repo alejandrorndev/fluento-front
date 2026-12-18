@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.3.1](https://github.com/alejandrorndev/fluento-front/compare/v1.3.0...v1.3.1) (2026-12-18)
+
+
+### Correcciones
+
+* **dashboard:** Inicio en dos columnas sin huecos en PC ([dba4ea6](https://github.com/alejandrorndev/fluento-front/commit/dba4ea659773a63e06b2094ac7128a1844faadbf))
+
 ## [1.3.0](https://github.com/alejandrorndev/fluento-front/compare/v1.2.0...v1.3.0) (2026-12-18)
 
 
