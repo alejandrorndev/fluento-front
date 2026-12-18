@@ -46,9 +46,14 @@ export function BonusCard({
           </p>
         </div>
         {bonus.awarded ? (
-          <p role="status" className="font-extrabold text-success-strong">
-            <span aria-hidden="true">🎉 </span>¡Bonus conseguido!
-          </p>
+          <div className="flex flex-col gap-0.5">
+            <p role="status" className="font-extrabold text-success-strong">
+              <span aria-hidden="true">🎉 </span>¡Bonus conseguido!
+            </p>
+            <p className="text-sm text-muted">
+              Cumpliste las {total} metas de hoy: los {bonus.points} puntos ya están en tu total.
+            </p>
+          </div>
         ) : (
           <p className="text-sm text-muted">
             Completa las {total} metas de hoy y ganas el{' '}
@@ -164,8 +169,10 @@ export function EnglishLevelCard({
         <h2 id="english-level-title" className="text-sm font-bold text-muted">
           Nivel de inglés
         </h2>
-        <p className="mt-1.5 text-3xl font-extrabold text-primary">{cefrLevel}</p>
-        {!levelChosen && <p className="text-xs font-semibold text-muted">Aún sin elegir</p>}
+        <p className="mt-1.5 flex flex-wrap items-baseline gap-x-2">
+          <span className="text-3xl font-extrabold text-primary">{cefrLevel}</span>
+          {!levelChosen && <span className="text-xs font-semibold text-muted">Aún sin elegir</span>}
+        </p>
       </div>
       {ready ? (
         <div className="flex flex-col gap-1.5">
