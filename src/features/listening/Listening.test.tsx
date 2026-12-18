@@ -252,7 +252,7 @@ describe('escuchar: dictado', () => {
     expect(status).toHaveTextContent('Escribiste: thank yo');
   });
 
-  it('mal: revela lo que sonó, y "No lo entendí" envía la respuesta vacía', async () => {
+  it('"No lo entendí" envía la respuesta vacía y se acepta sin drama: neutro, sin sonido de error', async () => {
     const api = setupApi({ sessions: [chooseAnswered()] });
     const user = userEvent.setup();
     renderAt(`/listening/${LISTENING_SESSION_ID}`);
@@ -260,10 +260,34 @@ describe('escuchar: dictado', () => {
     await user.click(await screen.findByRole('button', { name: 'No lo entendí' }));
 
     const status = await feedback();
+    expect(status).toHaveTextContent('Sin problema');
+    expect(status).toHaveTextContent('Era: «thank you»');
+    expect(status).not.toHaveTextContent('No era eso');
+    expect(status).not.toHaveTextContent('No escribiste nada esta vez.');
+    expect(status).not.toHaveClass('bg-error/10');
+    const card = screen.getByRole('region', { name: 'Corrección' });
+    expect(card).not.toHaveClass('border-error/60');
+    expect(card.className).not.toMatch(/animate-shake/);
+    expect(api.answersSent).toEqual([{ itemId: 'item-2', text: '' }]);
+    expect(mockPlay).not.toHaveBeenCalledWith('incorrect');
+
+    // Se vuelve a oír en lento.
+    await user.click(within(status).getByRole('button', { name: 'Escuchar lento: thank you' }));
+    expect(tts.utterances.at(-1)?.rate).toBe(0.75);
+    // Y se sigue como siempre.
+    expect(screen.getByRole('button', { name: 'Ver resultado' })).toBeEnabled();
+  });
+
+  it('mal: revela lo que sonó y suena el error', async () => {
+    setupApi({ sessions: [chooseAnswered()] });
+    const user = userEvent.setup();
+    renderAt(`/listening/${LISTENING_SESSION_ID}`);
+
+    await user.type(await dictationInput(), 'nope{Enter}');
+
+    const status = await feedback();
     expect(status).toHaveTextContent('No era eso');
     expect(status).toHaveTextContent('Era: thank you');
-    expect(status).toHaveTextContent('No escribiste nada esta vez.');
-    expect(api.answersSent).toEqual([{ itemId: 'item-2', text: '' }]);
     expect(mockPlay.mock.calls).toEqual([['incorrect']]);
   });
 
@@ -552,9 +576,23 @@ describe('escuchar: pista tras varios fallos', () => {
       ],
     });
     session.items[0].answer = answerFor(session.items[0], { optionId: 'opt-a' });
-    session.items[1].answer = answerFor(session.items[1], { text: '' });
+    session.items[1].answer = answerFor(session.items[1], { text: 'thanks' });
     return session;
   };
+
+  it('"No lo entendí" no suma para la pista: con 2 fallos y un saltado sigue sin pista', async () => {
+    setupApi({ sessions: [twoMistakes()] });
+    const user = userEvent.setup();
+    renderAt(`/listening/${LISTENING_SESSION_ID}`);
+
+    await dictationInput();
+    await user.click(screen.getByRole('button', { name: 'No lo entendí' }));
+    await feedback();
+    await user.click(screen.getByRole('button', { name: 'Siguiente' }));
+
+    const region = await chooseRegion();
+    expect(within(region).queryByRole('note', { name: 'Pista' })).not.toBeInTheDocument();
+  });
 
   it('sin pista con 2 fallos; tras el 3.º, "choose" da la primera letra y el dictado las iniciales', async () => {
     setupApi({ sessions: [twoMistakes()] });

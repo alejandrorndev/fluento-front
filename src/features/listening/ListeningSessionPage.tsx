@@ -95,7 +95,10 @@ function SessionView({ session, reload }: SessionViewProps) {
   useEffect(() => {
     if (!feedback || soundedItem.current === feedback.item.itemId) return;
     soundedItem.current = feedback.item.itemId;
-    if (feedback.result.correct) {
+    // "No lo entendí": sin sonido de error (y la racha de aciertos se corta sin más).
+    if (feedback.result.skipped) {
+      combo.current = 0;
+    } else if (feedback.result.correct) {
       combo.current += 1;
       play('correct', { combo: combo.current });
     } else {

@@ -3,10 +3,13 @@ import type { components } from '@/shared/api/schema';
 
 type Schemas = components['schemas'];
 export type ListeningOptionDto = Schemas['ListeningOptionDto'];
+
+/** `skipped`: dictado respondido con "No lo entendí" (texto vacío): ni acierto ni fallo. */
 export type ListeningAnswerResultDto = Schemas['ListeningAnswerResultDto'];
 /** `POST /answers`: la corrección (lo que queda en el ítem) más el `progress` acreditado (corte 5.1). */
 export type ListeningAnswerResponseDto = Schemas['ListeningAnswerResponseDto'];
 export type ListeningItemDto = Schemas['ListeningItemDto'];
+/** `skipped`: dictados saltados; `wrong`: ni correctos ni saltados (los no respondidos cuentan). */
 export type ListeningSummaryDto = Schemas['ListeningSummaryDto'];
 export type ListeningSessionDto = Schemas['ListeningSessionDto'];
 export type ListeningAnswerBody = Schemas['SubmitListeningAnswerDto'];
@@ -42,10 +45,7 @@ export function answerListeningItem(
   body: ListeningAnswerBody,
 ): Promise<ListeningAnswerResponseDto> {
   return request(() =>
-    apiClient.POST('/api/v1/listening/sessions/{id}/answers', {
-      ...sessionPath(sessionId),
-      body,
-    }),
+    apiClient.POST('/api/v1/listening/sessions/{id}/answers', { ...sessionPath(sessionId), body }),
   );
 }
 

@@ -167,6 +167,10 @@ function PausedWordsLink({ count }: { count: number }) {
   );
 }
 
+/**
+ * Al día (nada pendiente): compacto para no alargar la celda. "¡Estás al día!" con el próximo
+ * repaso y, en una fila, "Aprender más palabras" y "Sesión reto" (el tema, plegado).
+ */
 function UpToDate({
   nextReviewOn,
   unseenWords,
@@ -180,38 +184,38 @@ function UpToDate({
   levelExhausted: boolean;
 }) {
   return (
-    <div className="flex flex-col items-center gap-3 text-center short:gap-1.5">
-      {/* Con poco alto (celular en horizontal) se omite el trofeo: el botón debe verse sin desplazar. */}
-      <span
-        aria-hidden="true"
-        className="text-4xl motion-safe:animate-pop sm:text-6xl short:hidden"
-      >
-        🏆
-      </span>
-      <p className="text-2xl font-extrabold text-success-strong short:text-xl">¡Estás al día!</p>
-      <p className="font-semibold text-muted short:text-sm">
-        {nextReviewOn ? (
-          <>
-            Tu próximo repaso es el{' '}
-            <strong className="font-extrabold text-foreground">
-              {formatCalendarDate(nextReviewOn)}
-            </strong>
-            .
-          </>
-        ) : unseenWords === 0 ? (
-          'No tienes repasos pendientes.'
-        ) : (
-          'Por hoy no te quedan palabras nuevas. Vuelve mañana: te esperan otras.'
-        )}
-      </p>
+    <div className="flex flex-col gap-3 short:gap-1.5">
+      <div className="flex flex-col gap-0.5">
+        <div className="flex flex-wrap items-center justify-between gap-x-3">
+          <p className="text-xl font-extrabold text-success-strong">¡Estás al día!</p>
+          <Link
+            to="/vocabulary"
+            className="-mx-2 inline-flex min-h-11 items-center rounded-xl px-2 text-sm font-bold text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+          >
+            Mi vocabulario
+          </Link>
+        </div>
+        <p className="text-sm font-semibold text-muted">
+          {nextReviewOn ? (
+            <>
+              Tu próximo repaso es el{' '}
+              <strong className="font-extrabold text-foreground">
+                {formatCalendarDate(nextReviewOn)}
+              </strong>
+              .
+            </>
+          ) : unseenWords === 0 ? (
+            'No tienes repasos pendientes.'
+          ) : (
+            'Por hoy no te quedan palabras nuevas. Vuelve mañana: te esperan otras.'
+          )}
+        </p>
+      </div>
       {levelExhausted ? (
         <LevelExhaustedNotice currentLevel={cefrLevel} />
       ) : (
-        <LearnMore unseenWords={unseenWords} currentLevel={cefrLevel} compact />
+        <LearnMore unseenWords={unseenWords} currentLevel={cefrLevel} inline />
       )}
-      <ButtonLink to="/vocabulary" variant="secondary">
-        Mi vocabulario
-      </ButtonLink>
     </div>
   );
 }

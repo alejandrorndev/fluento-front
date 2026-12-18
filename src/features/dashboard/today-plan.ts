@@ -15,6 +15,11 @@ export type TodayState = {
   streakAtStake: boolean;
 };
 
+/** Al día: sin sesión abierta ni nada que estudiar (repasos o palabras nuevas). */
+export function isUpToDate(today: DashboardTodayDto): boolean {
+  return !today.openSessionId && today.dueReviews + today.newWordsAvailable === 0;
+}
+
 export const KEEP_STREAK_LABEL = 'Mantener mi racha';
 
 /**

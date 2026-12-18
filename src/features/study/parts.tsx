@@ -111,17 +111,23 @@ export function AnswerErrorAlert({ error, onRetry }: { error: ApiError; onRetry:
 }
 
 /** Tarjeta de la corrección: borde verde que salta al acertar, rojo que tiembla al fallar. */
-export function FeedbackCard({ isCorrect, children }: { isCorrect: boolean; children: ReactNode }) {
+export function FeedbackCard({
+  isCorrect,
+  neutral = false,
+  children,
+}: {
+  isCorrect: boolean;
+  /** Ni acierto ni fallo (p. ej. "No lo entendí" en Escuchar): borde neutro y sin sacudida. */
+  neutral?: boolean;
+  children: ReactNode;
+}) {
+  const tone = neutral
+    ? 'border-border'
+    : isCorrect
+      ? 'border-success/60 motion-safe:animate-pop'
+      : 'border-error/60 motion-safe:animate-shake';
   return (
-    <Card
-      role="region"
-      aria-label="Corrección"
-      className={`flex flex-col gap-4 border-4 ${
-        isCorrect
-          ? 'border-success/60 motion-safe:animate-pop'
-          : 'border-error/60 motion-safe:animate-shake'
-      }`}
-    >
+    <Card role="region" aria-label="Corrección" className={`flex flex-col gap-4 border-4 ${tone}`}>
       {children}
     </Card>
   );

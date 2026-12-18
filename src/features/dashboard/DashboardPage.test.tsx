@@ -9,6 +9,7 @@ import { fixtureTopics } from '@/test/fixtures/vocabulary';
 import { renderWithProviders } from '@/test/render';
 import { apiUrl, server } from '@/test/server';
 import { freezeToday } from '@/test/today';
+import type { DashboardDailyGoalsDto } from './api';
 
 const dashboardUrl = apiUrl('/dashboard');
 const meetingsId = fixtureTopics.find((topic) => topic.slug === 'meetings')!.id;
@@ -579,6 +580,142 @@ describe('panel', () => {
   });
 });
 
+describe('reparto del Inicio según el día', () => {
+  const allDone: DashboardDailyGoalsDto = {
+    items: [
+      { id: 'session', done: 20, target: 20, completed: true },
+      { id: 'newWords', done: 10, target: 10, completed: true },
+      { id: 'dialogue', done: 1, target: 1, completed: true },
+    ],
+    completedCount: 3,
+    total: 3,
+  };
+  const upToDate = { dueReviews: 0, newWordsAvailable: 0, nextReviewOn: '2026-12-12' };
+  const practice = () => screen.getByRole('navigation', { name: 'Practicar' });
+
+  it('estado normal: barras de metas y Practicar a lo ancho debajo del bento', async () => {
+    renderAt();
+
+    await greeting();
+    const card = todayCard();
+    expect(within(card).getAllByRole('progressbar')).toHaveLength(3);
+    expect(within(card).getByRole('button', { name: KEEP })).toBeInTheDocument();
+    expect(card).toHaveClass('@4xl/inicio:row-span-3');
+    expect(practice()).toHaveClass('@4xl/inicio:col-span-4');
+  });
+
+  it('al día con metas pendientes: barras y Practicar en la columna derecha', async () => {
+    withDashboard({
+      game: { studiedToday: true },
+      today: upToDate,
+      dailyGoals: {
+        ...allDone,
+        items: [
+          { id: 'session', done: 20, target: 20, completed: true },
+          { id: 'newWords', done: 10, target: 10, completed: true },
+          { id: 'dialogue', done: 0, target: 1, completed: false },
+        ],
+        completedCount: 2,
+      },
+    });
+    renderAt();
+
+    await greeting();
+    const card = todayCard();
+    expect(within(card).getByRole('region', { name: 'Metas de hoy · 2 de 3' })).toBeInTheDocument();
+    expect(within(card).getAllByRole('progressbar')).toHaveLength(3);
+    expect(within(card).getByText(/Meta de hoy cumplida/)).toBeInTheDocument();
+    expect(card).toHaveClass('@4xl/inicio:row-span-4');
+    expect(practice()).toHaveClass('@2xl/inicio:col-span-2');
+    expect(practice()).not.toHaveClass('@4xl/inicio:col-span-4');
+  });
+
+  it('día cumplido con bonus: una línea de celebración y la celda compacta', async () => {
+    withDashboard({
+      game: { studiedToday: true },
+      today: upToDate,
+      dailyGoals: allDone,
+      dailyBonus: { points: 50, awarded: true },
+    });
+    const user = userEvent.setup();
+    renderAt();
+
+    await greeting();
+    const card = todayCard();
+    const goals = within(card).getByRole('region', { name: 'Metas de hoy · 3 de 3' });
+    expect(goals).toHaveTextContent('Metas de hoy · 3 de 3');
+    expect(goals).toHaveTextContent('Bonus de racha: +50 puntos conseguido');
+    // Las barras y la píldora de la meta se sustituyen por la línea de celebración.
+    expect(within(card).queryByRole('progressbar')).not.toBeInTheDocument();
+    expect(within(card).queryByText(/Meta de hoy cumplida/)).not.toBeInTheDocument();
+    expect(within(card).getByText('¡Estás al día!')).toBeInTheDocument();
+    // Dos botones en una fila, sin textos largos, y el tema plegado.
+    expect(within(card).getByRole('button', { name: 'Aprender más palabras' })).toBeInTheDocument();
+    expect(
+      within(card).getByRole('button', { name: 'Sesión reto (5 palabras de B2)' }),
+    ).toBeInTheDocument();
+    expect(within(card).queryByText(/Estas palabras son extra/)).not.toBeInTheDocument();
+    expect(within(card).queryByText(/No cuentan en tu cupo/)).not.toBeInTheDocument();
+    const topics = within(card).getByRole('button', { name: 'Elegir tema' });
+    expect(topics).toHaveAttribute('aria-expanded', 'false');
+    await user.click(topics);
+    expect(await within(card).findByRole('group', { name: 'Elige un tema' })).toBeInTheDocument();
+    // Escritorio: la celda ocupa dos filas; la siguiente lección y Practicar van a lo ancho.
+    expect(card).toHaveClass('@4xl/inicio:row-span-2');
+    expect(practice()).toHaveClass('@4xl/inicio:col-span-4');
+  });
+
+  it('día cumplido sin bonus otorgado: la línea de metas sin "conseguido"', async () => {
+    withDashboard({
+      game: { studiedToday: true },
+      today: upToDate,
+      dailyGoals: allDone,
+      dailyBonus: { points: 30, awarded: false },
+    });
+    renderAt();
+
+    await greeting();
+    const card = todayCard();
+    const goals = within(card).getByRole('region', { name: 'Metas de hoy · 3 de 3' });
+    expect(goals).not.toHaveTextContent('conseguido');
+    expect(within(card).queryByRole('progressbar')).not.toBeInTheDocument();
+    expect(card).toHaveClass('@4xl/inicio:row-span-2');
+  });
+
+  it('metas cumplidas con repasos pendientes: línea de metas, botón principal y reparto normal', async () => {
+    withDashboard({
+      game: { studiedToday: true },
+      today: { dueReviews: 4, newWordsAvailable: 0 },
+      dailyGoals: allDone,
+      dailyBonus: { points: 30, awarded: true },
+    });
+    renderAt();
+
+    await greeting();
+    const card = todayCard();
+    expect(within(card).getByRole('region', { name: 'Metas de hoy · 3 de 3' })).toHaveTextContent(
+      '+30',
+    );
+    expect(within(card).getByRole('button', { name: 'Estudiar ahora' })).toBeInTheDocument();
+    expect(card).toHaveClass('@4xl/inicio:row-span-3');
+  });
+
+  it('en B2 el día cumplido ofrece solo "Aprender más palabras"', async () => {
+    withDashboard({
+      user: { cefrLevel: 'B2' },
+      game: { studiedToday: true },
+      today: upToDate,
+      dailyGoals: allDone,
+    });
+    renderAt();
+
+    await greeting();
+    const card = todayCard();
+    expect(within(card).getByRole('button', { name: 'Aprender más palabras' })).toBeInTheDocument();
+    expect(within(card).queryByRole('button', { name: /Sesión reto/ })).not.toBeInTheDocument();
+  });
+});
+
 describe('panel al día: seguir aprendiendo', () => {
   /** La sesión del día ya completada: el panel queda al día y el back simulado admite la extra. */
   function dailyDone(options: Parameters<typeof createStudyApi>[1] = {}) {
@@ -600,15 +737,15 @@ describe('panel al día: seguir aprendiendo', () => {
     await greeting();
     const region = await learnMoreRegion();
     expect(within(todayCard()).getByText('¡Estás al día!')).toBeInTheDocument();
+    // Compacto: sin la nota larga, y la sesión reto en la misma fila.
+    expect(within(region).queryByText(/Estas palabras son extra/)).not.toBeInTheDocument();
     expect(
-      within(region).getByText(
-        'Ya cumpliste tu meta de hoy. Estas palabras son extra: no dan bono, pero suman puntos.',
-      ),
+      within(region).getByRole('button', { name: 'Sesión reto (5 palabras de B2)' }),
     ).toBeInTheDocument();
     await openTopics(user, region);
     const picker = await within(region).findByRole('group', { name: 'Elige un tema' });
     await user.click(within(picker).getByRole('button', { name: /^Reuniones/ }));
-    await user.click(within(region).getByRole('button', { name: 'Aprender 10 palabras más' }));
+    await user.click(within(region).getByRole('button', { name: 'Aprender más palabras' }));
 
     expect(await screen.findByRole('region', { name: 'Palabra nueva' })).toBeInTheDocument();
     expect(router.state.location.pathname).toBe(`/study/${EXTRA_SESSION_ID}`);
@@ -625,7 +762,7 @@ describe('panel al día: seguir aprendiendo', () => {
     await openTopics(user, region);
     const picker = await within(region).findByRole('group', { name: 'Elige un tema' });
     await user.click(within(picker).getByRole('button', { name: /^Viajes/ }));
-    await user.click(within(region).getByRole('button', { name: 'Aprender 10 palabras más' }));
+    await user.click(within(region).getByRole('button', { name: 'Aprender más palabras' }));
 
     expect(await within(region).findByRole('status')).toHaveTextContent(
       'En «Viajes» ya aprendiste todas las palabras. Prueba con otro tema.',
@@ -644,7 +781,7 @@ describe('panel al día: seguir aprendiendo', () => {
     const card = todayCard();
     expect(within(card).getByText('¡Aprendiste todas las palabras!')).toBeInTheDocument();
     expect(
-      within(card).queryByRole('button', { name: 'Aprender 10 palabras más' }),
+      within(card).queryByRole('button', { name: 'Aprender más palabras' }),
     ).not.toBeInTheDocument();
     expect(within(card).getByRole('link', { name: 'Mi vocabulario' })).toBeInTheDocument();
   });
@@ -825,7 +962,7 @@ describe('fase 7: nivel de inglés en el panel', () => {
       within(card).getByRole('button', { name: 'Sesión reto (5 palabras de B2)' }),
     ).toBeInTheDocument();
     expect(
-      within(card).queryByRole('button', { name: 'Aprender 10 palabras más' }),
+      within(card).queryByRole('button', { name: 'Aprender más palabras' }),
     ).not.toBeInTheDocument();
   });
 

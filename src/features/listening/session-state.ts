@@ -9,9 +9,13 @@ export function answeredCount(session: ListeningSessionDto): number {
   return session.items.filter((item) => item.answer).length;
 }
 
-/** Fallos de la sesión; sale de las correcciones guardadas, así que al retomarla cuenta las ya hechas. */
+/**
+ * Fallos de la sesión; sale de las correcciones guardadas, así que al retomarla cuenta las ya hechas.
+ * Un "No lo entendí" (`skipped`) no es un fallo.
+ */
 export function mistakesCount(session: ListeningSessionDto): number {
-  return session.items.filter((item) => item.answer && !item.answer.correct).length;
+  return session.items.filter((item) => item.answer && !item.answer.correct && !item.answer.skipped)
+    .length;
 }
 
 /** Puntos de los aciertos hasta ahora (se suman al total al completar la sesión). */

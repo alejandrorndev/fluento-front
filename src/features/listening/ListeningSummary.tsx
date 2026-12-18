@@ -17,13 +17,19 @@ type ListeningSummaryProps = {
   items?: ListeningItemDto[];
 };
 
-function title({ correct, total, perfect }: ListeningSummaryDto) {
+/** El 70 % se mide sin los saltados ("No lo entendí" no es un fallo). */
+function title({ correct, total, perfect, skipped = 0 }: ListeningSummaryDto) {
   if (perfect) return { icon: '🎧', text: '¡Oído perfecto!' };
-  if (correct >= total * 0.7) return { icon: '👂', text: '¡Muy buen oído!' };
+  if (correct > 0 && correct >= (total - skipped) * 0.7) {
+    return { icon: '👂', text: '¡Muy buen oído!' };
+  }
   return { icon: '💪', text: '¡Sesión terminada!' };
 }
 
-/** Lo que sonó en cada ítem fallado o sin responder (al completar cuenta como fallado). */
+/**
+ * Lo que sonó en cada ítem fallado, sin responder (al completar cuenta como fallado) o saltado con
+ * "No lo entendí" (este, en neutro: no es un fallo).
+ */
 function missedItems(items: ListeningItemDto[]) {
   return items
     .filter((item) => !item.answer?.correct)
@@ -31,6 +37,7 @@ function missedItems(items: ListeningItemDto[]) {
       id: item.itemId,
       type: item.type,
       text: item.answer?.expected ?? item.audioText,
+      skipped: item.answer?.skipped ?? false,
     }));
 }
 
@@ -58,6 +65,7 @@ export function ListeningSummary({ summary, newAchievements = [], items }: Liste
     },
   ];
   const missed = items ? missedItems(items) : [];
+  const skipped = summary.skipped ?? 0;
 
   return (
     <section aria-labelledby="listening-summary-title" className="flex flex-col gap-6">
@@ -90,6 +98,14 @@ export function ListeningSummary({ summary, newAchievements = [], items }: Liste
             </li>
           ))}
         </ul>
+        {skipped > 0 && (
+          <p className="text-sm font-semibold text-muted">
+            <span aria-hidden="true">🤷 </span>
+            {skipped === 1
+              ? '1 audio que no entendiste (no cuenta como fallo)'
+              : `${skipped} audios que no entendiste (no cuentan como fallo)`}
+          </p>
+        )}
       </div>
 
       <NewAchievements achievements={newAchievements} />
@@ -131,14 +147,14 @@ export function ListeningSummary({ summary, newAchievements = [], items }: Liste
             {missed.map((entry) => (
               <li
                 key={entry.id}
-                className="flex min-w-0 items-center gap-3 rounded-2xl bg-error/10 px-3 py-2"
+                className={`flex min-w-0 items-center gap-3 rounded-2xl px-3 py-2 ${entry.skipped ? 'bg-primary/10' : 'bg-error/10'}`}
               >
-                <SpeakButton text={entry.text} size="sm" />
+                <SpeakButton text={entry.text} slow={entry.skipped} size="sm" />
                 <span lang="en" className="min-w-0 flex-1 text-lg font-bold break-words">
                   {entry.text}
                 </span>
                 <span className="shrink-0 text-sm font-semibold text-muted">
-                  {entry.type === 'choose' ? 'Elegir' : 'Dictado'}
+                  {entry.skipped ? 'No lo entendí' : entry.type === 'choose' ? 'Elegir' : 'Dictado'}
                 </span>
               </li>
             ))}

@@ -4,6 +4,7 @@ import {
   answeredCount,
   currentItem,
   isLastPending,
+  mistakesCount,
   pointsLabel,
   pointsSoFar,
 } from './session-state';
@@ -21,6 +22,7 @@ const session = (answeredFirst: boolean): ListeningSessionDto => {
     })),
     answeredCount: answeredFirst ? 1 : 0,
     correctCount: answeredFirst ? 1 : 0,
+    skippedCount: 0,
     total: items.length,
   };
 };
@@ -40,6 +42,21 @@ describe('session-state', () => {
   it('sabe si un ítem es el último pendiente', () => {
     expect(isLastPending(session(true), 'item-2')).toBe(true);
     expect(isLastPending(session(false), 'item-1')).toBe(false);
+  });
+
+  it('"No lo entendí" (skipped) no cuenta como fallo; un dictado mal escrito sí', () => {
+    const base = session(false);
+    const [choose, dictation] = serverSession().items;
+    const withDictation = (text: string): ListeningSessionDto => ({
+      ...base,
+      items: base.items.map((item, index) =>
+        index === 1
+          ? { ...item, answer: answerFor(dictation, { text }) }
+          : { ...item, answer: answerFor(choose, { optionId: 'opt-a' }) },
+      ),
+    });
+    expect(mistakesCount(withDictation(''))).toBe(1);
+    expect(mistakesCount(withDictation('nope'))).toBe(2);
   });
 
   it('pluraliza los puntos', () => {

@@ -17,12 +17,16 @@ type ListeningFeedbackProps = {
 };
 
 function verdict(result: ListeningAnswerResultDto) {
+  if (result.skipped) return { icon: '👍', title: 'Sin problema' };
   if (result.correct && result.almost) return { icon: '👌', title: '¡Casi perfecto!' };
   if (result.correct) return { icon: '🎉', title: '¡Correcto!' };
   return { icon: '💪', title: 'No era eso' };
 }
 
 /**
+ * Con "No lo entendí" (`skipped`) la corrección es neutra: sin rojo ni sacudida, solo lo que era y
+ * 🐢 para oírlo otra vez en lento.
+ *
  * Corrección: revela lo que sonó (con 🔊 para oírlo otra vez), los puntos y, en el dictado con
  * errata, la nota de `almost`. "Siguiente" (o "Ver resultado" en el último) recibe el foco.
  */
@@ -41,18 +45,22 @@ export function ListeningFeedback({
       ? (item.options.find((option) => option.id === answerGiven)?.text ?? answerGiven)
       : answerGiven.trim();
   const expectedIsTerm = result.expected.toLowerCase() === result.term.toLowerCase();
+  const skipped = result.skipped;
+  const tone = skipped
+    ? { box: 'bg-primary/10', text: 'text-primary' }
+    : result.correct
+      ? { box: 'bg-success/15', text: 'text-success-strong' }
+      : { box: 'bg-error/10', text: 'text-error' };
 
   return (
-    <FeedbackCard isCorrect={result.correct}>
+    <FeedbackCard isCorrect={result.correct} neutral={skipped}>
       <div
         role="status"
         aria-label="Corrección"
-        className={`flex flex-col gap-3 rounded-2xl p-4 ${result.correct ? 'bg-success/15' : 'bg-error/10'}`}
+        className={`flex flex-col gap-3 rounded-2xl p-4 ${tone.box}`}
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <p
-            className={`text-2xl font-extrabold ${result.correct ? 'text-success-strong' : 'text-error'}`}
-          >
+          <p className={`text-2xl font-extrabold ${tone.text}`}>
             <span aria-hidden="true">{icon} </span>
             {title}
           </p>
@@ -67,11 +75,11 @@ export function ListeningFeedback({
           <p className="min-w-0 flex-1 text-lg">
             <span className="font-bold text-muted">{result.correct ? 'Sonó: ' : 'Era: '}</span>
             <strong lang="en" className="text-xl font-extrabold break-words">
-              {result.expected}
+              {skipped ? `«${result.expected}»` : result.expected}
             </strong>
             {expectedIsTerm && <span className="text-muted"> = {result.meaningEs}</span>}
           </p>
-          <SpeakButton text={result.expected} size="sm" />
+          <SpeakButton text={result.expected} slow={skipped} size="sm" />
         </div>
         {/* En un dictado de frase, la palabra que se practicaba y su significado. */}
         {!expectedIsTerm && (
@@ -92,7 +100,7 @@ export function ListeningFeedback({
           <p className="font-semibold">{result.feedbackEs}</p>
         )}
 
-        {(!result.correct || result.almost) && (
+        {!skipped && (!result.correct || result.almost) && (
           <p className="text-muted">
             {given === '' ? (
               'No escribiste nada esta vez.'

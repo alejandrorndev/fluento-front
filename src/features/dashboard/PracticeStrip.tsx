@@ -23,6 +23,11 @@ type PracticeStripProps = {
   listening: DashboardListeningDto | null;
   pronunciation: DashboardPronunciationDto | null;
   grammar: DashboardGrammarDto;
+  /**
+   * En la columna derecha del bento (más estrecha): los accesos en dos columnas desde 384 px y
+   * nunca en cuatro.
+   */
+  narrow?: boolean;
   className?: string;
 };
 
@@ -37,10 +42,12 @@ export function PracticeStrip({
   listening,
   pronunciation,
   grammar,
+  narrow = false,
   className = '',
 }: PracticeStripProps) {
   const [showAll, setShowAll] = useState(false);
   const moreId = useId();
+  const grid = `grid gap-2 ${narrow ? '@sm:grid-cols-2' : '@lg:grid-cols-2 @4xl:grid-cols-4'}`;
 
   return (
     <nav
@@ -61,7 +68,7 @@ export function PracticeStrip({
           {showAll ? 'Ver menos' : 'Ver todo'}
         </button>
       </div>
-      <ul className="grid gap-2 @lg:grid-cols-2 @4xl:grid-cols-4">
+      <ul className={grid}>
         <SurvivalAccess />
         <DialoguesAccess dialogues={dialogues} />
         <StoriesAccess stories={stories} />
@@ -78,7 +85,7 @@ export function PracticeStrip({
         />
       </ul>
       {showAll && (
-        <ul id={moreId} className="grid gap-2 @lg:grid-cols-2 @4xl:grid-cols-4">
+        <ul id={moreId} className={grid}>
           <PracticeAccess
             to="/pronunciation"
             title="Pronunciar"

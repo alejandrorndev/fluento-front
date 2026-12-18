@@ -1001,7 +1001,7 @@ export interface paths {
         put?: never;
         /**
          * Responde un ítem
-         * @description `optionId` en un `choose` y `text` en un `dictation` (vacío si no lo entendió). Vale 5 (`choose`) u 8 (`dictation`, `almost` incluido) si es correcto. Los puntos se acreditan al instante (`progress`), y cualquier respuesta, también incorrecta, cuenta como actividad del día (racha y bono diario).
+         * @description `optionId` en un `choose` y `text` en un `dictation` (vacío si no lo entendió: queda como `skipped`, 0 puntos y sin contar como fallo). Vale 5 (`choose`) u 8 (`dictation`, `almost` incluido) si es correcto. Los puntos se acreditan al instante (`progress`), y cualquier respuesta, también incorrecta, cuenta como actividad del día (racha y bono diario).
          */
         post: operations["ListeningController_answer"];
         delete?: never;
@@ -3591,6 +3591,11 @@ export interface components {
              */
             almost: boolean;
             /**
+             * @description Solo en un `dictation`: se respondió vacío ("No lo entendí"). No es correcto (0 puntos) pero tampoco cuenta como fallo de la sesión.
+             * @example false
+             */
+            skipped: boolean;
+            /**
              * @description Lo que se oía: el término (`choose`) o el texto del dictado (`dictation`).
              * @example We had to postpone the meeting until Friday.
              */
@@ -3648,7 +3653,7 @@ export interface components {
         };
         ListeningSummaryDto: {
             /**
-             * @description Ítems correctos (incluidos los `almost`; los no respondidos cuentan como incorrectos).
+             * @description Ítems correctos (incluidos los `almost`; los no respondidos cuentan como incorrectos y los saltados van aparte, en `skipped`).
              * @example 9
              */
             correct: number;
@@ -3668,6 +3673,16 @@ export interface components {
              */
             almostCount: number;
             /**
+             * @description Dictados saltados con "No lo entendí": ni aciertos ni fallos (`correct + skipped + wrong = total`).
+             * @example 0
+             */
+            skipped: number;
+            /**
+             * @description Ítems fallados: ni correctos ni saltados (los no respondidos cuentan como fallados).
+             * @example 1
+             */
+            wrong: number;
+            /**
              * @description Puntos de los ítems, sin el bono; ya se acreditaron al responder cada uno.
              * @example 54
              */
@@ -3683,7 +3698,7 @@ export interface components {
              */
             pointsAwarded: number;
             /**
-             * @description Todos los ítems correctos (10/10).
+             * @description Todos los ítems correctos (10/10); un dictado saltado impide la sesión perfecta.
              * @example false
              */
             perfect: boolean;
@@ -3705,6 +3720,11 @@ export interface components {
              * @example 2
              */
             correctCount: number;
+            /**
+             * @description Dictados saltados con "No lo entendí" hasta ahora.
+             * @example 0
+             */
+            skippedCount: number;
             /** @example 10 */
             total: number;
             /** @description El cierre, si la sesión está completada; null si no. */
@@ -3722,7 +3742,7 @@ export interface components {
              */
             optionId?: string;
             /**
-             * @description Ítem `dictation`: lo que escribió el usuario. Obligatorio en un `dictation` y prohibido en un `choose`; vacío ("") si no lo entendió.
+             * @description Ítem `dictation`: lo que escribió el usuario. Obligatorio en un `dictation` y prohibido en un `choose`; vacío ("") si no lo entendió: se registra como `skipped` (ni acierto ni fallo).
              * @example We had to postpone the meeting until Friday.
              */
             text?: string;
@@ -3740,6 +3760,11 @@ export interface components {
              * @example false
              */
             almost: boolean;
+            /**
+             * @description Solo en un `dictation`: se respondió vacío ("No lo entendí"). No es correcto (0 puntos) pero tampoco cuenta como fallo de la sesión.
+             * @example false
+             */
+            skipped: boolean;
             /**
              * @description Lo que se oía: el término (`choose`) o el texto del dictado (`dictation`).
              * @example We had to postpone the meeting until Friday.
@@ -3777,7 +3802,7 @@ export interface components {
             optionId: string | null;
             /** @description Lo que escribió el usuario (`dictation`, puede ser vacío); null en un `choose`. */
             text: string | null;
-            /** @description Progreso acreditado por esta respuesta: sus puntos (`pointsAwarded`, 0 si es incorrecta), racha y bono diario si es la primera actividad del día, y logros. */
+            /** @description Progreso acreditado por esta respuesta: sus puntos (`pointsAwarded`, 0 si es incorrecta o saltada), racha y bono diario si es la primera actividad del día, y logros. */
             progress: components["schemas"]["ProgressUpdateDto"];
         };
         ListeningCompleteResultDto: {
