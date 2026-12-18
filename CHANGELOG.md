@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.3.0](https://github.com/alejandrorndev/fluento-front/compare/v1.2.0...v1.3.0) (2026-12-18)
+
+
+### Funcionalidades
+
+* "No lo entendí" neutro en Escuchar e Inicio compacto al cumplir el día ([d614e68](https://github.com/alejandrorndev/fluento-front/commit/d614e68a1af098cb26e24373d3f2a5bc8c910097))
+
 ## [1.2.0](https://github.com/alejandrorndev/fluento-front/compare/v1.1.0...v1.2.0) (2026-12-17)
 
 
