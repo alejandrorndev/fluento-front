@@ -78,6 +78,7 @@ export function useAnswerListeningItem(sessionId: string) {
                 ),
                 answeredCount: session.answeredCount + 1,
                 correctCount: session.correctCount + (answer.correct ? 1 : 0),
+                skippedCount: session.skippedCount + (answer.skipped ? 1 : 0),
               }
             : session,
       );

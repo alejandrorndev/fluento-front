@@ -1,6 +1,8 @@
 import { useId } from 'react';
 import { ButtonLink } from '@/shared/ui/ButtonLink';
 import { nothingToStudyReason } from './api';
+import { ChallengeLauncher } from './ChallengeLauncher';
+import { nextCefrLevel } from './next-level';
 import { ExtraLimitNotice, LevelExhaustedNotice } from './NothingToStudyNotices';
 import { useStartSession } from './queries';
 import { StudyLauncher } from './StudyLauncher';
@@ -46,8 +48,11 @@ type LearnMoreProps = {
   unseenWords?: number;
   /** Nivel de inglés actual: si se agotó, se ofrece la sesión reto del siguiente. */
   currentLevel?: string;
-  /** Selector de tema plegado tras "Elegir tema" (el Inicio). */
-  compact?: boolean;
+  /**
+   * En línea (el Inicio al día): sin recuadro ni textos largos; "Aprender más palabras" y "Sesión
+   * reto" en una fila y el selector de tema plegado. Por defecto, el recuadro con su nota.
+   */
+  inline?: boolean;
 };
 
 /**
@@ -55,7 +60,7 @@ type LearnMoreProps = {
  * tema (`NOTHING_TO_STUDY`), lo dice según el motivo: extra de hoy ya hecha, nivel agotado o, si
  * no quedan palabras nunca vistas (también lo puede decir el panel), lo celebra.
  */
-export function LearnMore({ unseenWords, currentLevel, compact = false }: LearnMoreProps) {
+export function LearnMore({ unseenWords, currentLevel, inline = false }: LearnMoreProps) {
   const start = useStartSession();
   const headingId = useId();
   const reason = start.variables?.topicId === undefined ? nothingToStudyReason(start.error) : null;
@@ -63,22 +68,37 @@ export function LearnMore({ unseenWords, currentLevel, compact = false }: LearnM
   if (reason === 'extra-limit') return <ExtraLimitNotice />;
   if (reason === 'level-exhausted') return <LevelExhaustedNotice currentLevel={currentLevel} />;
   if (unseenWords === 0 || reason !== null) return <AllWordsLearned />;
+  if (inline) {
+    return (
+      <section aria-labelledby={headingId} className="flex w-full flex-col text-left">
+        <h3 id={headingId} className="sr-only">
+          ¿Quieres seguir? Aprende 10 palabras más
+        </h3>
+        <StudyLauncher
+          start={start}
+          startLabel="Aprender más palabras"
+          mode="extra"
+          compact
+          secondaryAction={
+            // Sin nivel siguiente (B2) no hay reto: el botón principal ocupa la fila.
+            nextCefrLevel(currentLevel) ? (
+              <ChallengeLauncher currentLevel={currentLevel} compact />
+            ) : undefined
+          }
+        />
+      </section>
+    );
+  }
   return (
     <section
       aria-labelledby={headingId}
-      className={`flex w-full flex-col gap-3 rounded-3xl border-2 border-primary/30 bg-primary/10 p-4 text-left ${compact ? 'short:p-3' : ''}`}
+      className="flex w-full flex-col gap-3 rounded-3xl border-2 border-primary/30 bg-primary/10 p-4 text-left"
     >
-      <h3 id={headingId} className={`text-lg font-extrabold ${compact ? 'short:sr-only' : ''}`}>
+      <h3 id={headingId} className="text-lg font-extrabold">
         <span aria-hidden="true">🚀 </span>¿Quieres seguir? Aprende 10 palabras más
       </h3>
-      {/* En el Inicio con poco alto (celular en horizontal) la nota se omite: el botón va primero. */}
-      <ExtraSessionNote className={compact ? 'short:hidden' : ''} />
-      <StudyLauncher
-        start={start}
-        startLabel="Aprender 10 palabras más"
-        mode="extra"
-        compact={compact}
-      />
+      <ExtraSessionNote />
+      <StudyLauncher start={start} startLabel="Aprender 10 palabras más" mode="extra" />
     </section>
   );
 }

@@ -19,6 +19,8 @@ type StudyLauncherProps = {
   compact?: boolean;
   /** Texto junto al botón en el modo compacto (p. ej. lo que espera). */
   hint?: ReactNode;
+  /** Otra acción en la misma fila que el botón, en el modo compacto (p. ej. la sesión reto). */
+  secondaryAction?: ReactNode;
 };
 
 /**
@@ -31,6 +33,7 @@ export function StudyLauncher({
   mode = 'daily',
   compact = false,
   hint,
+  secondaryAction,
 }: StudyLauncherProps) {
   const topics = useTopics();
   const [selected, setSelected] = useState<string | null>(null);
@@ -105,16 +108,30 @@ export function StudyLauncher({
     return (
       <div className="flex w-full flex-col gap-3 text-left">
         {notices}
-        <div className="flex flex-col gap-1.5">
-          <Button
-            onClick={launch}
-            disabled={start.isPending}
-            className="min-h-14 w-full text-lg font-extrabold"
-          >
-            {start.isPending ? 'Preparando…' : startLabel}
-          </Button>
-          {hint && <p className="text-center text-sm font-semibold text-muted">{hint}</p>}
-        </div>
+        {secondaryAction ? (
+          // Dos acciones del mismo peso: en fila si caben; en el celular, una debajo de otra.
+          <div className="flex flex-col gap-2 @sm:flex-row @sm:items-start">
+            <Button
+              onClick={launch}
+              disabled={start.isPending}
+              className="min-h-12 w-full font-extrabold @sm:flex-1"
+            >
+              {start.isPending ? 'Preparando…' : startLabel}
+            </Button>
+            <div className="@sm:flex-1">{secondaryAction}</div>
+          </div>
+        ) : (
+          <div className="flex flex-col gap-1.5">
+            <Button
+              onClick={launch}
+              disabled={start.isPending}
+              className="min-h-14 w-full text-lg font-extrabold"
+            >
+              {start.isPending ? 'Preparando…' : startLabel}
+            </Button>
+            {hint && <p className="text-center text-sm font-semibold text-muted">{hint}</p>}
+          </div>
+        )}
         <button
           type="button"
           aria-expanded={topicsOpen}

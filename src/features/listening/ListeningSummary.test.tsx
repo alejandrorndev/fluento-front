@@ -23,6 +23,8 @@ const perfectSummary: ListeningSummaryDto = {
   dictationCorrect: 4,
   dictationTotal: 4,
   almostCount: 0,
+  skipped: 0,
+  wrong: 0,
   points: 62,
   perfectBonus: 10,
   pointsAwarded: 72,
@@ -38,6 +40,7 @@ function answer(
     itemId: item.itemId,
     correct,
     almost: false,
+    skipped: false,
     expected: item.audioText,
     pointsAwarded: correct ? (choose ? 5 : 8) : 0,
     correctOptionId: choose ? 'right' : null,
@@ -75,6 +78,8 @@ const mixedSummary: ListeningSummaryDto = {
   dictationCorrect: 1,
   dictationTotal: 2,
   almostCount: 0,
+  skipped: 0,
+  wrong: 3,
   points: 13,
   perfectBonus: 0,
   pointsAwarded: 13,
@@ -166,6 +171,45 @@ describe('ListeningSummary', () => {
     expect(breakdown).toHaveTextContent('Elegir lo que oíste: 4/6');
     expect(breakdown).toHaveTextContent('Dictados: 3/4');
     expect(screen.queryByRole('region', { name: 'Para escuchar otra vez' })).toBeNull();
+  });
+
+  it('"No lo entendí" no cuenta como fallo: aviso neutro y en la lista con 🐢 y sin rojo', async () => {
+    const user = userEvent.setup();
+    const skippedItem: ListeningItemDto = {
+      ...dictation('i6', 'see you soon', false),
+    };
+    skippedItem.answer = { ...skippedItem.answer!, text: '', skipped: true };
+    renderSummary({
+      summary: {
+        correct: 2,
+        total: 3,
+        chooseCorrect: 1,
+        chooseTotal: 1,
+        dictationCorrect: 1,
+        dictationTotal: 2,
+        almostCount: 0,
+        skipped: 1,
+        wrong: 0,
+        points: 13,
+        perfectBonus: 0,
+        pointsAwarded: 13,
+        perfect: false,
+      },
+      items: [choose('i1', 'apple', true), dictation('i4', 'hello', true), skippedItem],
+    });
+
+    // 2 de 2 sin contar el saltado: buen resultado, no "sesión terminada".
+    expect(screen.getByRole('heading', { level: 1, name: '¡Muy buen oído!' })).toBeVisible();
+    expect(screen.getByText('Aciertos').nextElementSibling).toHaveTextContent('2/3');
+    expect(
+      screen.getByText('1 audio que no entendiste (no cuenta como fallo)', { exact: false }),
+    ).toBeInTheDocument();
+    const missed = within(screen.getByRole('region', { name: 'Para escuchar otra vez' }));
+    const [row] = missed.getAllByRole('listitem');
+    expect(row).toHaveTextContent('No lo entendí');
+    expect(row).not.toHaveClass('bg-error/10');
+    await user.click(missed.getByRole('button', { name: 'Escuchar lento: see you soon' }));
+    expect(tts.utterances.at(-1)?.rate).toBe(0.75);
   });
 
   it('"Otra sesión" crea una sesión y lleva a ella; "Volver al panel" va a /', async () => {

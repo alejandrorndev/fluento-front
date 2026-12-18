@@ -2,6 +2,7 @@ import type { ComponentType } from 'react';
 import { BookIcon, CardsIcon, ChatIcon, CheckIcon, type IconProps } from '@/app/shell/icons';
 import type { MeStatsDto } from '@/features/gamification/api';
 import type {
+  DashboardDailyBonusDto,
   DashboardDailyGoalDto,
   DailyGoalId,
   DashboardDailyGoalsDto,
@@ -29,6 +30,8 @@ type StreakHeroProps = {
   stats: MeStatsDto;
   week: DashboardWeekDayDto[];
   dailyGoals: DashboardDailyGoalsDto;
+  /** Para celebrar el bonus en la línea de "día cumplido". */
+  dailyBonus?: DashboardDailyBonusDto;
   today: DashboardTodayDto;
   levelChosen: boolean;
   cefrLevel: string;
@@ -43,6 +46,7 @@ export function StreakHero({
   stats,
   week,
   dailyGoals,
+  dailyBonus,
   today,
   levelChosen,
   cefrLevel,
@@ -50,13 +54,16 @@ export function StreakHero({
 }: StreakHeroProps) {
   const { currentStreak, studiedToday } = stats;
   const noStreak = currentStreak === 0;
+  // Día cumplido: las barras se cambian por una línea de celebración (la celda no crece).
+  const allGoalsDone = dailyGoals.items.length > 0 && dailyGoals.completedCount >= dailyGoals.total;
 
   return (
     <section
       aria-labelledby="streak-hero-title"
       className={cellClasses(
         'hero',
-        `@container flex flex-col gap-5 short:gap-3 short:p-4 ${className}`,
+        // Si la fila del bento es más alta que el contenido, el espacio se reparte entre los bloques.
+        `@container flex flex-col gap-5 @4xl/inicio:justify-between short:gap-3 short:p-4 ${className}`,
       )}
     >
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
@@ -85,7 +92,7 @@ export function StreakHero({
         {week.length > 0 && <WeekStrip week={week} />}
       </div>
 
-      {studiedToday && (
+      {studiedToday && !allGoalsDone && (
         // Con poco alto se omite: "¡Estás al día!" ya lo dice y el botón debe verse sin desplazar.
         <p className="inline-flex items-center gap-1 self-start rounded-full border-2 border-success/50 bg-success/10 px-3 py-1 text-sm font-extrabold text-foreground motion-safe:animate-pop short:hidden">
           <span aria-hidden="true">✅</span> Meta de hoy cumplida
@@ -98,11 +105,15 @@ export function StreakHero({
       */}
       {dailyGoals.items.length > 0 && (
         <div data-testid="daily-goals" className="order-last @2xl/inicio:not-short:order-none">
-          <DailyGoals goals={dailyGoals} />
+          {allGoalsDone ? (
+            <GoalsDone goals={dailyGoals} bonus={dailyBonus} />
+          ) : (
+            <DailyGoals goals={dailyGoals} />
+          )}
         </div>
       )}
 
-      <div data-testid="today-actions" className="@2xl/inicio:not-short:mt-auto">
+      <div data-testid="today-actions">
         <TodayActions
           today={today}
           studiedToday={studiedToday}
@@ -235,6 +246,33 @@ function DailyGoals({ goals }: { goals: DashboardDailyGoalsDto }) {
           <GoalRow key={goal.id} goal={goal} />
         ))}
       </ul>
+    </section>
+  );
+}
+
+/** Día cumplido: "✅ Metas de hoy · 3 de 3" y, si se otorgó, "🏆 +30 conseguido". */
+function GoalsDone({
+  goals,
+  bonus,
+}: {
+  goals: DashboardDailyGoalsDto;
+  bonus?: DashboardDailyBonusDto;
+}) {
+  return (
+    <section
+      aria-labelledby="daily-goals-title"
+      className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 rounded-2xl border-2 border-success/50 bg-success/10 px-3.5 py-2.5 motion-safe:animate-pop"
+    >
+      <h3 id="daily-goals-title" className="font-extrabold">
+        <span aria-hidden="true">✅ </span>Metas de hoy · {goals.completedCount} de {goals.total}
+      </h3>
+      {bonus?.awarded && (
+        <p className="inline-flex items-center gap-1 rounded-full bg-surface px-2.5 py-0.5 text-sm font-extrabold whitespace-nowrap ring-2 ring-gold-fill/60">
+          <span aria-hidden="true">🏆</span>
+          <span className="sr-only">Bonus de racha: </span>+{bonus.points}
+          <span className="sr-only"> puntos</span> conseguido
+        </p>
+      )}
     </section>
   );
 }

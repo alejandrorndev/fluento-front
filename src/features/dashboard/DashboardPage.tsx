@@ -3,19 +3,45 @@ import { ContinuePlacementCard } from '@/features/placement';
 import { LevelWelcome } from '@/features/profile/LevelWelcome';
 import { ErrorState } from '@/shared/ui/ErrorState';
 import { Skeleton } from '@/shared/ui/Skeleton';
-import type { DashboardUserDto } from './api';
+import type { DashboardDto, DashboardUserDto } from './api';
 import { BonusCard, EnglishLevelCard, NextLessonCard, PointsCard } from './BentoCells';
 import { GuestBanner } from './GuestBanner';
 import { EnglishLevelUpCard } from './EnglishLevelUpCard';
 import { PracticeStrip } from './PracticeStrip';
 import { useDashboard } from './queries';
 import { StreakHero } from './StreakHero';
+import { isUpToDate } from './today-plan';
 
-/** Rejilla del bento: 1 columna en el celular, 2 en tablet y 4 en el computador. */
-const BENTO = 'grid items-start gap-4 @2xl/inicio:grid-cols-2 @4xl/inicio:grid-cols-4';
+/**
+ * Rejilla del bento: 1 columna en el celular, 2 en tablet y 4 en el computador. Las celdas se
+ * estiran hasta el alto de su fila: sin huecos entre la celda protagonista y la columna derecha.
+ */
+const BENTO = 'grid gap-4 @2xl/inicio:grid-cols-2 @4xl/inicio:grid-cols-4';
 const HERO = '@2xl/inicio:col-span-2 @4xl/inicio:row-span-3';
 const WIDE = '@2xl/inicio:col-span-2';
 const FULL = '@2xl/inicio:col-span-2 @4xl/inicio:col-span-4';
+
+/**
+ * Reparto del bento en el computador según el alto de la celda protagonista, para que las dos
+ * columnas queden parejas (en el celular y en tablet el orden no cambia):
+ * - `normal`: a la derecha, bonus, puntos y nivel, y siguiente lección; Practicar debajo, a lo ancho.
+ * - `long` (al día con metas pendientes: las barras más "¡Estás al día!"): Practicar pasa a la
+ *   columna derecha, debajo de la siguiente lección.
+ * - `short` (día cumplido: metas en una línea y nada pendiente): a la derecha, bonus, puntos y
+ *   nivel; la siguiente lección y Practicar debajo, a lo ancho.
+ */
+type BentoLayout = 'normal' | 'long' | 'short';
+
+const LAYOUTS: Record<BentoLayout, { hero: string; next: string; practice: string }> = {
+  normal: { hero: HERO, next: WIDE, practice: FULL },
+  long: { hero: '@2xl/inicio:col-span-2 @4xl/inicio:row-span-4', next: WIDE, practice: WIDE },
+  short: { hero: '@2xl/inicio:col-span-2 @4xl/inicio:row-span-2', next: FULL, practice: FULL },
+};
+
+function bentoLayout({ today, dailyGoals }: DashboardDto): BentoLayout {
+  if (dailyGoals.items.length === 0 || !isUpToDate(today)) return 'normal';
+  return dailyGoals.completedCount >= dailyGoals.total ? 'short' : 'long';
+}
 
 /**
  * `/`: el Inicio en bento (diseño "H · Bento + Motivación"). Arriba, el saludo y las tarjetas que
@@ -43,6 +69,7 @@ export function DashboardPage() {
 
   const { user, stats, today, grammar, levelUp, levelProgress } = dashboard.data;
   const { week, dailyGoals, dailyBonus } = dashboard.data;
+  const layout = LAYOUTS[bentoLayout(dashboard.data)];
   return (
     <section className="@container/inicio flex flex-col gap-6 short:gap-3">
       <Greeting user={user} />
@@ -53,10 +80,11 @@ export function DashboardPage() {
       )}
       <div className={BENTO}>
         <StreakHero
-          className={HERO}
+          className={layout.hero}
           stats={stats}
           week={week}
           dailyGoals={dailyGoals}
+          dailyBonus={dailyBonus}
           today={today}
           levelChosen={user.levelChosen}
           cefrLevel={user.cefrLevel}
@@ -71,9 +99,10 @@ export function DashboardPage() {
           levelUp={levelUp}
           levelProgress={levelProgress}
         />
-        <NextLessonCard className={WIDE} grammar={grammar} />
+        <NextLessonCard className={layout.next} grammar={grammar} />
         <PracticeStrip
-          className={FULL}
+          className={layout.practice}
+          narrow={layout.practice === WIDE}
           dialogues={dashboard.data.dialogues}
           stories={dashboard.data.stories}
           listening={dashboard.data.listening}

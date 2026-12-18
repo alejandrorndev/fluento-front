@@ -103,12 +103,14 @@ function grade(item: ServerItem, body: ListeningAnswerBody): ListeningAnswerResu
       ...common,
       correct,
       almost: false,
+      skipped: false,
       pointsAwarded: correct ? POINTS_CHOOSE : 0,
       correctOptionId: item.answerId ?? null,
       optionId: body.optionId ?? null,
       text: null,
     };
   }
+  const skipped = (body.text ?? '').trim() === '';
   const given = normalize(body.text ?? '');
   const expected = normalize(item.audioText);
   const distance = levenshtein(given, expected);
@@ -119,6 +121,7 @@ function grade(item: ServerItem, body: ListeningAnswerBody): ListeningAnswerResu
     ...common,
     correct,
     almost,
+    skipped,
     pointsAwarded: correct ? POINTS_DICTATION : 0,
     ...(almost ? { feedbackEs: 'Casi: revisa la ortografía.' } : {}),
     correctOptionId: null,
@@ -127,7 +130,7 @@ function grade(item: ServerItem, body: ListeningAnswerBody): ListeningAnswerResu
   };
 }
 
-/** Resumen como el del back: los ítems sin responder cuentan como incorrectos. */
+/** Resumen como el del back: los sin responder cuentan como incorrectos; los saltados, aparte. */
 export function summarize(items: ServerItem[]): ListeningSummaryDto {
   const answers = items.map((item) => item.answer);
   const count = (type: ServerItem['type'], correctOnly: boolean) =>
@@ -144,6 +147,8 @@ export function summarize(items: ServerItem[]): ListeningSummaryDto {
     dictationCorrect: count('dictation', true),
     dictationTotal: count('dictation', false),
     almostCount: answers.filter((answer) => answer?.almost).length,
+    skipped: answers.filter((answer) => answer?.skipped).length,
+    wrong: answers.filter((answer) => !answer?.correct && !answer?.skipped).length,
     points,
     perfectBonus,
     pointsAwarded: points + perfectBonus,
@@ -214,6 +219,7 @@ export function createListeningApi({
     })),
     answeredCount: session.items.filter((item) => item.answer).length,
     correctCount: session.items.filter((item) => item.answer?.correct).length,
+    skippedCount: session.items.filter((item) => item.answer?.skipped).length,
     total: session.items.length,
     summary: session.summary,
   });

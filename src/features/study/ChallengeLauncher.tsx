@@ -7,6 +7,8 @@ import { useStartSession } from './queries';
 type ChallengeLauncherProps = {
   /** Nivel de inglés actual del usuario; sin siguiente (B2) no se ofrece el reto. */
   currentLevel: string | undefined;
+  /** Compacto (el Inicio, junto a "Aprender más palabras"): solo el botón, a lo ancho. */
+  compact?: boolean;
   className?: string;
 };
 
@@ -15,7 +17,11 @@ type ChallengeLauncherProps = {
  * (`mode: 'challenge'`). Si el back responde `no-challenge`, lo dice con un mensaje amable; con
  * `challenge-limit` (ya practicó las 5 de hoy), invita a volver mañana.
  */
-export function ChallengeLauncher({ currentLevel, className = '' }: ChallengeLauncherProps) {
+export function ChallengeLauncher({
+  currentLevel,
+  compact = false,
+  className = '',
+}: ChallengeLauncherProps) {
   const start = useStartSession();
   const nextLevel = nextCefrLevel(currentLevel);
   if (!nextLevel) return null;
@@ -41,19 +47,26 @@ export function ChallengeLauncher({ currentLevel, className = '' }: ChallengeLau
             variant="secondary"
             onClick={() => start.mutate({ mode: 'challenge' })}
             disabled={start.isPending}
-            className="w-full sm:w-auto"
+            className={compact ? 'min-h-12 w-full font-extrabold' : 'w-full sm:w-auto'}
           >
             {start.isPending ? (
               'Preparando…'
+            ) : compact ? (
+              <>
+                Sesión reto <span aria-hidden="true">🔥</span>
+                <span className="sr-only"> (5 palabras de {nextLevel})</span>
+              </>
             ) : (
               <>
                 Sesión reto <span aria-hidden="true">🔥</span> (5 palabras de {nextLevel})
               </>
             )}
           </Button>
-          <p className="text-sm text-muted">
-            Palabras del siguiente nivel de inglés ({nextLevel}). No cuentan en tu cupo de hoy.
-          </p>
+          {!compact && (
+            <p className="text-sm text-muted">
+              Palabras del siguiente nivel de inglés ({nextLevel}). No cuentan en tu cupo de hoy.
+            </p>
+          )}
         </>
       )}
       {otherError && (
